@@ -1,0 +1,38 @@
+[
+ {
+  "id": "graph_card:0000000000000001",
+  "title": "Mission Control Dashboard",
+  "description": "Monitor and manage your content launches.",
+  "highlighted_text": "+8,008 launched",
+  "span": "one",
+  "features_block_id": "features_block:0000000000000001",
+  "position": 1
+ },
+ {
+  "id": "graph_card:0000000000000002",
+  "title": "Tableau de bord de contrôle de mission",
+  "description": "Surveillez et gérez vos lancements de contenu.",
+  "highlighted_text": "+8,008 lancés",
+  "span": "one",
+  "features_block_id": "features_block:0000000000000002",
+  "position": 1
+ },
+ {
+  "id": "graph_card:0000000000000003",
+  "title": "Tableau de bord de contrôle de mission",
+  "description": "Surveillez et gérez vos lancements de contenu.",
+  "highlighted_text": "+8,008 lancés",
+  "span": "one",
+  "features_block_id": "features_block:0000000000000003",
+  "position": 1
+ },
+ {
+  "id": "graph_card:0000000000000004",
+  "title": "Mission Control Dashboard",
+  "description": "Monitor and manage your content launches.",
+  "highlighted_text": "+8,008 launched",
+  "span": "one",
+  "features_block_id": "features_block:0000000000000004",
+  "position": 1
+ }
+]

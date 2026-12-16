@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every `person` component row, whichever entry it belongs to (chunk 04). The
+# parent column is a dropdown in Details; the hooks refuse a row that moves or has no parent.
+title: People
+body:
+  - kind: binder
+    name: persons
+    observe: person
+    params:
+      search: true
+      columns: [firstname, lastname, job, testimonial_id, updated_at]
+      default_sort: { column: firstname, direction: asc }

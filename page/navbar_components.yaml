@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every `navbar` component row, whichever entry it belongs to (chunk 04). The
+# parent column is a dropdown in Details; the hooks refuse a row that moves or has no parent.
+title: Navbars
+body:
+  - kind: binder
+    name: navbars
+    observe: navbar
+    params:
+      search: true
+      columns: [id, global_id, updated_at]
+      default_sort: { column: global_id, direction: asc }

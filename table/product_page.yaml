@@ -34,6 +34,8 @@ columns:
     expr: 'sql::concat_ws(" ", [sql::ident("heading"), sql::ident("sub_heading"), sql::ident("featured_heading"), sql::ident("featured_sub_heading"), sql::ident("popular_heading"), sql::ident("popular_sub_heading"), sql::ident("document_id")])'
 references:
   translations: { table: product_page, kind: has_many, keys: { document_id: document_id } }
+  # Component fields (chunk 04): the component rows whose parent column is this row's id.
+  seo: { table: seo, kind: has_many, foreign_key: product_page_id }
 # Every writer (web saves, actions, the desktop, scripts): ids, stamps and the field rules,
 # in lib/content.rhai (agents/chunks/02-edit-view/notes/save-and-create.md, validation.md).
 hook:

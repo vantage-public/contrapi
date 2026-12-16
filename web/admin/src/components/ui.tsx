@@ -62,12 +62,13 @@ export function LocaleChips({ locales }: { locales: unknown }) {
 type Option = { label: string; value: string };
 
 export function SimpleSelect({
-  options, value, onChange, ariaLabel, className = "", placeholder,
-}: { options: Option[]; value: string; onChange: (v: string) => void; ariaLabel: string; className?: string; placeholder?: string }) {
+  options, value, onChange, ariaLabel, className = "", placeholder, disabled,
+}: { options: Option[]; value: string; onChange: (v: string) => void; ariaLabel: string; className?: string; placeholder?: string; disabled?: boolean }) {
   const collection = createListCollection({ items: options });
   return (
     <Select.Root
       collection={collection}
+      disabled={disabled}
       value={value ? [value] : []}
       onValueChange={(d) => d.value[0] && onChange(d.value[0])}
       positioning={{ sameWidth: true }}

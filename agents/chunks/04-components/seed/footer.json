@@ -1,0 +1,38 @@
+[
+ {
+  "id": "footer:0000000000000001",
+  "description": "LaunchPad is a rapid content delivery platform that helps you deliver content to your users in a fast and efficient way.",
+  "copyright": "Copyright © 2024 Strapi INC ",
+  "designed_developed_by": "Designed and Developed by Strapi & Aceternity",
+  "built_with": "built with Strapi, Next.js, Tailwind CSS, Framer Motion, Aceternity UI, and icons8",
+  "global_id": 1,
+  "position": 1
+ },
+ {
+  "id": "footer:0000000000000002",
+  "description": "LaunchPad est une plateforme de diffusion de contenu rapide qui vous aide à diffuser du contenu à vos utilisateurs de manière rapide et efficace.",
+  "copyright": "Copyright © 2024 LaunchPad INC",
+  "designed_developed_by": "Conçu et développé par Strapi & Aceternity",
+  "built_with": "fait avec Strapi, Next.js, Tailwind CSS, Framer Motion, Aceternity UI et icons8",
+  "global_id": 2,
+  "position": 1
+ },
+ {
+  "id": "footer:0000000000000003",
+  "description": "LaunchPad is a rapid content delivery platform that helps you deliver content to your users in a fast and efficient way.",
+  "copyright": "Copyright © 2024 Strapi INC ",
+  "designed_developed_by": "Designed and Developed by Strapi & Aceternity",
+  "built_with": "built with Strapi, Next.js, Tailwind CSS, Framer Motion, Aceternity UI, and icons8",
+  "global_id": 3,
+  "position": 1
+ },
+ {
+  "id": "footer:0000000000000004",
+  "description": "LaunchPad est une plateforme de diffusion de contenu rapide qui vous aide à diffuser du contenu à vos utilisateurs de manière rapide et efficace.",
+  "copyright": "Copyright © 2024 LaunchPad INC",
+  "designed_developed_by": "Conçu et développé par Strapi & Aceternity",
+  "built_with": "fait avec Strapi, Next.js, Tailwind CSS, Framer Motion, Aceternity UI et icons8",
+  "global_id": 4,
+  "position": 1
+ }
+]

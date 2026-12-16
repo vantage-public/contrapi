@@ -322,12 +322,9 @@ fn block_problem(b) {
 // The first problem of a Blocks JSON text as a message tail, or () when it is valid.
 fn blocks_problem(text) {
     if text == () || text == "" { return (); }
-    let parsed = ();
-    try {
-        parsed = parse_json("{\"b\":" + text + "}").b;
-    } catch {
-        return "it isn't JSON";
-    }
+    // parse_json's syntax errors escape try/catch (FEEDBACK.md): check the text first.
+    if !is_json_text(text) { return "it isn't JSON"; }
+    let parsed = parse_json("{\"b\":" + text + "}").b;
     if type_of(parsed) != "array" { return "it isn't a list of blocks"; }
     let i = 0;
     for b in parsed {
@@ -347,7 +344,13 @@ fn blocks_problem(text) {
 // type without draft & publish check them too.
 fn check(type_key, record) {
     let draft = has_draft_and_publish(type_key) && record.published_at == ();
-    for f in fields(type_key) {
+    fields_problem(fields(type_key), record, draft)
+}
+
+// The first broken rule of `record` against a list of `field(...)` maps, or (). Shared by the
+// content types (`check`) and the components (`component_check`).
+fn fields_problem(list, record, draft) {
+    for f in list {
         let v = record[f.name];
         let empty = v == () || (type_of(v) == "string" && { let s = v; s.trim(); s == "" });
         if f.required && !draft && empty { return `${f.label} is required`; }
@@ -372,9 +375,108 @@ fn check(type_key, record) {
         } else if f.kind == "blocks" {
             let p = blocks_problem(v.to_string());
             if p != () { return `${f.label} isn't valid rich text (${p})`; }
+        } else if f.kind == "enum" {
+            if !f.values.contains(v.to_string()) {
+                return `${f.label} must be one of ${f.values.reduce(|s, x| if s == "" { x } else { s + ", " + x }, "")}`;
+            }
+        } else if f.kind == "json" {
+            if !is_json_text(v.to_string()) { return `${f.label} isn't valid JSON`; }
         }
     }
     ()
+}
+
+// True when `text` is one JSON value. A hand-written check: `parse_json` reports bad input as
+// a syntax error that try/catch doesn't catch.
+fn is_json_text(text) {
+    let cs = [];
+    for c in text.to_string().chars() { cs.push(c); }
+    let i = json_skip_ws(cs, 0);
+    i = json_value(cs, i);
+    if i < 0 { return false; }
+    json_skip_ws(cs, i) == cs.len()
+}
+
+fn json_skip_ws(cs, i) {
+    while i < cs.len() && [' ', '\n', '\r', '\t'].contains(cs[i]) { i += 1; }
+    i
+}
+
+// The index after the JSON value starting at `i`, or -1.
+fn json_value(cs, i) {
+    if i >= cs.len() { return -1; }
+    let c = cs[i];
+    if c == '{' {
+        i = json_skip_ws(cs, i + 1);
+        if i < cs.len() && cs[i] == '}' { return i + 1; }
+        loop {
+            if i >= cs.len() || cs[i] != '"' { return -1; }
+            i = json_string(cs, i);
+            if i < 0 { return -1; }
+            i = json_skip_ws(cs, i);
+            if i >= cs.len() || cs[i] != ':' { return -1; }
+            i = json_value(cs, json_skip_ws(cs, i + 1));
+            if i < 0 { return -1; }
+            i = json_skip_ws(cs, i);
+            if i >= cs.len() { return -1; }
+            if cs[i] == '}' { return i + 1; }
+            if cs[i] != ',' { return -1; }
+            i = json_skip_ws(cs, i + 1);
+        }
+    }
+    if c == '[' {
+        i = json_skip_ws(cs, i + 1);
+        if i < cs.len() && cs[i] == ']' { return i + 1; }
+        loop {
+            i = json_value(cs, i);
+            if i < 0 { return -1; }
+            i = json_skip_ws(cs, i);
+            if i >= cs.len() { return -1; }
+            if cs[i] == ']' { return i + 1; }
+            if cs[i] != ',' { return -1; }
+            i = json_skip_ws(cs, i + 1);
+        }
+    }
+    if c == '"' { return json_string(cs, i); }
+    for word in ["true", "false", "null"] {
+        let w = [];
+        for x in word.chars() { w.push(x); }
+        let ok = i + w.len() <= cs.len();
+        let j = 0;
+        while ok && j < w.len() { if cs[i + j] != w[j] { ok = false; } j += 1; }
+        if ok { return i + w.len(); }
+    }
+    // A number: -?digits(.digits)?([eE][+-]?digits)?
+    let j = i;
+    if cs[j] == '-' { j += 1; }
+    let start = j;
+    while j < cs.len() && cs[j] >= '0' && cs[j] <= '9' { j += 1; }
+    if j == start { return -1; }
+    if j < cs.len() && cs[j] == '.' {
+        j += 1;
+        let s = j;
+        while j < cs.len() && cs[j] >= '0' && cs[j] <= '9' { j += 1; }
+        if j == s { return -1; }
+    }
+    if j < cs.len() && (cs[j] == 'e' || cs[j] == 'E') {
+        j += 1;
+        if j < cs.len() && (cs[j] == '+' || cs[j] == '-') { j += 1; }
+        let s = j;
+        while j < cs.len() && cs[j] >= '0' && cs[j] <= '9' { j += 1; }
+        if j == s { return -1; }
+    }
+    j
+}
+
+// The index after the JSON string starting at `i` (its opening quote), or -1.
+fn json_string(cs, i) {
+    i += 1;
+    while i < cs.len() {
+        let c = cs[i];
+        if c == '"' { return i + 1; }
+        if c == '\\' { i += 2; } else { i += 1; }
+    }
+    -1
 }
 
 // True when a content field differs between the stored row and the record.
@@ -441,4 +543,297 @@ fn validate(type_key, t, record, stored, op, session) {
         }
     }
     ()
+}
+
+// ---------------------------------------------------------------- components (chunk 04)
+// One table per component type; a row holds one parent column per place it can live in.
+// Spec: agents/chunks/04-components/notes/storage.md (catalogue, hooks), entries.md (trees).
+// Helpers can't call table(): hooks and actions pass a map of table handles `h`
+// (`walk_tables()` → table(k)).
+
+// The component tables chunk 04 builds (05 appends its 24).
+fn component_types() { ["seo", "navbar", "footer", "link", "button", "perk", "person"] }
+fn is_component(k) { component_types().contains(k) }
+
+// Every table a walk from a component row to its entry may read.
+fn walk_tables() { types() + component_types() }
+
+fn component_label(k) {
+    let m = #{ seo: "SEO", navbar: "Navbar", footer: "Footer", link: "Link", button: "Button",
+               perk: "Perk", person: "Person" };
+    let l = m[k];
+    if l == () { k } else { l }
+}
+
+// The API entity a component table is served as (api/admin.yaml).
+fn component_entity(k) {
+    let m = #{ seo: "seos", navbar: "navbars", footer: "footers", link: "links", button: "buttons",
+               perk: "perks", person: "people" };
+    m[k]
+}
+
+fn enum_field(name, label, values) {
+    let f = field(name, "enum", label);
+    f.max_length = ();
+    f.values = values;
+    f
+}
+
+fn link_targets() { ["_blank", "_self", "_parent", "_top"] }
+
+// A component's own fields, in its edit layout's order.
+fn component_fields(k) {
+    let list = [];
+    if k == "seo" {
+        let t = field("meta_title", "string", "Meta title");
+        t.required = true;
+        t.max_length = 60;
+        list.push(t);
+        let d = field("meta_description", "string", "Meta description");
+        d.required = true;
+        d.min_length = 50;
+        list.push(d);
+        list.push(field("keywords", "text", "Keywords"));
+        list.push(field("meta_robots", "string", "Meta robots"));
+        list.push(field("structured_data", "json", "Structured data"));
+        list.push(field("meta_viewport", "string", "Meta viewport"));
+        list.push(field("canonical_url", "string", "Canonical URL"));
+    } else if k == "footer" {
+        list.push(field("description", "string", "Description"));
+        list.push(field("copyright", "string", "Copyright"));
+        list.push(field("designed_developed_by", "string", "Designed and developed by"));
+        list.push(field("built_with", "string", "Built with"));
+    } else if k == "link" {
+        list.push(field("text", "string", "Text"));
+        list.push(field("url", "string", "URL"));
+        list.push(enum_field("target", "Target", link_targets()));
+    } else if k == "button" {
+        list.push(field("text", "string", "Text"));
+        list.push(field("url", "string", "URL"));
+        list.push(enum_field("target", "Target", link_targets()));
+        let v = enum_field("variant", "Variant", ["simple", "outline", "primary", "muted"]);
+        v["default"] = "primary";
+        list.push(v);
+    } else if k == "perk" {
+        list.push(field("text", "string", "Text"));
+    } else if k == "person" {
+        list.push(field("firstname", "string", "First name"));
+        list.push(field("lastname", "string", "Last name"));
+        list.push(field("job", "string", "Job"));
+    }
+    list
+}
+
+// The field a collapsed item shows as its header (Strapi's mainField), or ().
+fn main_field(k) {
+    let m = #{ seo: "meta_title", footer: "description", link: "text", button: "text",
+               perk: "text", person: "firstname" };
+    m[k]
+}
+
+fn place(table, column, parent, field_name, label, single) {
+    #{ table: table, column: column, parent: parent, field: field_name, label: label, single: single }
+}
+
+// Every place a component can live in, grouped by parent in its edit layout's order.
+fn all_places() {
+    [
+        place("seo", "article_id", "article", "seo", "SEO", true),
+        place("seo", "blog_page_id", "blog_page", "seo", "SEO", true),
+        place("navbar", "global_id", "global", "navbar", "Navbar", true),
+        place("footer", "global_id", "global", "footer", "Footer", true),
+        place("seo", "global_id", "global", "seo", "SEO", true),
+        place("seo", "page_id", "page", "seo", "SEO", true),
+        place("button", "plan_id", "plan", "cta", "CTA", true),
+        place("perk", "plan_perks_id", "plan", "perks", "Perks", false),
+        place("perk", "plan_additional_perks_id", "plan", "additional_perks", "Additional perks", false),
+        place("seo", "product_page_id", "product_page", "seo", "SEO", true),
+        place("perk", "product_id", "product", "perks", "Perks", false),
+        place("person", "testimonial_id", "testimonial", "user", "User", true),
+        place("link", "navbar_left_navbar_items_id", "navbar", "left_navbar_items", "Left navbar items", false),
+        place("link", "navbar_right_navbar_items_id", "navbar", "right_navbar_items", "Right navbar items", false),
+        place("link", "footer_internal_links_id", "footer", "internal_links", "Internal links", false),
+        place("link", "footer_policy_links_id", "footer", "policy_links", "Policy links", false),
+        place("link", "footer_social_media_links_id", "footer", "social_media_links", "Social media links", false)
+    ]
+}
+
+// The places of a component table.
+fn places(k) { all_places().filter(|p| p.table == k) }
+
+// The component fields of a content type or a component, in layout order.
+fn child_places(parent) { all_places().filter(|p| p.parent == parent) }
+
+// The places a row fills (exactly one when it is valid).
+fn set_places(k, record) { places(k).filter(|p| record[p.column] != ()) }
+
+// The editable fields a form shows: the scalar fields, then one entry per component field
+// (for describe_fields; `fields(t)` itself stays the scalar fields the hooks and actions copy).
+fn form_fields(t) {
+    let list = if is_component(t) { component_fields(t) } else { fields(t) };
+    for p in child_places(t) {
+        let f = field(p.field, "component", p.label);
+        f.max_length = ();
+        f.component = p.table;
+        f.single = p.single;
+        f.entity = component_entity(p.table);
+        f.column = p.column;
+        f.main_field = main_field(p.table);
+        list.push(f);
+    }
+    list
+}
+
+// The first broken field rule of a component row, or (). `draft`: the entry is the draft of a
+// draft & publish type, so required and min length wait for publishing.
+fn component_check(k, record, draft) { fields_problem(component_fields(k), record, draft) }
+
+// The `normalise` hook of every component table: enum defaults on insert, `updated_at` on
+// insert and when a field or the position changes.
+fn component_normalise(k, record, stored, op, now) {
+    if op == "insert" {
+        for f in component_fields(k) {
+            if f["default"] != () && record[f.name] == () { record[f.name] = f["default"]; }
+        }
+        if record.updated_at == () { record.updated_at = now; }
+        return record;
+    }
+    let changed = record.position != stored.position;
+    for f in component_fields(k) {
+        if record[f.name] != stored[f.name] { changed = true; }
+    }
+    if changed && record.updated_at == stored.updated_at { record.updated_at = now; }
+    record
+}
+
+// The `before_insert` hook: a row without a position goes last in its list. `t` is the
+// component's table handle.
+fn with_position(k, t, record) {
+    if record.position != () { return record; }
+    let set = set_places(k, record);
+    if set.len() != 1 { return record; }
+    let col = set[0].column;
+    let last = t.where(col, record[col]).sort("position", "desc").first();
+    record.position = if last == () || last.position == () { 1 } else { last.position + 1 };
+    record
+}
+
+// A write that changes a parent column, as the refusal message, or ().
+fn component_moved(k, changes, stored) {
+    if stored == () { return (); }
+    for p in places(k) {
+        if p.column in changes && changes[p.column] != stored[p.column] {
+            return "A component can't move; remove it and add a new one";
+        }
+    }
+    ()
+}
+
+// The parent ids are typed as their columns: content ids are integers (a text id read from a
+// row would compare integer = text in Postgres).
+fn as_parent_id(parent, id) {
+    if is_type(parent) && type_of(id) == "string" { parse_int(id) } else { id }
+}
+
+// From a component row up to the entry it belongs to: #{ type, row }, or () when a parent is
+// missing (or the row fills no single place).
+fn entry_of(h, k, record) {
+    let kind = k;
+    let row = record;
+    loop {
+        let set = set_places(kind, row);
+        if set.len() != 1 { return (); }
+        let p = set[0];
+        let parent = h[p.parent].get(as_parent_id(p.parent, row[p.column]));
+        if parent == () { return (); }
+        if is_type(p.parent) { return #{ type: p.parent, row: parent }; }
+        kind = p.parent;
+        row = parent;
+    }
+}
+
+// Rules 4 and 5 of storage.md: the published row is read-only; authors change their own.
+fn entry_refusal(entry, session) {
+    if has_draft_and_publish(entry.type) && entry.row.published_at != () {
+        return "The published version can't be edited; edit the draft and publish it";
+    }
+    if session != () && !may_change(session.role, session.user_id, [entry.row]) {
+        return "You may only change your own entries";
+    }
+    ()
+}
+
+// The `validate` hook of every component table: the refusal message, or ().
+fn component_validate(k, h, record, stored, op, session) {
+    if op == "update" {
+        let moved = component_moved(k, record, stored);
+        if moved != () { return moved; }
+    }
+    let set = set_places(k, record);
+    if set.len() != 1 {
+        return `A ${component_label(k)} must belong to exactly one entry or component`;
+    }
+    let p = set[0];
+    if op == "insert" && p.single {
+        let taken = h[k].where(p.column, as_parent_id(p.parent, record[p.column]));
+        if record.id != () { taken = taken.where("id", "ne", record.id); }
+        if taken.count() > 0 { return `${p.label} is already there; edit it instead`; }
+    }
+    let entry = entry_of(h, k, record);
+    if entry == () { return "The entry this belongs to no longer exists"; }
+    let refusal = entry_refusal(entry, session);
+    if refusal != () { return refusal; }
+    let draft = has_draft_and_publish(entry.type) && entry.row.published_at == ();
+    component_check(k, record, draft)
+}
+
+// The `before_delete` hook: children go first; a row whose entry is gone may always go
+// (cleanup after the entry was deleted); otherwise the entry's rules.
+fn component_delete_refusal(k, h, id, row, session) {
+    for cp in child_places(k) {
+        if h[cp.table].where(cp.column, id).count() > 0 {
+            return `Remove its ${cp.label.to_lower()} first`;
+        }
+    }
+    let entry = entry_of(h, k, row);
+    if entry == () { return (); }
+    entry_refusal(entry, session)
+}
+
+// Every component row under an entry (or a component), breadth first: parents before their
+// children. Each item: #{ table, id, column, parent, root, row }.
+fn component_tree(h, parent_type, parent_id) {
+    let out = [];
+    let queue = [#{ table: parent_type, id: as_parent_id(parent_type, parent_id) }];
+    let i = 0;
+    while i < queue.len() {
+        let node = queue[i];
+        i += 1;
+        for cp in child_places(node.table) {
+            for r in h[cp.table].where(cp.column, node.id).sort("position").list() {
+                out.push(#{ table: cp.table, id: r.id, column: cp.column, parent: node.id,
+                            root: i == 1, row: r });
+                queue.push(#{ table: cp.table, id: r.id });
+            }
+        }
+    }
+    out
+}
+
+// Copies the component tree under `from_id` onto `to_id` (same parent columns, same positions,
+// fields only), parents before children. Returns how many rows it inserted. Used by
+// clone_entry (and chunk 06's publish).
+fn copy_components(h, parent_type, from_id, to_id) {
+    let ids = #{};
+    let n = 0;
+    for c in component_tree(h, parent_type, from_id) {
+        let rec = #{};
+        for f in component_fields(c.table) { rec[f.name] = c.row[f.name]; }
+        rec.position = c.row.position;
+        rec[c.column] = if c.root { to_id } else { ids[c.parent.to_string()] };
+        let nid = h[c.table].insert(rec);
+        ids[c.id.to_string()] = nid;
+        n += 1;
+    }
+    n
 }

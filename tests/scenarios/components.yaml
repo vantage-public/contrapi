@@ -1,0 +1,429 @@
+# Components (chunk 04): add, edit, reorder and remove component rows as record writes; one
+# parent per row; required fields inside a component on a draft vs a type without draft &
+# publish; the owner rule; and what deleting, duplicating and (chunk 06) publishing an entry do
+# to its components.
+# Spec: agents/chunks/04-components/notes/ (storage.md, web-form.md, entries.md).
+#
+# Storage (storage.md): one table per component type; each row holds one nullable column per
+# place it can live in (perk: plan_perks_id, plan_additional_perks_id, product_id), exactly one
+# of them set, and `position` (1..n per list, 1 for single places). Relations on the parents:
+# plan.cta / perks / additional_perks, global.seo / navbar / footer, navbar.left_navbar_items /
+# right_navbar_items, footer.internal_links, testimonial.user, article.seo, blog_page.seo.
+# Saving is a record write per changed row (the web's create / $flash() / delete); here the same
+# table writes, under a session, so the hooks run as they do live. Inserts carry the parent
+# column (`table("perk").insert(#{ plan_perks_id: 1, .. })`, as the web's create() does) rather
+# than `table("plan").where("id", 1).ref("perks").insert(..)`: in scenario tests a ref or where
+# insert fills the parent column only after the hooks ran (FEEDBACK.md); live Postgres fills it
+# first, so both forms behave the same there.
+#
+# Fixtures: two-articles (Ann the author, Ed the editor; Orbit article en draft 1, Ann's),
+# admin-users (usr_tester, editor), components:
+# - global (D&P, Ann's): en draft 1, en published 2; each has a seo (seo_t_01 / seo_t_02) and a
+#   navbar (nav_t_01 / nav_t_02); nav_t_01 left items Pricing (link_t_01, 1), Blog (link_t_02,
+#   2), right item Login (link_t_03); nav_t_02 left item Pricing (link_t_04); the draft's footer
+#   foot_t_01 has internal link Products (link_t_05);
+# - blog_page 1 (no draft & publish, Ed's) with seo_t_03;
+# - plan Starter (D&P, Ed's): en draft 1 with CTA btn_t_01, perks Basic analytics (perk_t_01),
+#   Standard delivery (perk_t_02), Mission control (perk_t_03), additional perk Email support
+#   (perk_t_04); en published 2 with CTA btn_t_02 and perk perk_t_05;
+# - testimonial 1 (Ann's draft) with user Jane Doe (person_t_01).
+# Component rows were last updated 2026-01-02 09:00; the scenarios run on 2026-02-01.
+fixtures: [two-articles, admin-users, components]
+vars:
+  starter_perks:    { vista: perk, where: { plan_perks_id: 1 } }
+  starter_extras:   { vista: perk, where: { plan_additional_perks_id: 1 } }
+  starter_pub_perks: { vista: perk, where: { plan_perks_id: 2 } }
+  starter_cta:      { vista: button, where: { plan_id: 1 } }
+  starter_rows:     { vista: plan, where: { document_id: doc0planstarter000000000 } }
+  global_rows:      { vista: global, where: { document_id: doc0global00000000000000 } }
+  nav_left:         { vista: link, where: { navbar_left_navbar_items_id: nav_t_01 } }
+  nav_right:        { vista: link, where: { navbar_right_navbar_items_id: nav_t_01 } }
+  perk_basic:       { record: perk, id: perk_t_01 }
+  perk_standard:    { record: perk, id: perk_t_02 }
+  perk_mission:     { record: perk, id: perk_t_03 }
+  starter_draft:    { record: plan, id: 1 }
+  global_seo:       { record: seo, id: seo_t_01 }
+  blog_seo:         { record: seo, id: seo_t_03 }
+
+scenarios:
+  # ---------------------------------------------------------------- repeatable: add, reorder, edit, remove
+  perks:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor adds a perk to Starter's draft; it goes last in that list
+        do: |
+          table("perk").insert(#{ plan_perks_id: 1, text: "24/7 support" })
+        vars:
+          support: { record: perk, from: result }
+        assert:
+          - starter_perks.count() == 4
+          - support.position == 4
+          - support.plan_perks_id == 1
+          - support.plan_additional_perks_id == ()
+          - support.updated_at == date("2026-02-01T10:00:00Z")
+          # adding a component writes the component only: the plan row doesn't change
+          - starter_draft.updated_at == date("2026-01-02T09:00:00Z")
+          # the published row keeps its own perks
+          - starter_pub_perks.count() == 1
+        what_if:
+          - add-two-places
+          - add-no-place
+          - add-under-published-row
+          - add-under-missing-entry
+      - step: An additional perk is a separate list of the same table, numbered on its own
+        do: |
+          table("perk").insert(#{ plan_additional_perks_id: 1, text: "Phone support" })
+        assert:
+          - starter_extras.count() == 2
+          - table("perk").get(result).position == 2
+          - starter_perks.count() == 4
+      - step: The editor drags Mission control to the top; only the moved items get new numbers
+        do: |
+          table("perk").patch("perk_t_03", #{ position: 1 });
+          table("perk").patch("perk_t_01", #{ position: 2 });
+          table("perk").patch("perk_t_02", #{ position: 3 });
+        assert:
+          - perk_mission.position == 1
+          - perk_basic.position == 2
+          - perk_standard.position == 3
+          - support.position == 4
+        what_if: [move-to-another-place]
+      - step: The editor renames a perk; its updated_at moves, the plan's doesn't
+        do: |
+          table("perk").patch("perk_t_02", #{ text: "Priority delivery" })
+        assert:
+          - perk_standard.text == "Priority delivery"
+          - perk_standard.updated_at == date("2026-02-01T10:00:00Z")
+          - starter_draft.updated_at == date("2026-01-02T09:00:00Z")
+      - step: The editor removes a perk; the others keep their numbers (the next save renumbers)
+        do: |
+          table("perk").delete("perk_t_02")
+        assert:
+          - starter_perks.count() == 3
+          - perk_basic.position == 2
+          - support.position == 4
+
+  add-two-places:
+    steps:
+      - step: A perk naming two places is refused
+        do: |
+          table("perk").record().set(#{ text: "Both", plan_perks_id: 1, plan_additional_perks_id: 1 }).flash()
+        fails: "must belong to exactly one entry or component"
+
+  add-no-place:
+    steps:
+      - step: A perk naming no place is refused
+        do: |
+          table("perk").record().set(#{ text: "Nowhere" }).flash()
+        fails: "must belong to exactly one entry or component"
+
+  add-under-published-row:
+    steps:
+      - step: Adding a perk to Starter's published row is refused (edit the draft and publish)
+        do: |
+          table("perk").insert(#{ plan_perks_id: 2, text: "Sneaky" })
+        fails: "The published version can't be edited; edit the draft and publish it"
+
+  add-under-missing-entry:
+    steps:
+      - step: A perk for a plan row that doesn't exist is refused
+        do: |
+          table("perk").record().set(#{ text: "Orphan", plan_perks_id: 99 }).flash()
+        fails: "The entry this belongs to no longer exists"
+
+  move-to-another-place:
+    steps:
+      - step: A perk can't move from perks to additional perks; remove it and add another
+        do: |
+          table("perk").patch("perk_t_01", #{ plan_perks_id: (), plan_additional_perks_id: 1 })
+        fails: "A component can't move; remove it and add a new one"
+
+  # ---------------------------------------------------------------- single components
+  single:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor adds an SEO to the Orbit article draft; a draft may leave its required fields empty
+        do: |
+          table("seo").insert(#{ article_id: 1, meta_title: "Orbit" })
+        assert:
+          - table("seo").where("article_id", 1).count() == 1
+          - table("seo").get(result).position == 1
+        what_if: [single-place-taken]
+      - step: The editor removes Starter's CTA and adds a new one; the variant defaults to primary
+        do: |
+          table("button").delete("btn_t_01");
+          table("button").insert(#{ plan_id: 1, text: "Start now", url: "/start" })
+        assert:
+          - starter_cta.count() == 1
+          - table("button").get(result).variant == "primary"
+          - table("button").get(result).position == 1
+
+  single-place-taken:
+    steps:
+      - step: A second SEO for the global draft is refused
+        do: |
+          table("seo").insert(#{ global_id: 1, meta_title: "Again" })
+        fails: "SEO is already there; edit it instead"
+
+  # ---------------------------------------------------------------- field rules inside components
+  field-rules:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: On the global draft (draft & publish) the SEO's required fields may be emptied
+        do: |
+          table("seo").patch("seo_t_01", #{ meta_title: (), meta_description: "Short" })
+        assert:
+          - global_seo.meta_title == ()
+          - global_seo.meta_description == "Short"
+        what_if:
+          - draft-max-length
+          - blog-page-required
+          - blog-page-min-length
+          - bad-target
+          - bad-json
+      - step: Valid structured data is kept as JSON text
+        do: |
+          table("seo").patch("seo_t_01", #{ structured_data: "{\"@type\":\"WebSite\",\"name\":\"LaunchPad\"}" })
+        assert:
+          - global_seo.structured_data == "{\"@type\":\"WebSite\",\"name\":\"LaunchPad\"}"
+
+  draft-max-length:
+    steps:
+      - step: Max length holds on a draft too (61 characters)
+        do: |
+          table("seo").patch("seo_t_01", #{ meta_title: "Deliver your content into orbit with LaunchPad, the fast CMS!" })
+        fails: "Meta title can have at most 60 characters (this has 61)"
+
+  blog-page-required:
+    steps:
+      - step: blog_page has no drafts, so its SEO's meta title is required on every save
+        do: |
+          table("seo").patch("seo_t_03", #{ meta_title: () })
+        fails: "Meta title is required"
+
+  blog-page-min-length:
+    steps:
+      - step: blog_page's SEO description needs 50 characters
+        do: |
+          table("seo").patch("seo_t_03", #{ meta_description: "Short" })
+        fails: "Meta description needs at least 50 characters (this has 5)"
+
+  bad-target:
+    steps:
+      - step: A link target outside the four values is refused
+        do: |
+          table("link").patch("link_t_01", #{ target: "_new" })
+        fails: "Target must be one of _blank, _self, _parent, _top"
+
+  bad-json:
+    steps:
+      - step: Structured data that isn't JSON is refused
+        do: |
+          table("seo").patch("seo_t_01", #{ structured_data: "{oops" })
+        fails: "Structured data isn't valid JSON"
+
+  # ---------------------------------------------------------------- nested components
+  nested:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: A link added to the draft navbar's left items goes last there, not among the right items
+        do: |
+          table("link").insert(#{ navbar_left_navbar_items_id: "nav_t_01", text: "FAQ", url: "/faq" })
+        assert:
+          - nav_left.count() == 3
+          - table("link").get(result).position == 3
+          - nav_right.count() == 1
+      - step: The navbar can't be removed while it has links
+        do: |
+          table("navbar").delete("nav_t_01")
+        fails: "Remove its left navbar items first"
+      - step: Removing the links first (children before parents, as the web's Save does), then the navbar
+        do: |
+          for l in table("link").where("navbar_left_navbar_items_id", "nav_t_01").list() { table("link").delete(l.id); }
+          for l in table("link").where("navbar_right_navbar_items_id", "nav_t_01").list() { table("link").delete(l.id); }
+          table("navbar").delete("nav_t_01")
+        assert:
+          - table("navbar").where("global_id", 1).count() == 0
+          - table("navbar").where("global_id", 2).count() == 1
+          - table("link").where("navbar_left_navbar_items_id", "nav_t_02").count() == 1
+
+  nested-under-published-row:
+    session: desktop
+    steps:
+      - step: A link two levels under the published global is refused, for the desktop too
+        do: |
+          table("link").patch("link_t_04", #{ text: "Prices" })
+        fails: "The published version can't be edited; edit the draft and publish it"
+
+  # ---------------------------------------------------------------- who may change
+  # A component belongs to its entry's owner: Ann (author) owns the global and the testimonial,
+  # Ed owns Starter and the blog page.
+  author-own-components:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ann renames a link in her global's navbar (two levels down)
+        do: |
+          table("link").patch("link_t_01", #{ text: "Plans" })
+        assert:
+          - table("link").get("link_t_01").text == "Plans"
+      - step: Ann changes the job of the person in her testimonial
+        do: |
+          table("person").patch("person_t_01", #{ job: "Head of Content" })
+        assert:
+          - table("person").get("person_t_01").job == "Head of Content"
+        what_if: [author-edits-others-perk, author-adds-to-others-plan, author-removes-others-perk]
+
+  author-edits-others-perk:
+    steps:
+      - step: Ann can't rename a perk of Ed's plan
+        do: |
+          table("perk").patch("perk_t_01", #{ text: "Ann's perk" })
+        fails: "You may only change your own entries"
+
+  author-adds-to-others-plan:
+    steps:
+      - step: Ann can't add a perk to Ed's plan
+        do: |
+          table("perk").insert(#{ plan_perks_id: 1, text: "Ann's perk" })
+        fails: "You may only change your own entries"
+
+  author-removes-others-perk:
+    steps:
+      - step: Ann can't remove a perk of Ed's plan
+        do: |
+          table("perk").delete("perk_t_01")
+        fails: "You may only change your own entries"
+
+  # ---------------------------------------------------------------- delete and duplicate (entries.md)
+  delete-carries-components:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    steps:
+      - step: The editor deletes Starter; both rows' CTA and perks go with it
+        do:
+          action: delete_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], all_locales: true }
+        assert:
+          - result.deleted == 2
+          - result.components == 7
+          - starter_rows.count() == 0
+          - table("perk").count() == 0
+          - table("button").count() == 0
+          - table("navbar").count() == 2
+        what_if: [delete-global-tree]
+
+  delete-global-tree:
+    steps:
+      - step: Deleting the global removes its SEO, navbar, footer and every link under them
+        do:
+          action: delete_entries
+          args: { type: global, document_ids: [doc0global00000000000000], all_locales: true }
+        assert:
+          - result.deleted == 2
+          - result.components == 10
+          - global_rows.count() == 0
+          - table("navbar").count() == 0
+          - table("footer").count() == 0
+          - table("link").count() == 0
+          # the blog page's SEO isn't the global's
+          - table("seo").count() == 1
+
+  author-deletes-others-plan:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    steps:
+      - step: Ann can't delete Ed's plan; its components stay
+        do:
+          action: delete_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], all_locales: true }
+        fails: "You may only delete your own entries"
+      - step: Nothing was deleted
+        assert:
+          - starter_rows.count() == 2
+          - table("perk").count() == 5
+
+  clone-carries-components:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor duplicates Starter; the copy gets copies of the draft's CTA and perks, in order
+        do:
+          action: clone_entry
+          args: { type: plan, document_id: doc0planstarter000000000, locale: en }
+        assert:
+          - result.components == 5
+          - table("button").where("plan_id", result.id).count() == 1
+          - table("button").where("plan_id", result.id).first().text == "Buy now"
+          - table("perk").where("plan_perks_id", result.id).count() == 3
+          - table("perk").where("plan_perks_id", result.id).where("position", 1).first().text == "Basic analytics"
+          - table("perk").where("plan_perks_id", result.id).where("position", 3).first().text == "Mission control"
+          - table("perk").where("plan_additional_perks_id", result.id).count() == 1
+          # copies are new rows; the source keeps its own
+          - table("perk").where("plan_perks_id", result.id).where("position", 1).first().id != "perk_t_01"
+          - starter_perks.count() == 3
+          - starter_cta.count() == 1
+        what_if: [clone-testimonial]
+
+  author-clones-others-plan:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    steps:
+      - step: Ann duplicates Ed's Starter; the copy and its components are Ann's to change
+        do:
+          action: clone_entry
+          args: { type: plan, document_id: doc0planstarter000000000, locale: en }
+        assert:
+          - table("plan").get(result.id).created_by_id == "usr_author0001"
+          - table("perk").where("plan_perks_id", result.id).count() == 3
+      - step: Ann edits a perk of her copy
+        do: |
+          let p = table("perk").where("plan_perks_id", table("plan").where("created_by_id", "usr_author0001").first().id).where("position", 1).first();
+          table("perk").patch(p.id, #{ text: "Ann's analytics" })
+        assert:
+          - table("perk").where("text", "Ann's analytics").count() == 1
+
+  clone-testimonial:
+    steps:
+      - step: Duplicating a testimonial copies its user
+        do:
+          action: clone_entry
+          args: { type: testimonial, document_id: doc0testijane00000000000, locale: en }
+        assert:
+          - table("person").where("testimonial_id", result.id).count() == 1
+          - table("person").where("testimonial_id", result.id).first().firstname == "Jane"
+
+  # ---------------------------------------------------------------- publish (chunk 06)
+  publish-carries-components:
+    skip: "chunk 06 builds publish_entry; remove this skip there (entries.md, 'Publish')"
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Publishing Starter replaces the published row's CTA and perks with copies of the draft's
+        do:
+          action: publish_entry
+          args: { type: plan, document_id: doc0planstarter000000000, locale: en }
+        assert:
+          - starter_pub_perks.count() == 3
+          - table("perk").where("plan_perks_id", 2).where("position", 3).first().text == "Mission control"
+          - table("perk").where("plan_additional_perks_id", 2).count() == 1
+          - table("button").where("plan_id", 2).count() == 1
+          - starter_perks.count() == 3
+
+  publish-requires-component-fields:
+    skip: "chunk 06 builds publish_entry; remove this skip there"
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    steps:
+      - step: The global draft's SEO has no meta title; publishing it is refused
+        do: |
+          table("seo").patch("seo_t_01", #{ meta_title: () });
+          actions.publish_entry(#{ type: "global", document_id: "doc0global00000000000000", locale: "en" })
+        fails: "Meta title is required"
+
+  modified-by-components:
+    skip: "Q3: whether a component-only change makes the entry Modified; chunk 06 builds the status"
+    steps:
+      - step: placeholder
+        assert:
+          - "true"

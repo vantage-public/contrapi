@@ -276,3 +276,128 @@ CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON testim
 DROP TRIGGER IF EXISTS app_notify ON admin_user;
 CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON admin_user
   FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+-- ---------------------------------------------------------------- components (chunk 04)
+-- One table per component type. A row holds one nullable parent column per place it can live
+-- in (exactly one set: the tables' hooks own that rule), a real FK each, and `position` 1..n per
+-- list (1 for single places). Ids are text, `<table>:` + 16 hex (not UUID-shaped, FEEDBACK.md).
+-- Spec: agents/chunks/04-components/notes/storage.md
+
+CREATE TABLE IF NOT EXISTS seo (
+  id text PRIMARY KEY DEFAULT 'seo:' || substr(md5(random()::text), 1, 16),
+  article_id integer REFERENCES article(id) ON DELETE CASCADE,
+  blog_page_id integer REFERENCES blog_page(id) ON DELETE CASCADE,
+  global_id integer REFERENCES global(id) ON DELETE CASCADE,
+  page_id integer REFERENCES page(id) ON DELETE CASCADE,
+  product_page_id integer REFERENCES product_page(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  meta_title text,
+  meta_description text,
+  keywords text,
+  meta_robots text,
+  structured_data text,
+  meta_viewport text,
+  canonical_url text
+);
+CREATE UNIQUE INDEX IF NOT EXISTS seo_article_one ON seo (article_id) WHERE article_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS seo_blog_page_one ON seo (blog_page_id) WHERE blog_page_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS seo_global_one ON seo (global_id) WHERE global_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS seo_page_one ON seo (page_id) WHERE page_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS seo_product_page_one ON seo (product_page_id) WHERE product_page_id IS NOT NULL;
+DROP TRIGGER IF EXISTS app_notify ON seo;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON seo
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS navbar (
+  id text PRIMARY KEY DEFAULT 'navbar:' || substr(md5(random()::text), 1, 16),
+  global_id integer REFERENCES global(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz
+);
+CREATE UNIQUE INDEX IF NOT EXISTS navbar_global_one ON navbar (global_id) WHERE global_id IS NOT NULL;
+DROP TRIGGER IF EXISTS app_notify ON navbar;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON navbar
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS footer (
+  id text PRIMARY KEY DEFAULT 'footer:' || substr(md5(random()::text), 1, 16),
+  global_id integer REFERENCES global(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  description text,
+  copyright text,
+  designed_developed_by text,
+  built_with text
+);
+CREATE UNIQUE INDEX IF NOT EXISTS footer_global_one ON footer (global_id) WHERE global_id IS NOT NULL;
+DROP TRIGGER IF EXISTS app_notify ON footer;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON footer
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS link (
+  id text PRIMARY KEY DEFAULT 'link:' || substr(md5(random()::text), 1, 16),
+  navbar_left_navbar_items_id text REFERENCES navbar(id) ON DELETE CASCADE,
+  navbar_right_navbar_items_id text REFERENCES navbar(id) ON DELETE CASCADE,
+  footer_internal_links_id text REFERENCES footer(id) ON DELETE CASCADE,
+  footer_policy_links_id text REFERENCES footer(id) ON DELETE CASCADE,
+  footer_social_media_links_id text REFERENCES footer(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  text text,
+  url text,
+  target text
+);
+CREATE INDEX IF NOT EXISTS link_navbar_left_list ON link (navbar_left_navbar_items_id, position);
+CREATE INDEX IF NOT EXISTS link_navbar_right_list ON link (navbar_right_navbar_items_id, position);
+CREATE INDEX IF NOT EXISTS link_footer_internal_list ON link (footer_internal_links_id, position);
+CREATE INDEX IF NOT EXISTS link_footer_policy_list ON link (footer_policy_links_id, position);
+CREATE INDEX IF NOT EXISTS link_footer_social_list ON link (footer_social_media_links_id, position);
+DROP TRIGGER IF EXISTS app_notify ON link;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON link
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS button (
+  id text PRIMARY KEY DEFAULT 'button:' || substr(md5(random()::text), 1, 16),
+  plan_id integer REFERENCES plan(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  text text,
+  url text,
+  target text,
+  variant text
+);
+CREATE UNIQUE INDEX IF NOT EXISTS button_plan_one ON button (plan_id) WHERE plan_id IS NOT NULL;
+DROP TRIGGER IF EXISTS app_notify ON button;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON button
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS perk (
+  id text PRIMARY KEY DEFAULT 'perk:' || substr(md5(random()::text), 1, 16),
+  plan_perks_id integer REFERENCES plan(id) ON DELETE CASCADE,
+  plan_additional_perks_id integer REFERENCES plan(id) ON DELETE CASCADE,
+  product_id integer REFERENCES product(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  text text
+);
+CREATE INDEX IF NOT EXISTS perk_plan_perks_list ON perk (plan_perks_id, position);
+CREATE INDEX IF NOT EXISTS perk_plan_additional_list ON perk (plan_additional_perks_id, position);
+CREATE INDEX IF NOT EXISTS perk_product_list ON perk (product_id, position);
+DROP TRIGGER IF EXISTS app_notify ON perk;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON perk
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS person (
+  id text PRIMARY KEY DEFAULT 'person:' || substr(md5(random()::text), 1, 16),
+  testimonial_id integer REFERENCES testimonial(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  firstname text,
+  lastname text,
+  job text
+);
+CREATE UNIQUE INDEX IF NOT EXISTS person_testimonial_one ON person (testimonial_id) WHERE testimonial_id IS NOT NULL;
+DROP TRIGGER IF EXISTS app_notify ON person;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON person
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();

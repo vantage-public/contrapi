@@ -1,0 +1,34 @@
+[
+ {
+  "id": "ray_card:0000000000000001",
+  "title": "Scalable Payloads",
+  "description": "Flexible payload sizes to fit any content volume.",
+  "span": "one",
+  "features_block_id": "features_block:0000000000000001",
+  "position": 1
+ },
+ {
+  "id": "ray_card:0000000000000002",
+  "title": "Charges utiles évolutives",
+  "description": "Tailles de charge utile flexibles pour s'adapter à n'importe quel volume de contenu.",
+  "span": "one",
+  "features_block_id": "features_block:0000000000000002",
+  "position": 1
+ },
+ {
+  "id": "ray_card:0000000000000003",
+  "title": "Charges utiles évolutives",
+  "description": "Tailles de charge utile flexibles pour s'adapter à n'importe quel volume de contenu.",
+  "span": "one",
+  "features_block_id": "features_block:0000000000000003",
+  "position": 1
+ },
+ {
+  "id": "ray_card:0000000000000004",
+  "title": "Scalable Payloads",
+  "description": "Flexible payload sizes to fit any content volume.",
+  "span": "one",
+  "features_block_id": "features_block:0000000000000004",
+  "position": 1
+ }
+]

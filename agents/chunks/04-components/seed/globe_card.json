@@ -1,0 +1,34 @@
+[
+ {
+  "id": "globe_card:0000000000000001",
+  "title": "Speedy Delivery",
+  "description": "Rocket-fast content delivery with LaunchPad.",
+  "span": "two",
+  "features_block_id": "features_block:0000000000000001",
+  "position": 1
+ },
+ {
+  "id": "globe_card:0000000000000002",
+  "title": "Livraison rapide",
+  "description": "Diffusion de contenu ultra-rapide avec LaunchPad.",
+  "span": "two",
+  "features_block_id": "features_block:0000000000000002",
+  "position": 1
+ },
+ {
+  "id": "globe_card:0000000000000003",
+  "title": "Livraison rapide",
+  "description": "Diffusion de contenu ultra-rapide avec LaunchPad.",
+  "span": "two",
+  "features_block_id": "features_block:0000000000000003",
+  "position": 1
+ },
+ {
+  "id": "globe_card:0000000000000004",
+  "title": "Speedy Delivery",
+  "description": "Rocket-fast content delivery with LaunchPad.",
+  "span": "two",
+  "features_block_id": "features_block:0000000000000004",
+  "position": 1
+ }
+]

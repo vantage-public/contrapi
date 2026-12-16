@@ -1,0 +1,74 @@
+[
+ {
+  "id": "ray_items:0000000000000001",
+  "item_1": "2,052 Satellites",
+  "item_2": "8,561,035 Starlinks",
+  "item_3": "7,581 Rockets",
+  "ray_card_before_ray_items_id": "ray_card:0000000000000001",
+  "ray_card_after_ray_items_id": null,
+  "position": 1
+ },
+ {
+  "id": "ray_items:0000000000000002",
+  "item_1": "2,052 Satellites",
+  "item_2": "8,561,035 Starlinks",
+  "item_3": "7,581 Rockets",
+  "ray_card_before_ray_items_id": null,
+  "ray_card_after_ray_items_id": "ray_card:0000000000000001",
+  "position": 1
+ },
+ {
+  "id": "ray_items:0000000000000003",
+  "item_1": "2,052 Satellites",
+  "item_2": "8,561,035 Starlinks",
+  "item_3": "7,581 Fusées",
+  "ray_card_before_ray_items_id": "ray_card:0000000000000002",
+  "ray_card_after_ray_items_id": null,
+  "position": 1
+ },
+ {
+  "id": "ray_items:0000000000000004",
+  "item_1": "2,052 Satellites",
+  "item_2": "8,561,035 Starlinks",
+  "item_3": "7,581 Fusées",
+  "ray_card_before_ray_items_id": null,
+  "ray_card_after_ray_items_id": "ray_card:0000000000000002",
+  "position": 1
+ },
+ {
+  "id": "ray_items:0000000000000005",
+  "item_1": "2,052 Satellites",
+  "item_2": "8,561,035 Starlinks",
+  "item_3": "7,581 Fusées",
+  "ray_card_before_ray_items_id": "ray_card:0000000000000003",
+  "ray_card_after_ray_items_id": null,
+  "position": 1
+ },
+ {
+  "id": "ray_items:0000000000000006",
+  "item_1": "2,052 Satellites",
+  "item_2": "8,561,035 Starlinks",
+  "item_3": "7,581 Fusées",
+  "ray_card_before_ray_items_id": null,
+  "ray_card_after_ray_items_id": "ray_card:0000000000000003",
+  "position": 1
+ },
+ {
+  "id": "ray_items:0000000000000007",
+  "item_1": "2,052 Satellites",
+  "item_2": "8,561,035 Starlinks",
+  "item_3": "7,581 Rockets",
+  "ray_card_before_ray_items_id": "ray_card:0000000000000004",
+  "ray_card_after_ray_items_id": null,
+  "position": 1
+ },
+ {
+  "id": "ray_items:0000000000000008",
+  "item_1": "2,052 Satellites",
+  "item_2": "8,561,035 Starlinks",
+  "item_3": "7,581 Rockets",
+  "ray_card_before_ray_items_id": null,
+  "ray_card_after_ray_items_id": "ray_card:0000000000000004",
+  "position": 1
+ }
+]
