@@ -22,6 +22,7 @@ jobs:
       web: ${{ steps.filter.outputs.web }}
       workflows: ${{ steps.filter.outputs.workflows }}
       stack: ${{ steps.filter.outputs.stack }}
+      scenarios: ${{ steps.filter.outputs.scenarios }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,11 +42,21 @@ jobs:
               - 'api/**'
               - 'table/**'
               - 'action/**'
+              - 'lib/**'
               - 'datasource/**'
               - 'tests/**'
               - 'application.yaml'
               - 'Dockerfile'
               - '.dockerignore'
+              - '.github/workflows/checks.yaml'
+            scenarios:
+              - 'action/**'
+              - 'lib/**'
+              - 'table/**'
+              - 'datasource/**'
+              - 'application.yaml'
+              - 'tests/scenarios/**'
+              - 'tests/fixtures/**'
               - '.github/workflows/checks.yaml'
 
   web:
@@ -94,6 +105,26 @@ jobs:
           echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$tarball" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color
+
+  # The what-if scenarios (tests/scenarios) on in-memory copies of the tables: no database, no
+  # network, no secrets. The server image the Dockerfile builds on, pinned by digest; --strict
+  # fails on an unwritten what-if (yellow) as well as on a failed step (red).
+  scenarios:
+    needs: changes
+    if: needs.changes.outputs.scenarios == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      VANTAGE_SERVER: romaninsh/vantage-server:1.20.2@sha256:a2746da7b52073a99d17d3184bd273548c3e756f542cf65811b8f322af21240d
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scenario tests
+        run: |
+          docker run --rm --network none -v "$PWD:/project:ro" "$VANTAGE_SERVER" test /project --strict
 
   stack:
     needs: changes
@@ -191,7 +222,7 @@ jobs:
           exit $status
 
   summary:
-    needs: [changes, web, workflows, stack]
+    needs: [changes, web, workflows, scenarios, stack]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

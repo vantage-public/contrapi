@@ -1,94 +1,105 @@
 # yaml-language-server: $schema=./api-schema-1.json
 title: Contrapi admin
 description: The web admin for content editors (Strapi-like Content Manager).
-# Chunk 01: reads only. Writes (create, edit, delete, publish) arrive with chunks 02 and 06 as actions.
+# Content entities are read-only to clients: every write goes through an action
+# (delete_entries now; create, edit and publish arrive with chunks 02 and 06).
+# `filter` lists what the list's search (search_text), locale picker, Filters popover and
+# ⌘K palette may narrow by.
 entities:
   - name: articles
     observe: article
     deny: { actions: [insert, update, delete] }
     params:
       columns: [title, description, slug, document_id, locale, published_at, created_at, updated_at, status, locales]
-      filter: [title, description, slug, document_id, locale, is_list_row, search_text, status]
+      filter: [title, description, slug, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: title
   - name: categories
     observe: category
     deny: { actions: [insert, update, delete] }
     params:
       columns: [name, document_id, locale, published_at, created_at, updated_at, locales]
-      filter: [name, document_id, locale, is_list_row, search_text]
+      filter: [name, document_id, locale, created_at, updated_at, is_list_row, search_text]
       default_sort: name
   - name: faqs
     observe: faq
     deny: { actions: [insert, update, delete] }
     params:
       columns: [question, answer, document_id, locale, published_at, created_at, updated_at, locales]
-      filter: [question, answer, document_id, locale, is_list_row, search_text]
+      filter: [question, answer, document_id, locale, created_at, updated_at, is_list_row, search_text]
       default_sort: question
   - name: logos
     observe: logo
     deny: { actions: [insert, update, delete] }
     params:
       columns: [company, document_id, locale, published_at, created_at, updated_at]
-      filter: [company, document_id, locale, is_list_row, search_text]
+      filter: [company, document_id, locale, created_at, updated_at, is_list_row, search_text]
       default_sort: company
   - name: pages
     observe: page
     deny: { actions: [insert, update, delete] }
     params:
       columns: [slug, document_id, locale, published_at, created_at, updated_at, status, locales]
-      filter: [slug, document_id, locale, is_list_row, search_text, status]
+      filter: [slug, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: slug
   - name: plans
     observe: plan
     deny: { actions: [insert, update, delete] }
     params:
       columns: [name, price, sub_text, featured, document_id, locale, published_at, created_at, updated_at, status, locales]
-      filter: [name, price, sub_text, featured, document_id, locale, is_list_row, search_text, status]
+      filter: [name, price, sub_text, featured, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: name
   - name: products
     observe: product
     deny: { actions: [insert, update, delete] }
     params:
       columns: [name, price, description, slug, featured, document_id, locale, published_at, created_at, updated_at, status, locales]
-      filter: [name, price, description, slug, featured, document_id, locale, is_list_row, search_text, status]
+      filter: [name, price, description, slug, featured, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: name
   - name: redirections
     observe: redirection
     deny: { actions: [insert, update, delete] }
     params:
       columns: [source, destination, document_id, locale, published_at, created_at, updated_at, status]
-      filter: [source, destination, document_id, locale, is_list_row, search_text, status]
+      filter: [source, destination, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: source
   - name: testimonials
     observe: testimonial
     deny: { actions: [insert, update, delete] }
     params:
       columns: [text, document_id, locale, published_at, created_at, updated_at, status, locales]
-      filter: [text, document_id, locale, is_list_row, search_text, status]
+      filter: [text, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: text
   - name: blog_page
     observe: blog_page
     deny: { actions: [insert, update, delete] }
     params:
       columns: [heading, sub_heading, document_id, locale, published_at, created_at, updated_at, locales]
-      filter: [heading, sub_heading, document_id, locale, is_list_row, search_text]
+      filter: [heading, sub_heading, document_id, locale, created_at, updated_at, is_list_row, search_text]
       default_sort: heading
   - name: product_page
     observe: product_page
     deny: { actions: [insert, update, delete] }
     params:
       columns: [heading, sub_heading, featured_heading, featured_sub_heading, popular_heading, popular_sub_heading, document_id, locale, published_at, created_at, updated_at, locales]
-      filter: [heading, sub_heading, featured_heading, featured_sub_heading, popular_heading, popular_sub_heading, document_id, locale, is_list_row, search_text]
+      filter: [heading, sub_heading, featured_heading, featured_sub_heading, popular_heading, popular_sub_heading, document_id, locale, created_at, updated_at, is_list_row, search_text]
       default_sort: heading
   - name: global
     observe: global
     deny: { actions: [insert, update, delete] }
     params:
       columns: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, published_at, created_at, updated_at, status, locales]
-      filter: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, is_list_row, search_text, status]
+      filter: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: admin_title
+  # The menu's dots: entries waiting to be published, per type and locale (one query, live).
+  - name: waiting_by_type
+    observe: waiting_by_type
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [type, locale, waiting]
 
-actions: [sign_in, sign_out]
+# delete_entries: the list's row and bulk delete for every content type (the type is checked
+# against lib/content.rhai inside the action).
+actions: [sign_in, sign_out, delete_entries]
 
 auth:
   local: session

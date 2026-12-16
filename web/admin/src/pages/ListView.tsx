@@ -1,12 +1,17 @@
 import { observer, useCount, useWindow } from "@vantage-ui/client/react";
-import { ArrowDown, ArrowUp, FileX, Plus, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, FileX, Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router";
 import { findType, type ContentType, type ListColumn } from "../contentTypes";
 import { entityOf, useDb, type ContentRow } from "../db";
+import { applyFilters, filterFields, parseFilters, serializeFilters } from "../filters";
 import { formatValue, fullDate, relativeDate } from "../format";
 import { ColumnsMenu, LocaleChips, LocalePicker, PAGE_SIZES, PageSizeSelect, Pager, StatusBadge, Tip } from "../components/ui";
 import { EntryPreview } from "../components/EntryPreview";
+import { FiltersPopover } from "../components/FiltersPopover";
+import { RowMenu } from "../components/RowMenu";
+import { DeleteDialog, type DeleteRequest } from "../components/DeleteDialog";
+import { showToast } from "../components/Toaster";
 
 type Col = ListColumn & { sortable: boolean; kind: "title" | "plain" | "locales" | "status" | "updated" };
 
@@ -41,6 +46,8 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
   const [sortCol, sortDirRaw] = (params.get("sort") ?? `${t.defaultSort.column}:${t.defaultSort.direction}`).split(":");
   const sortDir: "asc" | "desc" = sortDirRaw === "desc" ? "desc" : "asc";
   const q = params.get("q") ?? "";
+  const fields = filterFields(t);
+  const filters = parseFilters(params.get("filters"), fields);
 
   // Search box: typed text goes to the URL after a short pause.
   const [qInput, setQInput] = useState(q);
@@ -56,6 +63,9 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
   useEffect(() => localStorage.setItem(hiddenKey(t), JSON.stringify(hidden)), [hidden, t]);
 
   const [preview, setPreview] = useState<ContentRow | null>(null);
+  // Ticked entries, by document id; ticks on rows that leave the list are dropped below.
+  const [selected, setSelected] = useState<string[]>([]);
+  const [deleting, setDeleting] = useState<DeleteRequest | null>(null);
 
   function update(changes: Record<string, string | null>) {
     const next = new URLSearchParams(params);
@@ -70,6 +80,7 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
   const where: Record<string, unknown> = { is_list_row: true };
   if (t.localized) where.locale = locale;
   if (q) where.search_text = { like: q };
+  applyFilters(where, filters, fields);
   const collection = entityOf(db, t.entity).where(where).sort(sortCol, sortDir);
   const win = useWindow<ContentRow>(collection, (page - 1) * pageSize, pageSize);
   const { count } = useCount(collection);
@@ -81,6 +92,16 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
 
   const rows = win.items;
   const loading = !win.settled && rows.every((r) => r === undefined);
+  const pageDocs = rows.flatMap((r) => (r ? [String(r.document_id)] : []));
+  const ticked = selected.filter((d) => pageDocs.includes(d));
+  const allTicked = pageDocs.length > 0 && pageDocs.every((d) => ticked.includes(d));
+  const toggle = (doc: string) => setSelected((s) => (s.includes(doc) ? s.filter((x) => x !== doc) : [...s, doc]));
+
+  // A new page, locale, search or filter starts with nothing ticked.
+  const viewKey = `${locale}|${q}|${params.get("filters")}|${page}|${pageSize}`;
+  useEffect(() => setSelected([]), [viewKey]);
+
+  const filtered = Boolean(q) || filters.length > 0;
 
   return (
     <div className="px-10 py-8">
@@ -105,21 +126,43 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
       </div>
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
-        <label className="flex w-72 items-center gap-2 rounded border border-neutral-200 bg-neutral-0 px-3 py-1.5 text-neutral-500 focus-within:border-primary-600">
-          <Search size={14} />
-          <input
-            value={qInput}
-            onChange={(e) => setQInput(e.target.value)}
-            placeholder={`Search ${t.displayName.toLowerCase()}`}
-            aria-label="Search entries"
-            className="w-full bg-transparent text-neutral-800 outline-none"
-          />
-          {qInput && (
-            <button type="button" aria-label="Clear search" onClick={() => setQInput("")} className="text-neutral-500 hover:text-neutral-800">
-              <X size={14} />
+        {ticked.length > 0 ? (
+          <>
+            <span className="font-semibold text-neutral-800">
+              {ticked.length} {ticked.length === 1 ? "entry" : "entries"} selected
+            </span>
+            <button
+              type="button"
+              onClick={() => setDeleting({ documentIds: ticked, allLocales: false })}
+              className="flex items-center gap-2 rounded border border-red-200 bg-red-50 px-3 py-1.5 font-semibold text-red-700 hover:border-red-400"
+            >
+              <Trash2 size={14} /> Delete
             </button>
-          )}
-        </label>
+          </>
+        ) : (
+          <>
+            <label className="flex w-72 items-center gap-2 rounded border border-neutral-200 bg-neutral-0 px-3 py-1.5 text-neutral-500 focus-within:border-primary-600">
+              <Search size={14} />
+              <input
+                value={qInput}
+                onChange={(e) => setQInput(e.target.value)}
+                placeholder={`Search ${t.displayName.toLowerCase()}`}
+                aria-label="Search entries"
+                className="w-full bg-transparent text-neutral-800 outline-none"
+              />
+              {qInput && (
+                <button type="button" aria-label="Clear search" onClick={() => setQInput("")} className="text-neutral-500 hover:text-neutral-800">
+                  <X size={14} />
+                </button>
+              )}
+            </label>
+            <FiltersPopover
+              fields={fields}
+              filters={filters}
+              onChange={(f) => update({ filters: serializeFilters(f), page: null })}
+            />
+          </>
+        )}
         <div className="flex-1" />
         {t.localized && <LocalePicker value={locale} onChange={(v) => update({ locale: v, page: null })} />}
         <ColumnsMenu
@@ -138,16 +181,27 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
         <table className="w-full table-fixed border-collapse">
           <thead>
             <tr className="border-b border-neutral-150">
+              <th className="h-10 w-10 pl-4">
+                <input
+                  type="checkbox"
+                  aria-label="Select all entries"
+                  checked={allTicked}
+                  disabled={pageDocs.length === 0}
+                  onChange={() => setSelected(allTicked ? [] : pageDocs)}
+                  className="h-4 w-4 accent-primary-600"
+                />
+              </th>
               {cols.map((c) => (
                 <th
                   key={c.name}
                   className={`h-10 px-4 text-left text-[11px] font-semibold uppercase tracking-wide text-neutral-600 ${
+                    // The title keeps a third; other text columns share what is left.
                     c.kind === "title"
-                      ? "w-[38%]"
-                      : c.kind === "status" ? "w-32"
-                      : c.kind === "updated" || c.format === "relative" ? "w-36"
-                      : c.kind === "locales" ? "w-32"
-                      : c.format === "money" ? "w-28"
+                      ? "w-[36%]"
+                      : c.kind === "status" ? "w-28"
+                      : c.kind === "updated" || c.format === "relative" ? "w-32"
+                      : c.kind === "locales" ? "w-28"
+                      : c.format === "money" ? "w-24"
                       : ""
                   }`}
                 >
@@ -165,33 +219,52 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
                   )}
                 </th>
               ))}
+              <th className="w-12" aria-label="Row actions" />
             </tr>
           </thead>
           <tbody>
             {loading &&
               Array.from({ length: 3 }, (_, i) => (
                 <tr key={i} className="border-b border-neutral-150">
-                  <td colSpan={cols.length} className="h-10 px-4">
+                  <td colSpan={cols.length + 2} className="h-10 px-4">
                     <div className="h-3 w-1/3 animate-pulse rounded bg-neutral-150" />
                   </td>
                 </tr>
               ))}
-            {rows.map((row, i) =>
+            {!loading && rows.map((row, i) =>
               row ? (
                 <tr
                   key={row.id}
                   onClick={() => setPreview(row)}
                   className="h-10 cursor-pointer border-b border-neutral-150 last:border-b-0 hover:bg-neutral-100"
                 >
+                  <td className="pl-4" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${String(row[t.titleColumn] ?? "entry")}`}
+                      checked={ticked.includes(String(row.document_id))}
+                      onChange={() => toggle(String(row.document_id))}
+                      className="h-4 w-4 accent-primary-600"
+                    />
+                  </td>
                   {cols.map((c) => (
                     <td key={c.name} className="truncate px-4 text-neutral-800">
                       <Cell col={c} row={row} />
                     </td>
                   ))}
+                  <td className="pr-2">
+                    <RowMenu
+                      t={t}
+                      locale={locale}
+                      onDelete={(allLocales) =>
+                        setDeleting({ documentIds: [String(row.document_id)], allLocales, title: String(row[t.titleColumn] ?? "") || undefined })
+                      }
+                    />
+                  </td>
                 </tr>
               ) : (
                 <tr key={`p${i}`} className="h-10 border-b border-neutral-150">
-                  <td colSpan={cols.length} className="px-4 text-neutral-500">…</td>
+                  <td colSpan={cols.length + 2} className="px-4 text-neutral-500">…</td>
                 </tr>
               ),
             )}
@@ -200,11 +273,15 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
         {win.settled && !win.error && rows.length === 0 && (
           <div className="flex flex-col items-center gap-3 py-14 text-neutral-600">
             <FileX size={48} className="text-primary-200" />
-            {q ? (
+            {filtered ? (
               <>
                 <p className="font-semibold text-neutral-800">No entries match</p>
-                <button type="button" onClick={() => setQInput("")} className="text-primary-600 hover:underline">
-                  Clear search
+                <button
+                  type="button"
+                  onClick={() => { setQInput(""); update({ q: null, filters: null, page: null }); }}
+                  className="text-primary-600 hover:underline"
+                >
+                  Clear filters
                 </button>
               </>
             ) : (
@@ -236,6 +313,19 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
       )}
 
       {preview && <EntryPreview t={t} row={preview} onClose={() => setPreview(null)} />}
+      {deleting && (
+        <DeleteDialog
+          t={t}
+          locale={locale}
+          request={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={(n) => {
+            setDeleting(null);
+            setSelected((s) => s.filter((d) => !deleting.documentIds.includes(d)));
+            showToast(`${n} ${n === 1 ? "entry" : "entries"} deleted`);
+          }}
+        />
+      )}
     </div>
   );
 });

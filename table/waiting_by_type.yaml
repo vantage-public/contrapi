@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The Content Manager menu's dots, in one query for all 12 types: per type and locale, the
+# entries whose draft is not published yet or was changed after publishing. Localized types
+# get one row per locale (en, fr); logo and redirection one row with locale NULL. Types
+# without draft & publish always count 0. Live: it listens to every content table.
+# Chunk 09 makes it "waiting for you" per role.
+datasource: contrapi
+title: Waiting entries by type
+id_column: key
+columns:
+  key: { type: string, flags: [id], label: Type and locale }
+  type: { type: string, flags: [title], label: Content type }
+  locale: { type: string }
+  waiting: { type: int, label: Waiting entries }
+postgres:
+  listen: [article, blog_page, category, faq, global, logo, page, plan, product_page, product, redirection, testimonial]
+  rhai: |
+    // Query-table scripts can't import lib/, so the lists of lib/content.rhai are repeated here.
+    let all = ["article", "blog_page", "category", "faq", "global", "logo",
+               "page", "plan", "product_page", "product", "redirection", "testimonial"];
+    let unlocalized = ["logo", "redirection"];
+    let locales = ["en", "fr"];   // the web admin's locales (contentTypes.ts LOCALES)
+    let dp = ["article", "global", "page", "plan", "product", "redirection", "testimonial"];
+    // One (type, locale) pair per row: every locale for localized types, NULL for the others.
+    let types = [];
+    let locs = [];
+    for t in all {
+      if !unlocalized.contains(t) {
+        for l in locales { types.push("'" + t + "'"); locs.push("'" + l + "'"); }
+      } else {
+        types.push("'" + t + "'"); locs.push("NULL");
+      }
+    }
+    let pairs = sql::select()
+      .expression(sql::expr("unnest(ARRAY[" + types.reduce(|s, x| if s == "" { x } else { s + "," + x }, "") + "]::text[])").alias("type"))
+      .expression(sql::expr("unnest(ARRAY[" + locs.reduce(|s, x| if s == "" { x } else { s + "," + x }, "") + "]::text[])").alias("locale"));
+    // Draft rows of that locale with no published row of the same document and locale at least as new.
+    let cases = "CASE t.type";
+    for tb in dp {
+      cases += " WHEN '" + tb + "' THEN (SELECT count(*) FROM " + tb + " d WHERE d.published_at IS NULL" +
+        " AND d.locale IS NOT DISTINCT FROM t.locale AND NOT EXISTS (SELECT 1 FROM " + tb + " p" +
+        " WHERE p.document_id = d.document_id AND p.locale IS NOT DISTINCT FROM d.locale" +
+        " AND p.published_at IS NOT NULL AND p.updated_at >= d.updated_at))::int";
+    }
+    cases += " ELSE 0 END";
+    sql::select().from_as(pairs, "t")
+      .expression(sql::expr("t.type || ':' || coalesce(t.locale, '')").alias("key"))
+      .expression(sql::expr("t.type").alias("type"))
+      .expression(sql::expr("t.locale").alias("locale"))
+      .expression(sql::expr(cases).alias("waiting"))

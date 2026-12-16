@@ -1,0 +1,14 @@
+{
+  "article": [
+    { "id": 1, "document_id": "doc0aaaaaaaaaaaaaaaaaaaaa", "locale": "en", "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z", "title": "Orbit (draft)", "slug": "orbit" },
+    { "id": 2, "document_id": "doc0aaaaaaaaaaaaaaaaaaaaa", "locale": "en", "published_at": "2026-01-02T09:00:00Z", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z", "title": "Orbit", "slug": "orbit" },
+    { "id": 3, "document_id": "doc0aaaaaaaaaaaaaaaaaaaaa", "locale": "fr", "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z", "title": "Orbite (brouillon)", "slug": "orbite" },
+    { "id": 4, "document_id": "doc0aaaaaaaaaaaaaaaaaaaaa", "locale": "fr", "published_at": "2026-01-02T09:00:00Z", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z", "title": "Orbite", "slug": "orbite" },
+    { "id": 5, "document_id": "doc0bbbbbbbbbbbbbbbbbbbbb", "locale": "en", "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-03T09:00:00Z", "title": "Launch", "slug": "launch" },
+    { "id": 6, "document_id": "doc0bbbbbbbbbbbbbbbbbbbbb", "locale": "fr", "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-03T09:00:00Z", "title": "Lancement", "slug": "lancement" }
+  ],
+  "logo": [
+    { "id": 1, "document_id": "doc0ccccccccccccccccccccc", "locale": null, "published_at": "2026-01-02T09:00:00Z", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z", "company": "Acme" },
+    { "id": 2, "document_id": "doc0ddddddddddddddddddddd", "locale": null, "published_at": "2026-01-02T09:00:00Z", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z", "company": "Birch" }
+  ]
+}

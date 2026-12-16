@@ -37,7 +37,11 @@ const schema = await schemaRes.text();
 check("GET /v1/schema answers", schemaRes.ok, `HTTP ${schemaRes.status}`);
 // (Only sign_in's own `password` param may mention one; no table may.)
 const tables = (() => { try { return JSON.parse(schema).tables ?? []; } catch { return []; } })();
-check("the schema lists the 12 content entities", tables.length === 12, `${tables.length} tables`);
+equal("the schema lists the 12 content entities and the menu's waiting counts",
+  tables.map((t) => t.name).sort(),
+  [...LISTS.map(([t]) => t).filter((t, i, a) => a.indexOf(t) === i), "waiting_by_type"].sort());
+const actionNames = (() => { try { return (JSON.parse(schema).actions ?? []).map((a) => a.name).sort(); } catch { return []; } })();
+equal("the schema's actions", actionNames, ["delete_entries", "sign_in", "sign_out"]);
 check("no table in the schema has a password column", !/password/i.test(JSON.stringify(tables)) && !schema.includes("password_hash"), "a password column is exposed");
 
 // Signed out.
@@ -47,6 +51,9 @@ for (const table of ["articles", "global"]) {
   refused(`open ${table} before sign-in (must be refused: sign in first)`, await anon.send({ t: "open_table", table }), /sign in first/);
 }
 refused("sign_out before sign-in (must be refused)", await anon.invoke("sign_out"), /sign in first/);
+refused("delete_entries before sign-in (must be refused)",
+  await anon.invoke("delete_entries", { type: "article", document_ids: ["zz-nothing"], all_locales: true }), /sign in first/);
+refused("open waiting_by_type before sign-in (must be refused)", await anon.send({ t: "open_table", table: "waiting_by_type" }), /sign in first/);
 refused("sign_in with an unknown email (must be refused)",
   await anon.invoke("sign_in", { email: `zz-nobody-${Date.now().toString(36)}@contrapi.invalid`, password: "not-the-password-1" }),
   /Wrong email or password/);
@@ -90,6 +97,26 @@ if (signedOutOnly) {
 
   refused("a write to the read-only articles (must be refused)",
     await s.send({ t: "flash", table: "articles", patch: { title: "zz-check" } }));
+
+  // The menu's dots: one row per type and locale (en, fr; none for logo and redirection);
+  // the seed has one draft article, in English.
+  const waiting = await s.send({ t: "open_table", table: "waiting_by_type", limit: 100 });
+  ok("open waiting_by_type", waiting);
+  const expected = {};
+  for (const [table, locale] of LISTS) {
+    const type = { articles: "article", categories: "category", faqs: "faq", logos: "logo", pages: "page", plans: "plan",
+      products: "product", redirections: "redirection", testimonials: "testimonial" }[table] ?? table;
+    expected[`${type}:${locale ?? ""}`] = type === "article" && locale === "en" ? 1 : 0;
+  }
+  equal("waiting entries per type and locale (the seed's one English draft article)",
+    Object.fromEntries(rows(waiting).map((r) => [`${r.type}:${r.locale ?? ""}`, r.waiting])), expected);
+
+  // delete_entries: its refusals only, so the seeded data stays as it is (the deletes
+  // themselves are covered by tests/scenarios/delete-entries.yaml).
+  refused("delete_entries on a table that isn't a content type (must be refused)",
+    await s.invoke("delete_entries", { type: "admin_user", document_ids: ["zz-nothing"], all_locales: true }), /Unknown content type/);
+  refused("delete_entries on an entry that doesn't exist (must be refused, nothing deleted)",
+    await s.invoke("delete_entries", { type: "article", document_ids: ["zz-nothing"], locale: "en" }), /no longer exist/);
 
   ok("sign_out", await s.invoke("sign_out"));
   s.close();
