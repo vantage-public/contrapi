@@ -18,8 +18,10 @@ returns:
   documents: { type: int }
 body: |
   import "content" as content;
-  // Who may delete: any signed-in admin for now (chunk 09 narrows it per role).
-  if !(session.is_desktop() || ["super_admin", "editor", "author"].contains(session.role)) {
+  // Who may delete: Super Admin and Editor any entry, Author only their own (lib/content.rhai),
+  // checked on every row before anything is deleted. The desktop admin may delete any.
+  let desktop = session.is_desktop();
+  if !desktop && !["super_admin", "editor", "author"].contains(session.role) {
     fail("You may not delete entries");
   }
   if !content::is_type(args.type) { fail("Unknown content type"); }
@@ -29,17 +31,19 @@ body: |
   if !every_locale && (args.locale == () || args.locale == "") {
     fail("Name the locale to delete, or choose all locales");
   }
-  let deleted = 0;
+  // Read every row first, so the permission check covers the whole call.
+  let doomed = [];
   let documents = 0;
   for d in ids {
     let q = table(args.type).where("document_id", d);
     if !every_locale { q = q.where("locale", args.locale); }
     let rows = q.list();
     if rows.len() > 0 { documents += 1; }
-    for r in rows {
-      table(args.type).delete(r.id);
-      deleted += 1;
-    }
+    doomed += rows;
   }
   if documents == 0 { fail("These entries no longer exist"); }
-  #{ deleted: deleted, documents: documents }
+  if !desktop && !content::may_change(session.role, session.user_id, doomed) {
+    fail("You may only delete your own entries");
+  }
+  for r in doomed { table(args.type).delete(r.id); }
+  #{ deleted: doomed.len(), documents: documents }

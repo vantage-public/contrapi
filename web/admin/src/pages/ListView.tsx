@@ -28,6 +28,31 @@ function listColumns(t: ContentType): Col[] {
 
 const hiddenKey = (t: ContentType) => `contrapi.hidden.${t.key}`;
 
+// Column widths in rem. The title column has no fixed width: it takes what is left, never
+// less than TITLE_MIN_REM (the table scrolls sideways before it shrinks further).
+const CHECK_REM = 2.75;
+const ACTIONS_REM = 3;
+const TITLE_MIN_REM = 16;
+
+function colRem(c: Col): number {
+  if (c.kind === "status") return 7.5;
+  if (c.kind === "locales") return 7.5;
+  if (c.kind === "updated" || c.format === "relative") return 8.5;
+  if (c.format === "money") return 6.5;
+  if (c.format === "bool") return 5.5;
+  return 14; // other text columns
+}
+
+const tableMinRem = (cols: Col[]) =>
+  CHECK_REM + ACTIONS_REM + cols.reduce((sum, c) => sum + (c.kind === "title" ? TITLE_MIN_REM : colRem(c)), 0);
+
+/** The full value on hover, for text a narrow cell cuts off. */
+function cellTitle(c: Col, row: ContentRow): string | undefined {
+  if (c.kind === "locales" || c.kind === "status" || c.kind === "updated" || c.format === "relative") return undefined;
+  const v = row[c.name];
+  return v === null || v === undefined || v === "" ? undefined : formatValue(v, c.format);
+}
+
 export function ListView() {
   const { type } = useParams();
   const t = findType(type);
@@ -177,11 +202,23 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
         <p role="alert" className="mt-4 rounded border border-red-200 bg-red-50 px-4 py-2 text-red-700">{win.error}</p>
       )}
 
-      <div className="mt-4 overflow-hidden rounded-md bg-neutral-0 shadow-sm">
-        <table className="w-full table-fixed border-collapse">
+      {/* Fixed column widths (rem); the title takes the rest, at least TITLE_MIN. When the
+          columns don't fit, the card scrolls sideways instead of squeezing them. */}
+      <div className="mt-4 overflow-x-auto rounded-md bg-neutral-0 shadow-sm">
+        <table
+          className="table-fixed border-collapse"
+          style={{ width: `max(100%, ${tableMinRem(cols)}rem)` }}
+        >
+          <colgroup>
+            <col style={{ width: `${CHECK_REM}rem` }} />
+            {cols.map((c) => (
+              <col key={c.name} style={c.kind === "title" ? undefined : { width: `${colRem(c)}rem` }} />
+            ))}
+            <col style={{ width: `${ACTIONS_REM}rem` }} />
+          </colgroup>
           <thead>
             <tr className="border-b border-neutral-150">
-              <th className="h-10 w-10 pl-4">
+              <th className="h-10 pl-4">
                 <input
                   type="checkbox"
                   aria-label="Select all entries"
@@ -194,32 +231,24 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
               {cols.map((c) => (
                 <th
                   key={c.name}
-                  className={`h-10 px-4 text-left text-[11px] font-semibold uppercase tracking-wide text-neutral-600 ${
-                    // The title keeps a third; other text columns share what is left.
-                    c.kind === "title"
-                      ? "w-[36%]"
-                      : c.kind === "status" ? "w-28"
-                      : c.kind === "updated" || c.format === "relative" ? "w-32"
-                      : c.kind === "locales" ? "w-28"
-                      : c.format === "money" ? "w-24"
-                      : ""
-                  }`}
+                  title={c.label}
+                  className="h-10 overflow-hidden px-4 text-left text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap text-neutral-600"
                 >
                   {c.sortable ? (
                     <button
                       type="button"
                       onClick={() => update({ sort: `${c.name}:${sortCol === c.name && sortDir === "asc" ? "desc" : "asc"}`, page: null })}
-                      className="flex items-center gap-1 uppercase hover:text-neutral-800"
+                      className="flex max-w-full items-center gap-1 uppercase hover:text-neutral-800"
                     >
-                      {c.label}
-                      {sortCol === c.name && (sortDir === "asc" ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
+                      <span className="truncate">{c.label}</span>
+                      {sortCol === c.name && (sortDir === "asc" ? <ArrowUp size={12} className="shrink-0" /> : <ArrowDown size={12} className="shrink-0" />)}
                     </button>
                   ) : (
-                    c.label
+                    <span className="block truncate">{c.label}</span>
                   )}
                 </th>
               ))}
-              <th className="w-12" aria-label="Row actions" />
+              <th aria-label="Row actions" />
             </tr>
           </thead>
           <tbody>
@@ -248,8 +277,10 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
                     />
                   </td>
                   {cols.map((c) => (
-                    <td key={c.name} className="truncate px-4 text-neutral-800">
-                      <Cell col={c} row={row} />
+                    <td key={c.name} className="overflow-hidden px-4 text-neutral-800">
+                      <div className="truncate" title={cellTitle(c, row)}>
+                        <Cell col={c} row={row} />
+                      </div>
                     </td>
                   ))}
                   <td className="pr-2">
