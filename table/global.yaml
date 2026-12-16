@@ -14,13 +14,13 @@ columns:
   published_at: { type: timestamp, label: Published }
   created_at: { type: timestamp, label: Created }
   updated_at: { type: timestamp, label: Updated }
-  created_by_id: { type: int, references: { table: admin_user, kind: has_one, name: created_by }, label: Created by }
-  updated_by_id: { type: int, references: { table: admin_user, kind: has_one, name: updated_by }, label: Updated by }
+  created_by_id: { type: string, references: { table: admin_user, kind: has_one, name: created_by }, label: Created by }
+  updated_by_id: { type: string, references: { table: admin_user, kind: has_one, name: updated_by }, label: Updated by }
   # Draft: no published row; Modified: the draft is newer than the published row.
   status:
     type: string
     enum: [draft, published, modified]
-    expr: 'sql::expr("CASE WHEN {} IS NULL THEN ''draft'' WHEN {} > {} THEN ''modified'' ELSE ''published'' END", [table.ref("translations").where(sql::expr("published_at IS NOT NULL AND locale IS \"global\".\"locale\"")).max("updated_at"), sql::ident("updated_at"), table.ref("translations").where(sql::expr("published_at IS NOT NULL AND locale IS \"global\".\"locale\"")).max("updated_at")])'
+    expr: 'sql::expr("CASE WHEN {} IS NULL THEN ''draft'' WHEN {} > {} THEN ''modified'' ELSE ''published'' END", [table.ref("translations").where(sql::expr("published_at IS NOT NULL AND locale IS NOT DISTINCT FROM \"global\".\"locale\"")).max("updated_at"), sql::ident("updated_at"), table.ref("translations").where(sql::expr("published_at IS NOT NULL AND locale IS NOT DISTINCT FROM \"global\".\"locale\"")).max("updated_at")])'
   locales:
     type: string
     label: Available in

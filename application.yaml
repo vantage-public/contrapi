@@ -1,5 +1,10 @@
 # yaml-language-server: $schema=./application-schema-1.json
 title: Contrapi
+# Each profile reads .env.<profile>; every one sets SECRET_DB_URL (Postgres).
+profiles:
+  local: {}  # .env.local: the composer Postgres (composer.yaml)
+  ci: {}     # .env.ci: the checks job's Postgres
+  prod: {}   # .env.prod: Kubernetes Postgres; the deploy passes the same keys as env vars
 session:
   table: admin_session
   identity: admin_user
