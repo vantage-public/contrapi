@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Who is signed in, as the session holds it (chunk 09): id, name, roles and languages. The web
+# shapes only its navigation from these (which Home sections and menu entries exist, the line
+# under the greeting); every right is decided on the server. Asked once when the page opens, so
+# a page opened in a new tab, or after the desktop changed someone's roles (which ends their
+# sessions), always shows the current set.
+# Spec: agents/chunks/09-editorial-roles/notes/hiding-actions-and-403.md ("The web")
+kind: script
+label: Who am I
+icon: User
+returns:
+  id: { type: string, required: false }
+  name: { type: string, required: false }
+  roles: { type: array }
+  locales: { type: array }
+body: |
+  if session.is_desktop() {
+    return #{ id: (), name: session.user_name, roles: ["super_admin"], locales: [] };
+  }
+  #{ id: session.user_id, name: session.user_name, roles: session.roles, locales: session.locales }

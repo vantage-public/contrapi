@@ -10,7 +10,8 @@
 # The same rule as lib/content.rhai translation_state() (the scenarios can't read query tables);
 # keep both in step. Query-table scripts can't import lib/, so the type lists are literals.
 # Live: every content, component and block table, and translation, locale, locale_settings.
-# Chunk 09 narrows it to a translator's locales.
+# Chunk 09: the web asks for a translator's own locales (convenience: everyone reads every
+# language); the editorial rule narrows it for pure authors by `created_by_id`.
 # Spec: agents/chunks/07-translations/notes/worklist-and-outdated.md
 datasource: contrapi
 title: Translation worklist
@@ -30,6 +31,9 @@ columns:
   source_updated_at: { type: timestamp, label: Source changed }
   translated_at: { type: timestamp, label: Translated }
   translated_by_name: { type: string, label: Translated by }
+  # Who created the source entry (chunk 09): the editorial rule narrows a pure author's list to
+  # their own entries by it.
+  created_by_id: { type: string, label: Created by }
 postgres:
   listen: [article, blog_page, category, faq, global, page, plan, product_page, product, testimonial,
            seo, navbar, footer, link, button, perk, person, block, hero_block, cta_block, features_block, faq_block,
@@ -67,3 +71,4 @@ postgres:
       .expression(sql::expr(stamp).alias("source_updated_at"))
       .expression(sql::expr("tr.translated_at").alias("translated_at"))
       .expression(sql::expr("a.name").alias("translated_by_name"))
+      .expression(sql::expr("d.created_by_id").alias("created_by_id"))

@@ -26,7 +26,7 @@
 # Rows were last updated 2026-01-02 09:00; the scenarios run on 2026-02-01.
 # Nothing here reads chunk 03's relation fields (logos, faqs, plans, articles, products,
 # testimonials inside blocks).
-fixtures: [locales, two-articles, admin-users, dynamic-zones]
+fixtures: [locales, two-articles, admin-users, dynamic-zones, editorial-people]
 vars:
   home_zone:      { vista: block, where: { page_id: 1 } }
   home_pub_zone:  { vista: block, where: { page_id: 2 } }
@@ -41,7 +41,7 @@ vars:
 scenarios:
   # ---------------------------------------------------------------- add a block
   add-blocks:
-    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Ann adds an FAQ block to her Home draft; it goes last in the zone, after blocks of other types
@@ -115,7 +115,9 @@ scenarios:
 
   block-in-two-zones:
     steps:
+      # As an editor: for Ann the editorial rule refuses a row of no entry first (chunk 09).
       - step: A block naming two owners is refused
+        as: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
         do: |
           table("block").insert(#{ page_id: 1, article_id: 1, component: "cta_block" })
         fails: "must belong to exactly one entry or component"
@@ -130,6 +132,7 @@ scenarios:
   block-under-missing-entry:
     steps:
       - step: A block for a page row that doesn't exist is refused
+        as: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
         do: |
           table("block").insert(#{ page_id: 99, component: "faq_block" })
         fails: "The entry this belongs to no longer exists"
@@ -152,13 +155,14 @@ scenarios:
   component-without-block:
     steps:
       - step: An FAQ row outside any block is refused
+        as: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
         do: |
           table("faq_block").insert(#{ heading: "Loose" })
         fails: "A FAQ must belong to exactly one entry or component"
 
   # ---------------------------------------------------------------- each type's allowed list
   allowed-lists:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: An article's zone takes a CTA
@@ -201,7 +205,7 @@ scenarios:
 
   # ---------------------------------------------------------------- reorder across types
   reorder:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: The editor drags the CTA to the top of Home's zone; only the block rows change
@@ -246,7 +250,7 @@ scenarios:
 
   # ---------------------------------------------------------------- delete a block with its tree
   delete-block:
-    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Ann removes the Features block with everything in it, children first (as the web's Save does)
@@ -293,7 +297,7 @@ scenarios:
 
   # ---------------------------------------------------------------- the published row
   published-zone:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     steps:
       - step: A heading inside a block of the published Home is refused for an editor
         do: |
@@ -319,7 +323,7 @@ scenarios:
   # ---------------------------------------------------------------- who may change
   # Ann (author) owns Home and article 1; Ed owns Rocket and the blog page.
   author-own-blocks:
-    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Ann changes a button inside the Hero of her Home draft
@@ -335,10 +339,12 @@ scenarios:
 
   author-edits-others-block:
     steps:
-      - step: Ann can't change the CTA of Ed's Rocket
+      # Chunk 09: Ann doesn't see Ed's entries or their components; her write changes nothing.
+      - step: Ann's change to the CTA of Ed's Rocket changes nothing (she doesn't see it)
         do: |
           table("cta_block").patch("cta_t_02", #{ heading: "Ann's rocket" })
-        fails: "You may only change your own entries"
+        assert:
+          - table("cta_block").get("cta_t_02").heading != "Ann's rocket"
 
   author-adds-block-to-others-product:
     steps:
@@ -349,21 +355,23 @@ scenarios:
 
   author-removes-others-block:
     steps:
-      - step: Ann can't remove the content of Ed's Rocket CTA block
+      - step: Ann's removal of the content of Ed's Rocket CTA block changes nothing
         do: |
           table("cta_block").delete("cta_t_02")
-        fails: "You may only change your own entries"
+        assert:
+          - table("cta_block").get("cta_t_02") != ()
 
   author-edits-link-deep-in-others-blog-page:
     steps:
-      - step: Ann can't change a link four levels under Ed's blog page
+      - step: Ann's change to a link four levels under Ed's blog page changes nothing
         do: |
           table("link").patch("link_dz_01", #{ text: "Ann's link" })
-        fails: "You may only change your own entries"
+        assert:
+          - table("link").get("link_dz_01").text != "Ann's link"
 
   # ---------------------------------------------------------------- delete and duplicate (entries.md)
   delete-entry-carries-zone:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     steps:
       - step: The editor deletes Home; both rows' blocks and everything in them go with it
         do:
@@ -388,7 +396,7 @@ scenarios:
           - table("link").count() == 1
 
   author-deletes-others-product:
-    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
     steps:
       - step: Ann can't delete Ed's Rocket; its zone stays
         do:
@@ -401,7 +409,7 @@ scenarios:
           - table("cta_block").get("cta_t_02") != ()
 
   clone-carries-zone:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: The editor duplicates Home; the copy gets copies of the draft's blocks, same order, nested components included
@@ -424,32 +432,40 @@ scenarios:
           - home_zone.count() == 3
           - table("hero_block").count() == 3
 
+  # Chunk 09: a pure author doesn't see Ed's entries, so can't duplicate them; an author who
+  # also translates reads everything, and the duplicate with its zone is his.
   author-clones-others-product:
-    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    session: { app: admin, user_id: usr_writer0001, user_name: Theo Writer, roles: [author, translator], locales: [fr] }
     clock: 2026-02-01T10:00:00Z
     steps:
-      - step: Ann duplicates Ed's Rocket; the copy's zone is Ann's to change
+      - step: Ann can't duplicate Ed's Rocket; she doesn't see it
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+        do:
+          action: clone_entry
+          args: { type: product, document_id: doc0prodrocket0000000000, locale: en }
+        fails: "The entry to duplicate no longer exists"
+      - step: Theo duplicates Ed's Rocket; the copy's zone is his to change
         do:
           action: clone_entry
           args: { type: product, document_id: doc0prodrocket0000000000, locale: en }
         vars:
-          ann_rocket: { record: product, from: result.id }
+          theo_rocket: { record: product, from: result.id }
         assert:
-          - ann_rocket.created_by_id == "usr_author0001"
+          - theo_rocket.created_by_id == "usr_writer0001"
           - table("block").where("product_id", result.id).count() == 1
-      - step: Ann renames the CTA of her copy
+      - step: Theo renames the CTA of his English copy
         do: |
-          let b = table("block").where("product_id", ann_rocket.id).first();
+          let b = table("block").where("product_id", theo_rocket.id).first();
           let c = table("cta_block").where("block_id", b.id).first();
-          table("cta_block").patch(c.id, #{ heading: "Ann's Rocket" })
+          table("cta_block").patch(c.id, #{ heading: "Theo's Rocket" })
         assert:
-          - table("cta_block").where("heading", "Ann's Rocket").count() == 1
+          - table("cta_block").where("heading", "Theo's Rocket").count() == 1
           # Ed's stays
           - table("cta_block").get("cta_t_02").heading == "Buy a Rocket"
 
   # ---------------------------------------------------------------- publish (chunk 06)
   publish-carries-zone:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Publishing Home replaces the published row's zone with copies of the draft's, same order

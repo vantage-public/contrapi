@@ -12,6 +12,8 @@
 kind: script
 label: Unpublish
 icon: EyeOff
+# As publish_entries (chunk 09, the API's `$actions`; the body's check is what holds).
+when: 'session.roles.contains("super_admin") || ((session.roles.contains("editor") || session.roles.contains("reviewer")) && (row.locale == () || session.locales.len() == 0 || session.locales.contains(row.locale))) || (session.roles.contains("translator") && row.locale != () && session.locales.contains(row.locale))'
 atomic: true
 params:
   type: { type: string, label: Content type }
@@ -24,8 +26,9 @@ returns:
   components: { type: int }
 body: |
   import "content" as content;
+  // Who: as publish_entries (chunk 09), checked per language below. Reviewers run this under
+  // the editorial rule's exception, so the check here is what holds.
   let desktop = session.is_desktop();
-  if !desktop && !content::may_publish(session.role) { fail("You may not unpublish entries"); }
   let t = args.type;
   if !content::is_type(t) { fail("Unknown content type"); }
   if !content::has_draft_and_publish(t) { fail(content::type_name(t) + " has no draft & publish"); }
@@ -39,7 +42,9 @@ body: |
   if sel.pairs.len() > 100 { fail("Unpublish at most 100 entries at once"); }
   if !desktop {
     for l in sel.locales {
-      if !content::may_publish_locale(session, l) { fail("You may not unpublish entries in " + content::locale_name(h, l)); }
+      if !content::may_publish_locale(session, l) {
+        fail(if l == () { "You may not unpublish entries" } else { "You may not unpublish entries in " + content::locale_name(h, l) });
+      }
     }
   }
   // Pairs without a published row are skipped (a mixed selection).
@@ -51,6 +56,16 @@ body: |
   if published.len() == 0 { fail("These entries aren't published"); }
   let user_id = if desktop { () } else { session.user_id };
   if args.replace_draft == true {
+    // Replacing the draft changes it: only for someone who may write that draft (chunk 09;
+    // reviewers and translators run this under the rule's exception, so it is checked here).
+    if !desktop {
+      for pub in published {
+        if !content::may_write_any(session, pub.locale)
+            && !(content::has(session, "author") && pub.created_by_id == session.user_id) {
+          fail(if pub.locale == () { "You may not change entries" } else { "You may not change entries in " + content::locale_name(h, pub.locale) });
+        }
+      }
+    }
     for pub in published {
       let draft = content::draft_row(h[t], t, pub.document_id, pub.locale);
       if draft != () { content::restore_draft(h, t, draft, pub, user_id); }

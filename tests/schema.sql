@@ -10,20 +10,35 @@ CREATE TABLE IF NOT EXISTS admin_user (
   name          text NOT NULL,
   email         text NOT NULL,
   password_hash text,
-  role          text NOT NULL DEFAULT 'author',
   active        boolean NOT NULL DEFAULT true,
-  CONSTRAINT admin_user_email_unique UNIQUE (email),
-  CONSTRAINT admin_user_role_check CHECK (role IN ('super_admin', 'editor', 'author'))
+  CONSTRAINT admin_user_email_unique UNIQUE (email)
 );
+-- Chunk 09: a person holds several roles (admin_user_role), so the one-role column goes.
+ALTER TABLE admin_user DROP CONSTRAINT IF EXISTS admin_user_role_check;
+ALTER TABLE admin_user DROP COLUMN IF EXISTS role;
 
 -- id is the SHA-256 of the token; the row keeps only the hash. expires_at is RFC 3339 text.
+-- roles and locales: the session's two list fields (chunk 09), JSON text.
 CREATE TABLE IF NOT EXISTS admin_session (
   id          text PRIMARY KEY,
   user_id     text NOT NULL REFERENCES admin_user(id) ON DELETE CASCADE,
   user_name   text,
-  role        text,
+  roles       text,
+  locales     text,
   expires_at  text NOT NULL
     DEFAULT to_char((now() + interval '12 hours') AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+);
+ALTER TABLE admin_session DROP COLUMN IF EXISTS role;
+ALTER TABLE admin_session ADD COLUMN IF NOT EXISTS roles text;
+ALTER TABLE admin_session ADD COLUMN IF NOT EXISTS locales text;
+
+-- Chunk 09: each person's roles, any set of the five (their rights add up).
+-- Spec: agents/chunks/09-editorial-roles/notes/user-admin.md
+-- A link table: its id is `<user_id>:<role>`, computed (table/admin_user_role.yaml).
+CREATE TABLE IF NOT EXISTS admin_user_role (
+  user_id text NOT NULL REFERENCES admin_user(id) ON DELETE CASCADE,
+  role    text NOT NULL,
+  PRIMARY KEY (user_id, role)
 );
 
 -- Live updates: every content table notifies <table>_changed after a write (datasource notify: true).
@@ -275,6 +290,9 @@ CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON testim
 
 DROP TRIGGER IF EXISTS app_notify ON admin_user;
 CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON admin_user
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+DROP TRIGGER IF EXISTS app_notify ON admin_user_role;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON admin_user_role
   FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
 
 -- ---------------------------------------------------------------- components (chunk 04)
@@ -1028,13 +1046,147 @@ CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON transl
 -- Keep in step with lib/content.rhai localized() and title_field(). `key` (type:id) is its id.
 DROP VIEW IF EXISTS localized_entry;
 CREATE VIEW localized_entry AS
-  SELECT 'article:' || id AS key, 'article'::text AS type, id, document_id, locale, published_at, updated_at, title AS label FROM article
-  UNION ALL SELECT 'blog_page:' || id, 'blog_page', id, document_id, locale, published_at, updated_at, heading FROM blog_page
-  UNION ALL SELECT 'category:' || id, 'category', id, document_id, locale, published_at, updated_at, name FROM category
-  UNION ALL SELECT 'faq:' || id, 'faq', id, document_id, locale, published_at, updated_at, question FROM faq
-  UNION ALL SELECT 'global:' || id, 'global', id, document_id, locale, published_at, updated_at, admin_title FROM global
-  UNION ALL SELECT 'page:' || id, 'page', id, document_id, locale, published_at, updated_at, slug FROM page
-  UNION ALL SELECT 'plan:' || id, 'plan', id, document_id, locale, published_at, updated_at, name FROM plan
-  UNION ALL SELECT 'product_page:' || id, 'product_page', id, document_id, locale, published_at, updated_at, heading FROM product_page
-  UNION ALL SELECT 'product:' || id, 'product', id, document_id, locale, published_at, updated_at, name FROM product
-  UNION ALL SELECT 'testimonial:' || id, 'testimonial', id, document_id, locale, published_at, updated_at, text FROM testimonial;
+  SELECT 'article:' || id AS key, 'article'::text AS type, id, document_id, locale, published_at, updated_at, title AS label, created_by_id FROM article
+  UNION ALL SELECT 'blog_page:' || id, 'blog_page', id, document_id, locale, published_at, updated_at, heading, created_by_id FROM blog_page
+  UNION ALL SELECT 'category:' || id, 'category', id, document_id, locale, published_at, updated_at, name, created_by_id FROM category
+  UNION ALL SELECT 'faq:' || id, 'faq', id, document_id, locale, published_at, updated_at, question, created_by_id FROM faq
+  UNION ALL SELECT 'global:' || id, 'global', id, document_id, locale, published_at, updated_at, admin_title, created_by_id FROM global
+  UNION ALL SELECT 'page:' || id, 'page', id, document_id, locale, published_at, updated_at, slug, created_by_id FROM page
+  UNION ALL SELECT 'plan:' || id, 'plan', id, document_id, locale, published_at, updated_at, name, created_by_id FROM plan
+  UNION ALL SELECT 'product_page:' || id, 'product_page', id, document_id, locale, published_at, updated_at, heading, created_by_id FROM product_page
+  UNION ALL SELECT 'product:' || id, 'product', id, document_id, locale, published_at, updated_at, name, created_by_id FROM product
+  UNION ALL SELECT 'testimonial:' || id, 'testimonial', id, document_id, locale, published_at, updated_at, text, created_by_id FROM testimonial;
+
+-- ---------------------------------------------------------------- editorial roles (chunk 09)
+-- Spec: agents/chunks/09-editorial-roles/notes/ (user-admin.md, locale-rights.md, own-entries.md,
+-- worklists.md).
+-- Each person's languages: what a translator (always) and an editor or reviewer (when any are
+-- set) may write and publish. `locale_code`, not `locale`, so the editorial rule (keyed on
+-- `locale`) never guards it.
+-- A link table: its id is `<user_id>:<locale_code>`, computed (table/admin_user_locale.yaml).
+CREATE TABLE IF NOT EXISTS admin_user_locale (
+  user_id     text NOT NULL REFERENCES admin_user(id) ON DELETE CASCADE,
+  locale_code text NOT NULL REFERENCES locale(code) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, locale_code)
+);
+DROP TRIGGER IF EXISTS app_notify ON admin_user_locale;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON admin_user_locale
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+-- Every row of the 12 content tables in one read, with its title and who created and last
+-- changed it, for the worklists (entry_queue) and the component stamps below. Plain schema: no
+-- logic but the union. Keep in step with lib/content.rhai types() and title_field().
+CREATE OR REPLACE VIEW content_entry AS
+  SELECT 'article'::text AS type, id, document_id, locale, published_at, updated_at, created_by_id, updated_by_id, title AS label FROM article
+  UNION ALL SELECT 'blog_page', id, document_id, locale, published_at, updated_at, created_by_id, updated_by_id, heading FROM blog_page
+  UNION ALL SELECT 'category', id, document_id, locale, published_at, updated_at, created_by_id, updated_by_id, name FROM category
+  UNION ALL SELECT 'faq', id, document_id, locale, published_at, updated_at, created_by_id, updated_by_id, question FROM faq
+  UNION ALL SELECT 'global', id, document_id, locale, published_at, updated_at, created_by_id, updated_by_id, admin_title FROM global
+  UNION ALL SELECT 'logo', id, document_id, locale, published_at, updated_at, created_by_id, updated_by_id, company FROM logo
+  UNION ALL SELECT 'page', id, document_id, locale, published_at, updated_at, created_by_id, updated_by_id, slug FROM page
+  UNION ALL SELECT 'plan', id, document_id, locale, published_at, updated_at, created_by_id, updated_by_id, name FROM plan
+  UNION ALL SELECT 'product_page', id, document_id, locale, published_at, updated_at, created_by_id, updated_by_id, heading FROM product_page
+  UNION ALL SELECT 'product', id, document_id, locale, published_at, updated_at, created_by_id, updated_by_id, name FROM product
+  UNION ALL SELECT 'redirection', id, document_id, locale, published_at, updated_at, created_by_id, updated_by_id, source FROM redirection
+  UNION ALL SELECT 'testimonial', id, document_id, locale, published_at, updated_at, created_by_id, updated_by_id, text FROM testimonial;
+-- Component and block rows carry their entry's owner and locale (Q3), stamped on insert by the
+-- hooks (lib/content.rhai component_before_insert) and never changed, so the editorial rule
+-- guards them like entries. Rows written before chunk 09, and the seed's, take their entry
+-- row's (entry_type, entry_id) below.
+ALTER TABLE seo ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE navbar ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE footer ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE link ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE button ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE perk ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE person ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE block ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE hero_block ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE cta_block ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE features_block ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE faq_block ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE brands_block ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE pricing_block ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE launches_block ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE how_it_works_block ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE testimonials_block ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE related_articles_block ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE related_products_block ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE form_section_block ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE globe_card ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE ray_card ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE graph_card ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE social_media_card ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE step ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE launch ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE form ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE section ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE social_icon_link ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE form_input ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE graph_top_item ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+ALTER TABLE ray_items ADD COLUMN IF NOT EXISTS created_by_id text REFERENCES admin_user(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS locale text;
+-- STAMPS BEGIN (tests/make_seed.py appends this section to tests/seed.sql, after the owners)
+UPDATE seo c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE navbar c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE footer c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE link c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE button c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE perk c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE person c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE block c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE hero_block c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE cta_block c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE features_block c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE faq_block c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE brands_block c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE pricing_block c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE launches_block c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE how_it_works_block c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE testimonials_block c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE related_articles_block c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE related_products_block c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE form_section_block c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE globe_card c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE ray_card c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE graph_card c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE social_media_card c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE step c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE launch c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE form c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE section c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE social_icon_link c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE form_input c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE graph_top_item c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+UPDATE ray_items c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
+  WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+-- STAMPS END

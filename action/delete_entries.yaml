@@ -14,24 +14,31 @@
 kind: script
 label: Delete entries
 icon: Trash2
+# Who may delete this record (chunk 09, the API's `$actions`; the body's checks hold): Super
+# Admin; Editor within their languages; an Author on their own (all languages: after confirming
+# other people's versions, check_delete).
+when: 'session.roles.contains("super_admin") || (session.roles.contains("editor") && (row.locale == () || session.locales.len() == 0 || session.locales.contains(row.locale))) || (session.roles.contains("author") && row.created_by_id == session.user_id)'
 atomic: true
 params:
   type: { type: string, label: Content type }
   document_ids: { type: array, label: Entries }
   locale: { type: string, required: false, label: Locale }
   all_locales: { type: bool, required: false, label: All locales }
+  confirm_others: { type: bool, required: false, label: Also delete other people's versions }
 returns:
   deleted: { type: int }
   documents: { type: int }
   components: { type: int }
 body: |
   import "content" as content;
-  // Who may delete: Super Admin and Editor any entry, Author only their own (lib/content.rhai),
-  // checked on every row before anything is deleted. The desktop admin may delete any.
+  // Who may delete (chunk 09, lib/content.rhai delete_scope): Super Admin and Editor (within
+  // their languages) any entry; an Author their own rows, and in all languages every version of
+  // a document they created a version of, other people's included once `confirm_others` is
+  // true (Q9); reviewers and translators nothing. Checked on every row before anything is
+  // deleted. Authors run this under the editorial rule's exception (they must reach the other
+  // versions), so these checks are what hold for them. The desktop admin may delete any.
   let desktop = session.is_desktop();
-  if !desktop && !["super_admin", "editor", "author"].contains(session.role) {
-    fail("You may not delete entries");
-  }
+  if !desktop && !content::may_delete(session) { fail("You may not delete entries"); }
   if !content::is_type(args.type) { fail("Unknown content type"); }
   let ids = args.document_ids;
   if ids == () || ids.len() == 0 { fail("Pick the entries to delete"); }
@@ -39,30 +46,39 @@ body: |
   if !every_locale && (args.locale == () || args.locale == "") {
     fail("Name the locale to delete, or choose all locales");
   }
+  let lh = #{ locale: table("locale") };
   // Read every row first, so the permission check covers the whole call.
   let doomed = [];
   let documents = 0;
+  let others = [];
   for d in ids {
     let q = table(args.type).where("document_id", d);
     if !every_locale { q = q.where("locale", args.locale); }
     let rows = q.list();
-    if rows.len() > 0 { documents += 1; }
+    if rows.len() == 0 { continue; }
+    documents += 1;
+    if !desktop {
+      let scope = content::delete_scope(lh, session, rows, every_locale);
+      if scope.error != () { fail(scope.error); }
+      others += scope.others;
+    }
     doomed += rows;
   }
   if documents == 0 { fail("These entries no longer exist"); }
-  if !desktop && !content::may_change(session.role, session.user_id, doomed) {
-    fail("You may only delete your own entries");
+  if others.len() > 0 && args.confirm_others != true {
+    let names = #{};
+    for r in others {
+      if r.created_by_id != () && !(r.created_by_id in names) {
+        let a = table("admin_name").get(r.created_by_id);
+        names[r.created_by_id] = if a == () { () } else { a.name };
+      }
+    }
+    fail("This also deletes versions by other people: " + content::owners_text(content::version_owners(lh, others, names)) + ". Confirm to delete them too");
   }
-  // Every locale the call touches is named (all_locales reads the document's), so chunk 09 can
-  // check each one.
+  // Every locale the call touches (all_locales reads the document's), for the translation records.
   let gone = #{};
   for r in doomed {
     if r.locale != () { gone[args.type + ":" + r.document_id + ":" + r.locale] = r; }
-  }
-  if !desktop {
-    for r in gone.values() {
-      if !content::may_write_locale(session, r.locale) { fail("You may not delete entries in this locale"); }
-    }
   }
   // Collect each row's components while the entry rows still exist (breadth first).
   let h = #{};

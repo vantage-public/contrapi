@@ -127,11 +127,128 @@ fn locale_delete_refusal(h, code, settings) {
     ()
 }
 
-// Locale rights (chunk 09 fills these in; today they allow what the role checks already allow).
-// Spec: agents/chunks/07-translations/notes/for-chunk-09.md
-fn may_read_locale(session, locale) { true }
-fn may_write_locale(session, locale) { true }
-fn may_publish_locale(session, locale) { may_publish(session.role) }
+// ---------------------------------------------------------------- rights (chunk 09)
+// What a person's roles allow: the UNION of their roles (a person may do something when any of
+// their roles allows it), each role with its own limit. `session` holds the `roles` and
+// `locales` lists (a hook's session map, or an action's session handle). The boundary is the
+// editorial rule on datasource/contrapi.yaml (it can't import this file and repeats the same
+// tests); these give the actions their early, named refusals. Keep both in step.
+// Spec: agents/chunks/09-editorial-roles/notes/roles-and-rights.md ("The roles"),
+// locale-rights.md.
+fn roles_of(session) { let r = session.roles; if r == () { [] } else { r } }
+fn locales_of(session) { let l = session.locales; if l == () { [] } else { l } }
+fn has(session, role) { roles_of(session).contains(role) }
+// Editors and reviewers are limited to their languages when they have any.
+fn lang_ok(session, locale) {
+    locale == () || locales_of(session).len() == 0 || locales_of(session).contains(locale)
+}
+// A translator writes and publishes only their languages, and nothing without any.
+fn translator_lang(session, locale) {
+    locale != () && has(session, "translator") && locales_of(session).contains(locale)
+}
+// May start a new entry (not a translation): Super Admin, Editor, Author.
+fn may_create(session) { has(session, "super_admin") || has(session, "editor") || has(session, "author") }
+// May write in this language at all (07's name). Authors in every language (their limit is
+// ownership, which the rule checks); translators in theirs; editors within theirs.
+fn may_write_locale(session, locale) {
+    has(session, "super_admin") || has(session, "author")
+      || (has(session, "editor") && lang_ok(session, locale)) || translator_lang(session, locale)
+}
+// May publish and unpublish in this language (07's name).
+fn may_publish_locale(session, locale) {
+    has(session, "super_admin")
+      || ((has(session, "editor") || has(session, "reviewer")) && lang_ok(session, locale))
+      || translator_lang(session, locale)
+}
+// May publish in some language: shows the To publish queue.
+fn may_publish(session) {
+    has(session, "super_admin") || has(session, "editor") || has(session, "reviewer")
+      || (has(session, "translator") && locales_of(session).len() > 0)
+}
+fn may_delete(session) { has(session, "super_admin") || has(session, "editor") || has(session, "author") }
+// May delete rows in this language without owning them (editors within their languages).
+fn may_delete_any(session, locale) {
+    has(session, "super_admin") || (has(session, "editor") && lang_ok(session, locale))
+}
+// May write any row of this language, whoever created it (all but the author's own-rows right).
+fn may_write_any(session, locale) {
+    has(session, "super_admin") || (has(session, "editor") && lang_ok(session, locale))
+      || translator_lang(session, locale)
+}
+fn may_read_locale(session, locale) { true }  // Q5: everyone reads every language
+
+// What deleting `rows` (the rows of one document a delete takes) needs from this person:
+// #{ error, others }. Super Admin and an Editor (within their languages) delete any row. An
+// author deletes their own rows; with `every_locale` (Delete in all languages, Q9) also the
+// other people's versions of a document they created a version of: those are `others`, which
+// the caller confirms. Anyone else is refused. `h` holds `locale` (for language names).
+// Spec: agents/chunks/09-editorial-roles/notes/own-entries.md ("Delete in all languages")
+fn delete_scope(h, session, rows, every_locale) {
+    let me = session.user_id;
+    let others = [];
+    for r in rows {
+        if may_delete_any(session, r.locale) { continue; }
+        if has(session, "author") && me != () && r.created_by_id == me { continue; }
+        others.push(r);
+    }
+    if others.len() == 0 { return #{ error: (), others: [] }; }
+    if !has(session, "author") {
+        let l = others[0].locale;
+        return #{ error: if l == () { "You may not delete entries" } else { "You may not delete entries in " + locale_name(h, l) }, others: [] };
+    }
+    if !every_locale || !created_by(rows, me) { return #{ error: "You may only delete your own entries", others: [] }; }
+    #{ error: (), others: others }
+}
+
+// The other people's versions among `rows`, once per language and creator:
+// [#{ locale, locale_name, created_by_name }]. `names`: admin id → name; a row nobody created
+// (the import) reads "Imported".
+fn version_owners(h, rows, names) {
+    let out = [];
+    let seen = #{};
+    for r in rows {
+        let who = if r.created_by_id == () { "Imported" } else { let n = names[r.created_by_id]; if n == () { "someone else" } else { n } };
+        let key = (if r.locale == () { "" } else { r.locale }) + "|" + who;
+        if key in seen { continue; }
+        seen[key] = true;
+        out.push(#{ locale: r.locale, locale_name: if r.locale == () { "" } else { locale_name(h, r.locale) }, created_by_name: who });
+    }
+    out
+}
+
+// "French (fr) by Fran Translator, Spanish (es) by Ed Editor" (the confirmation's words).
+fn owners_text(list) {
+    let parts = list.map(|o| (if o.locale_name == "" { "the entry" } else { o.locale_name }) + " by " + o.created_by_name);
+    parts.reduce(|s, x| if s == "" { x } else { s + ", " + x }, "")
+}
+
+// The per-record actions this person may use on an entry row of type `t` (what `$actions` would
+// say if an API row action's `when:` could read the session, FEEDBACK.md): the same tests as
+// the action files' `when:` and the editorial rule. `save_entry` means "may edit".
+// Spec: agents/chunks/09-editorial-roles/notes/hiding-actions-and-403.md
+fn record_actions(session, t, row) {
+    let out = [];
+    let own = has(session, "author") && session.user_id != () && row.created_by_id == session.user_id;
+    if may_write_any(session, row.locale) || own { out.push("save_entry"); }
+    if has_draft_and_publish(t) {
+        if may_publish_locale(session, row.locale) { out.push("publish_entries"); out.push("unpublish_entries"); }
+        if may_write_any(session, row.locale) || own { out.push("discard_draft"); }
+    }
+    if is_localized(t) && (has(session, "super_admin") || has(session, "editor") || own
+        || (has(session, "translator") && locales_of(session).len() > 0)) {
+        out.push("create_translation");
+    }
+    if may_create(session) { out.push("clone_entry"); }
+    if may_delete_any(session, row.locale) || own { out.push("delete_entries"); }
+    out
+}
+
+// A row of a document `user_id` created (an author's own; the import's rows are nobody's).
+fn created_by(rows, user_id) {
+    if user_id == () { return false; }
+    for r in rows { if r.created_by_id == user_id { return true; } }
+    false
+}
 
 // How a type is named in messages: "article", "/blog".
 fn type_name(t) {
@@ -145,23 +262,6 @@ fn type_name(t) {
 // data-integrity rules (one parent, field rules, slugs, JSON) still apply to it. Hooks see
 // `session` as a map or (); action bodies ask `session.is_desktop()` instead.
 fn is_desktop(session) { session != () && session.desktop == true }
-
-// Who may publish and unpublish (Strapi's default roles: the Author has no publish permission).
-fn may_publish(role) { role == "super_admin" || role == "editor" }
-
-// Who may change (delete, edit) which entries, as Strapi's default roles do:
-// Super Admin and Editor any entry, Author only the entries they created.
-// `role` and `user_id` come from the caller's session; `rows` are the rows about to change.
-// Returns true when every row may be changed. Callers fail() the whole run otherwise,
-// before writing anything.
-fn may_change(role, user_id, rows) {
-    if role == "super_admin" || role == "editor" { return true; }
-    if role != "author" || user_id == () { return false; }
-    for r in rows {
-        if r.created_by_id != user_id { return false; }
-    }
-    true
-}
 
 // ---------------------------------------------------------------- fields
 
@@ -625,9 +725,6 @@ fn validate(type_key, h, record, stored, op, session) {
     if is_localized(type_key) {
         if record.locale == () || record.locale == "" { return "Name the entry's locale"; }
         if !is_locale(h, record.locale) { return unknown_locale(record.locale); }
-        if session != () && !desktop && !may_write_locale(session, record.locale) {
-            return `You may not change entries in ${locale_name(h, record.locale)}`;
-        }
     }
     if op != "insert" {
         if record.document_id != stored.document_id || record.locale != stored.locale {
@@ -647,11 +744,8 @@ fn validate(type_key, h, record, stored, op, session) {
                 return "The published version can't be edited; edit the draft and publish it";
             }
         }
-        // Authors change only the entries they created (as delete_entries); Vantage's own
-        // writes have no session.
-        if session != () && !desktop && !may_change(session.role, session.user_id, [stored]) {
-            return "You may only change your own entries";
-        }
+        // Who may change which entries is the editorial rule's (datasource/contrapi.yaml,
+        // chunk 09); the hooks keep the data and state rules.
     }
     let p = check(type_key, record);
     if p != () { return p; }
@@ -1125,6 +1219,12 @@ fn component_moved(k, changes, stored) {
             return "A component can't move; remove it and add a new one";
         }
     }
+    // So are its entry's creator and locale (chunk 09: the editorial rule guards it by them).
+    for col in ["created_by_id", "locale"] {
+        if col in changes && changes[col] != stored[col] {
+            return "A component can't move; remove it and add a new one";
+        }
+    }
     if k == "block" && "component" in changes && changes.component != stored.component {
         return "A block's component can't change; remove it and add another";
     }
@@ -1138,20 +1238,26 @@ fn as_parent_id(parent, id) {
 }
 
 // The `before_insert` hook of every component table: the position, and the entry the row
-// belongs to (`entry_type`, `entry_id`: the status reads whole trees through them).
+// belongs to (`entry_type`, `entry_id`: the status reads whole trees through them), with that
+// entry row's creator and locale (chunk 09: the editorial rule guards the row by them; whatever
+// the writer sent is replaced).
 fn component_before_insert(k, h, record) {
     record = with_position(k, h[k], record);
     let root = entry_root(h, k, record);
     record.entry_type = root.entry_type;
     record.entry_id = root.entry_id;
+    record.created_by_id = root.created_by_id;
+    record.locale = root.locale;
     record
 }
 
-// #{ entry_type, entry_id } of the entry a component row belongs to (both () when a parent is
-// missing; validate refuses that row).
+// #{ entry_type, entry_id, created_by_id, locale } of the entry a component row belongs to (all
+// () when a parent is missing; validate refuses that row).
 fn entry_root(h, k, record) {
     let e = entry_of(h, k, record);
-    if e == () { #{ entry_type: (), entry_id: () } } else { #{ entry_type: e.type, entry_id: as_parent_id(e.type, e.row.id) } }
+    if e == () { #{ entry_type: (), entry_id: (), created_by_id: (), locale: () } }
+    else { #{ entry_type: e.type, entry_id: as_parent_id(e.type, e.row.id),
+              created_by_id: e.row.created_by_id, locale: e.row.locale } }
 }
 
 // From a component row up to the entry it belongs to: #{ type, row }, or () when a parent is
@@ -1171,20 +1277,14 @@ fn entry_of(h, k, record) {
     }
 }
 
-// Rules 4 and 5 of storage.md: the published row is read-only; authors change their own.
-// The published row is open while publish_entries holds its `publishing` flag; the desktop
-// admin passes both locks (06 Q4).
+// Rule 4 of storage.md: the published row is read-only, except while publish_entries holds its
+// `publishing` flag; the desktop admin passes the lock (06 Q4). Who may change the entry's
+// components is the editorial rule's, by the stamps (chunk 09).
 fn entry_refusal(entry, session) {
     let desktop = is_desktop(session);
     if has_draft_and_publish(entry.type) && entry.row.published_at != ()
         && entry.row.publishing != true && !desktop {
         return "The published version can't be edited; edit the draft and publish it";
-    }
-    if session != () && !desktop && !may_change(session.role, session.user_id, [entry.row]) {
-        return "You may only change your own entries";
-    }
-    if session != () && !desktop && !may_write_locale(session, entry.row.locale) {
-        return "You may not change entries in this locale";
     }
     ()
 }

@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Which per-record actions this person may use on these entries (chunk 09): a map row → action
+# keys (save_entry = may edit, publish_entries, unpublish_entries, discard_draft,
+# create_translation, clone_entry, delete_entries). The web shows or hides its buttons from it;
+# every action still checks for itself and the editorial rule holds every write.
+# Stands in for the API's `$actions`, whose row-action `when:` can't read the session
+# (FEEDBACK.md); same tests, from lib/content.rhai record_actions(). Reads only rows the caller
+# may read (a row they can't see is left out).
+# Asked as `type` + `ids` (one type's rows, keyed by id) or `entries` ("type:id", rows of
+# several types, as the To publish queue shows them, keyed by "type:id").
+# Spec: agents/chunks/09-editorial-roles/notes/hiding-actions-and-403.md
+kind: script
+label: What may I do
+icon: ShieldCheck
+params:
+  type: { type: string, required: false, label: Content type }
+  ids: { type: array, required: false, label: Rows }
+  entries: { type: array, required: false, label: Entries (type:id) }
+returns:
+  actions: { type: object }
+body: |
+  import "content" as content;
+  let asked = #{};
+  if args.type != () && args.type != "" {
+    if !content::is_type(args.type) { fail("Unknown content type"); }
+    asked[args.type] = if args.ids == () { [] } else { args.ids };
+  }
+  let by_entry = args.entries != ();
+  if by_entry {
+    for e in args.entries {
+      let parts = e.to_string().split(":");
+      if parts.len() != 2 || !content::is_type(parts[0]) { fail("Unknown entry " + e); }
+      if !(parts[0] in asked) { asked[parts[0]] = []; }
+      asked[parts[0]].push(parts[1]);
+    }
+  }
+  let n = 0;
+  for t in asked.keys() { n += asked[t].len(); }
+  if n > 200 { fail("Ask for at most 200 rows at once"); }
+  let all = ["save_entry", "publish_entries", "unpublish_entries", "discard_draft", "create_translation", "clone_entry", "delete_entries"];
+  let out = #{};
+  for t in asked.keys() {
+    let ids = asked[t];
+    if ids.len() == 0 { continue; }
+    let wanted = ids.map(|i| if type_of(i) == "string" { parse_int(i) } else { i });
+    for r in table(t).where("id", "in", wanted).list() {
+      let key = if by_entry { t + ":" + r.id } else { r.id.to_string() };
+      out[key] = if session.is_desktop() { all } else { content::record_actions(session, t, r) };
+    }
+  }
+  #{ actions: out }

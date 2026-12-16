@@ -1,0 +1,25 @@
+# tests/access/translation.yaml 07's translation records (one per type,
+# document and target locale); only the `locale` rule applies (no created_by_id).
+# Records: the seed has none; the implementer creates one per language in the run's profile
+# first (or with a fixture-like seed row), e.g. article:p6khbwj0s2g1y8xgtl8rpsys:fr.
+app: admin
+table: translation
+cases:
+  - name: the translator marks a French record                # intended: allowed
+    as: staff.translator
+    record: { id: "article:p6khbwj0s2g1y8xgtl8rpsys:fr" }
+    patch: { source_locale: en }
+    expect: allowed
+  - name: the translator inserts no Spanish record            # intended: refused
+    as: staff.translator
+    insert: { id: "article:p6khbwj0s2g1y8xgtl8rpsys:es", type: article, document_id: p6khbwj0s2g1y8xgtl8rpsys, locale: es, source_locale: en }
+    expect: refused
+  - name: Theo marks a French record (translator)             # intended: allowed
+    as: staff.writer
+    record: { id: "article:p6khbwj0s2g1y8xgtl8rpsys:fr" }
+    patch: { source_locale: en }
+    expect: allowed
+  - name: everyone reads translation records                 # intended: visible
+    as: staff.*
+    record: { id: "article:p6khbwj0s2g1y8xgtl8rpsys:fr" }
+    read: { visible: true, columns: { id: shown, type: shown, document_id: shown, locale: shown, source_locale: shown, source_updated_at: shown, source_rows: shown, snapshot: shown, translated_at: shown, translated_by_id: shown, "translated_by.name": shown } }

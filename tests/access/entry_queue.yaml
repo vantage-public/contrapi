@@ -1,0 +1,21 @@
+# tests/access/entry_queue.yaml The worklists' query table (notes/worklists.md):
+# read-only; the editorial rule narrows it for pure authors (by its created_by_id). waiting_by_type.yaml and
+# translation_todo.yaml repeat the list cases.
+app: admin
+table: entry_queue
+cases:
+  - name: rows Arthur lists                                   # intended: his 4 list rows (article en, testimonial en, faq en, logo)
+    as: staff.author
+    list: { count: 4 }
+  - name: rows the editor lists                               # intended: all
+    as: staff.editor
+    list: { count: 95 }
+  - name: rows Theo lists                                     # intended: all (author + translator reads all)
+    as: staff.writer
+    list: { count: 95 }
+  - name: Arthur's drafts                                     # intended: 1 ("(Draft) 5 Reasons…", en)
+    as: staff.author
+    list: { where: { status: draft }, count: 1 }
+  # Nobody writes the worklist: a query table has no write at all (Vantage refuses the write as
+  # unsupported, not as an access refusal, so it isn't an access case), and the API serves it
+  # with `deny: [insert, update, delete]`.

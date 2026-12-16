@@ -1,4 +1,4 @@
-import { Languages, Search } from "lucide-react";
+import { Languages, Search, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useParams, useSearchParams } from "react-router";
 import { observer, useCollection, useCount } from "@vantage-ui/client/react";
@@ -7,11 +7,15 @@ import { useDb } from "../db";
 import { useLocales } from "../locales";
 import { TODO_STATES } from "../translations";
 import { Tip } from "../components/ui";
+import { has, hasKnownRole, mayPublish, mayPublishIn, mayTranslate, publishLocales, translatorLocales, usePerson } from "../person";
+import { NoPermissions } from "../components/NoPermissions";
+import { queueWhere } from "./Home";
 
 /** Content Manager: the side panel with the type menu, and the main area. */
 export const ContentManagerLayout = observer(() => {
   const [filter, setFilter] = useState("");
   const [params, setParams] = useSearchParams();
+  const person = usePerson();
   const { defaultCode, has, loaded } = useLocales();
   const asked = params.get("locale");
   const locale = asked && (has(asked) || !loaded) ? asked : defaultCode;
@@ -50,10 +54,12 @@ export const ContentManagerLayout = observer(() => {
           <MenuGroup title="Collection types" types={COLLECTION_TYPES.filter(match)} locale={locale} />
           <MenuGroup title="Single types" types={SINGLE_TYPES.filter(match)} locale={locale} />
           <TranslationsLink />
+          <ToPublishLink />
         </nav>
       </aside>
       <main className="min-w-0 flex-1 overflow-auto">
-        <Outlet />
+        {/* Chunk 09: a person with no role the rules know reads nothing: say so, in plain words. */}
+        {person && !hasKnownRole(person) ? <NoPermissions kind="noRole" /> : <Outlet />}
       </main>
     </>
   );
@@ -61,12 +67,18 @@ export const ContentManagerLayout = observer(() => {
 
 /**
  * "Translations" (ours, 07 Q4): the translator's worklist, with what is left to do in each
- * non-default locale ("fr 12"): one count per locale, live.
+ * non-default locale ("fr 12"): one count per locale, live. Chunk 09: shown to the roles that
+ * translate (not a reviewer alone); the counts for translators are their languages only, for
+ * editors and super admins every language, for authors none.
  */
 const TranslationsLink = observer(() => {
   const { locales, defaultCode } = useLocales();
+  const person = usePerson();
   const { pathname } = useLocation();
-  const others = locales.filter((l) => l.code !== defaultCode);
+  if (!mayTranslate(person)) return null;
+  const mine = translatorLocales(person);
+  const all = has(person, "editor") || has(person, "super_admin");
+  const others = locales.filter((l) => l.code !== defaultCode && (all || mine.includes(l.code)));
   const active = pathname.startsWith("/content-manager/translations");
   return (
     <div className="px-3 pt-4">
@@ -79,6 +91,42 @@ const TranslationsLink = observer(() => {
         <Languages size={14} className="shrink-0" />
         <span className="flex-1">Translations</span>
         {others.map((l) => <TodoCount key={l.code} code={l.code} name={l.name} />)}
+      </NavLink>
+    </div>
+  );
+});
+
+/**
+ * "To publish" (chunk 09): the review queue, for people who may publish in some language, with
+ * how many entries wait for them (in their languages when limited).
+ */
+const ToPublishLink = observer(() => {
+  const person = usePerson();
+  // Mounted only once the person is known and publishes somewhere: no count before that.
+  return person && mayPublish(person) ? <ToPublishEntry /> : null;
+});
+
+const ToPublishEntry = observer(() => {
+  const db = useDb();
+  const person = usePerson();
+  const { pathname } = useLocation();
+  const { count } = useCount(db.entry_queue.where(queueWhere(person)));
+  const active = pathname.startsWith("/content-manager/review");
+  return (
+    <div className="px-3 pt-1">
+      <NavLink
+        to="/content-manager/review"
+        className={`flex items-center gap-2 rounded px-2 py-1.5 ${
+          active ? "bg-primary-100 font-semibold text-primary-700" : "font-semibold text-neutral-800 hover:bg-neutral-100"
+        }`}
+      >
+        <Send size={14} className="shrink-0" />
+        <span className="flex-1">To publish</span>
+        {count !== null && (
+          <Tip label={`${count} ${count === 1 ? "entry" : "entries"} waiting to be published`}>
+            <span className="rounded-full border border-neutral-200 px-1.5 text-[11px] font-semibold text-neutral-600">{count}</span>
+          </Tip>
+        )}
       </NavLink>
     </div>
   );
@@ -98,16 +146,25 @@ const TodoCount = observer(({ code, name }: { code: string; name: string }) => {
 });
 
 /**
- * Entries waiting to be published, per type, in the picked locale (types without locales: their
- * one row). One live query of 22 rows for the whole menu; the menu looks each type up in it.
+ * The menu's dots, "waiting for you" (chunk 09, Q7), per type in the picked locale (types
+ * without locales: their one row), from one live query (waiting_by_type, a row per type, locale
+ * and creator with something waiting):
+ * - publishing roles (super admin, editor, reviewer; a translator in their languages): the
+ *   type's entries waiting to be published, where they may publish;
+ * - authors: their own Draft or Modified entries of the type.
+ * Translators also get the type's translations to do (TypeTodo). The tooltip lists each count.
  */
-function useWaiting(locale: string): Record<string, number> {
+type Waiting = { all: number; mine: number };
+function useWaiting(locale: string): Record<string, Waiting> {
   const db = useDb();
+  const person = usePerson();
   const { items } = useCollection(db.waiting_by_type.sort("type", "asc"));
-  const out: Record<string, number> = {};
+  const out: Record<string, Waiting> = {};
   for (const r of items) {
     if (!r.type || (r.locale !== null && r.locale !== locale)) continue;
-    out[r.type] = r.waiting ?? 0;
+    const w = (out[r.type] ??= { all: 0, mine: 0 });
+    w.all += r.waiting ?? 0;
+    if (person?.id && r.created_by_id === person.id) w.mine += r.waiting ?? 0;
   }
   return out;
 }
@@ -115,6 +172,22 @@ function useWaiting(locale: string): Record<string, number> {
 const MenuGroup = observer(({ title, types, locale }: { title: string; types: ContentType[]; locale: string }) => {
   const { type } = useParams();
   const waiting = useWaiting(locale);
+  const person = usePerson();
+  const { name } = useLocales();
+  const lines = (t: ContentType, todo: number) => {
+    const w = waiting[t.key] ?? { all: 0, mine: 0 };
+    const out: string[] = [];
+    if (has(person, "author") && w.mine > 0) out.push(`${w.mine} of your ${w.mine === 1 ? "drafts" : "drafts"}`);
+    if (todo > 0) out.push(`${todo} ${todo === 1 ? "translation" : "translations"} to do`);
+    const loc = t.localized ? locale : null;
+    if (mayPublishIn(person, loc) && w.all > 0) {
+      const limited = publishLocales(person) !== null && loc;
+      const lang = limited ? `${name(loc).replace(/ \(.*\)$/, "")} ` : "";
+      out.push(`${w.all} ${lang}${w.all === 1 ? "entry" : "entries"} waiting to be published`);
+    }
+    return out;
+  };
+  const translatesHere = translatorLocales(person).includes(locale);
   return (
     <div className="px-3 pt-4">
       <div className="flex items-center justify-between px-2 pb-1">
@@ -130,7 +203,7 @@ const MenuGroup = observer(({ title, types, locale }: { title: string; types: Co
                 type === t.key ? "bg-primary-100 font-semibold text-primary-700" : "text-neutral-800 hover:bg-neutral-100"
               }`}
             >
-              <WaitingDot count={waiting[t.key] ?? 0} />
+              {translatesHere && t.localized ? <TypeTodoDot t={t} locale={locale} lines={lines} /> : <WaitingDot lines={lines(t, 0)} />}
               {t.displayName}
             </NavLink>
           </li>
@@ -141,15 +214,22 @@ const MenuGroup = observer(({ title, types, locale }: { title: string; types: Co
   );
 });
 
-/** Grey: nothing waiting. Amber: draft or modified entries not yet published. */
-function WaitingDot({ count }: { count: number }) {
-  const label = count > 0 ? `${count} ${count === 1 ? "entry" : "entries"} not published yet` : "Nothing waiting";
+/** A translator's dot on a localized type: its translations to do in the picked language too. */
+const TypeTodoDot = observer(({ t, locale, lines }: { t: ContentType; locale: string; lines: (t: ContentType, todo: number) => string[] }) => {
+  const db = useDb();
+  const { count } = useCount(db.translation_todo.where({ type: t.key, locale, state: [...TODO_STATES] }));
+  return <WaitingDot lines={lines(t, count ?? 0)} />;
+});
+
+/** Grey: nothing waiting for you. Amber: something is; the tooltip says what, a line each. */
+function WaitingDot({ lines }: { lines: string[] }) {
+  const label = lines.length > 0 ? lines.join("\n") : "Nothing waiting for you";
   return (
     <Tip label={label}>
       <span
         role="img"
-        aria-label={label}
-        className={`h-2 w-2 shrink-0 rounded-full ${count > 0 ? "bg-amber-500" : "bg-neutral-200"}`}
+        aria-label={lines.length > 0 ? lines.join(", ") : label}
+        className={`h-2 w-2 shrink-0 whitespace-pre-line rounded-full ${lines.length > 0 ? "bg-amber-500" : "bg-neutral-200"}`}
       />
     </Tip>
   );

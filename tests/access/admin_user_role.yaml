@@ -1,0 +1,22 @@
+# tests/access/admin_user_role.yaml (and admin_user_locale.yaml with the same
+# cases on languages). On the people datasource (no rules); people are managed on the desktop
+# only. These tables aren't identity tables, so a web session could open them unless the API
+# serves no entity over them (it serves none) and an MCP view as a web session is refused.
+# Intended for every case: not reachable by any web person. If capture shows them readable
+# through run_data_script as a session, the implementer adds a rule (e.g. a table rule on `id`
+# with `table.where("user_id", session.user_id)` and writes refused), and asks.
+app: admin
+table: admin_user_role
+cases:
+  - name: a web person can't give themselves a role           # intended: refused
+    as: staff.author
+    insert: { user_id: usr_author, role: super_admin }
+    expect: refused
+  - name: a web person can't take a role from someone         # intended: refused
+    as: "*"
+    record: { id: "usr_editor:editor" }
+    delete: true
+    expect: refused
+  - name: what a web person reads of everyone's roles         # intended: nothing (0)
+    as: "*"
+    list: { count: 0 }

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: To publish (review queue) and the 403 state (09)</title>
+<style>
+  /* Wireframe only: layout, no styling work. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #222; background: #fff; }
+  .state-label { background: #ffe; border: 1px dashed #aa8; padding: 6px 10px; margin: 24px 16px 0; font-size: 12px; }
+  .note { font-size: 12px; color: #555; margin: 4px 16px; }
+  .screen { border: 1px solid #999; margin: 8px 16px 24px; display: grid; grid-template-columns: 200px 1fr; min-height: 380px; }
+  .menu { border-right: 1px solid #999; padding: 10px; font-size: 13px; }
+  .menu h4 { margin: 12px 0 4px; font-size: 11px; text-transform: uppercase; color: #666; }
+  .menu div { padding: 3px 0; }
+  .menu .on { font-weight: bold; }
+  .main { padding: 12px 16px; }
+  h1 { font-size: 20px; margin: 4px 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+  .chip { border: 1px solid #888; border-radius: 12px; padding: 2px 10px; font-size: 12px; }
+  .chip.on { background: #ddd; font-weight: bold; }
+  .pill { border: 1px solid #777; border-radius: 10px; padding: 0 8px; font-size: 12px; }
+  .select { border: 1px solid #555; padding: 3px 8px; display: inline-block; }
+  .select::after { content: " ▾"; }
+  .btn { border: 1px solid #555; padding: 2px 8px; background: #f4f4f4; font-size: 12px; }
+  .bulk { border: 1px solid #555; background: #f0f0f0; padding: 6px 10px; display: flex; gap: 10px; align-items: center; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #bbb; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #eee; font-size: 12px; }
+  .muted { color: #777; font-size: 12px; }
+  .ex { color: #777; font-style: italic; }
+  .empty { border: 1px dashed #888; padding: 40px; text-align: center; margin-top: 16px; }
+  .banner { border: 2px solid #555; padding: 6px 10px; margin: 10px 0; background: #f6f6f6; }
+</style>
+</head>
+<body>
+
+<p class="note">Wireframe for approval (09). Route <code>/content-manager/review</code>, "To publish" in the
+Content Manager's left menu under Translations, for people with a role that may publish: Editor, Super
+Admin, Reviewer, and Translator (in their languages). Rows: entries of draft &amp; publish types whose status
+is Draft or Modified, in the languages the person may publish (state 3). Messages are plain sentences; no
+internal names. Live: a row leaves when it is published. The first row is the 09 seed's; the two in italics are
+examples of what appears once someone edits published entries (status Modified).</p>
+
+<!-- ============================================================ STATE 1: list -->
+<div class="state-label">State 1: Rita Reviewer, every type, both languages; one row selected.</div>
+<div class="screen">
+  <nav class="menu">
+    <h4>Collection types</h4>
+    <div>Articles <span class="muted">●</span></div><div>Categories</div><div>FAQ</div><div>Logos</div>
+    <div>Pages</div><div>Plans</div><div>Products</div><div>Redirection</div><div>Testimonials</div>
+    <h4>Single types</h4><div>/blog · /products · Global</div>
+    <div style="margin-top:8px">Translations</div>
+    <div class="on">To publish <span class="pill">3</span></div>
+  </nav>
+  <main class="main">
+    <h1>To publish</h1>
+    <div class="muted">Drafts and changes not published yet. Oldest first: what has waited longest is on top.</div>
+    <div class="muted">Rita Reviewer · Reviewer</div>
+
+    <div class="row">
+      <span class="chip on">All (3)</span><span class="chip">Draft (1)</span><span class="chip">Modified (2)</span>
+      <span style="flex:1"></span>
+      <span class="select">All content types</span> <span class="select">All locales</span>
+    </div>
+
+    <div class="bulk"><span>1 entry selected</span><span class="btn">Publish</span><span class="muted">(06's bulk publish dialog with its validation table)</span></div>
+
+    <table>
+      <tr><th></th><th>Entry</th><th>Content type</th><th>Locale</th><th>Status</th><th>Last edited</th><th>Created by</th><th></th></tr>
+      <tr><td>☑</td><td>(Draft) 5 Reasons Why Your Content Needs to Go Orbital</td><td>Articles</td><td>en</td><td><span class="pill">Draft</span></td><td>17 Feb 2026 · Arthur Author</td><td>Arthur Author</td><td><span class="btn">Publish</span> <span class="btn">Open</span></td></tr>
+      <tr class="ex"><td>☐</td><td>Pas un guide pour intégrer Strapi avec Next.js</td><td>Articles</td><td>fr</td><td><span class="pill">Modified</span></td><td>2 hours ago · Fran Translator</td><td class="muted">—</td><td><span class="btn">Publish</span> <span class="btn">Open</span></td></tr>
+      <tr class="ex"><td>☐</td><td>pricing</td><td>Pages</td><td>en</td><td><span class="pill">Modified</span></td><td>10 minutes ago · Edna Editor</td><td class="muted">—</td><td><span class="btn">Publish</span> <span class="btn">Open</span></td></tr>
+    </table>
+    <p class="muted">"Created by —": imported LaunchPad entries have no creator. Publish asks for confirmation as in 06
+    (required fields, draft relations). Open goes to the edit view, where the reviewer's form is read-only
+    with Publish in the header.</p>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 2: empty -->
+<div class="state-label">State 2: nothing waiting.</div>
+<div class="screen" style="min-height:auto">
+  <nav class="menu"><div class="on">To publish</div></nav>
+  <main class="main">
+    <h1>To publish</h1>
+    <div class="empty"><p><strong>Nothing is waiting to be published</strong></p>
+      <p class="muted">Every draft and change is published. New ones appear here as people save them.</p></div>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 3: a translator, French only -->
+<div class="state-label">State 3: Fran Translator, Translator (fr). She publishes and unpublishes French only, so the
+queue shows French entries only; no locale filter (one language). Theo Writer (Author, Translator (fr)) sees the same.</div>
+<div class="screen" style="min-height:auto">
+  <nav class="menu">
+    <div>Articles</div><div>…</div>
+    <div style="margin-top:8px">Translations <span class="pill">fr 12</span></div>
+    <div class="on">To publish <span class="pill">1</span></div>
+  </nav>
+  <main class="main">
+    <h1>To publish</h1>
+    <div class="muted">Your languages: French (fr)</div>
+    <div class="row">
+      <span class="chip on">All (1)</span><span class="chip">Draft (0)</span><span class="chip">Modified (1)</span>
+      <span style="flex:1"></span>
+      <span class="select">All content types</span>
+    </div>
+    <table>
+      <tr><th></th><th>Entry</th><th>Content type</th><th>Locale</th><th>Status</th><th>Last edited</th><th>Created by</th><th></th></tr>
+      <tr class="ex"><td>☐</td><td>Pas un guide pour intégrer Strapi avec Next.js</td><td>Articles</td><td>fr</td><td><span class="pill">Modified</span></td><td>2 hours ago · Fran Translator</td><td class="muted">—</td><td><span class="btn">Publish</span> <span class="btn">Open</span></td></tr>
+    </table>
+    <p class="muted">The English "(Draft) 5 Reasons…" waiting in state 1 is not listed: Fran can't publish English.
+    Empty: "No French entries are waiting to be published."</p>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 4: 403 -->
+<div class="state-label">State 4: the 403 state. Arthur Author opens Edna's article by its URL
+(/content-manager/collection-types/article/oqtq05m9iz4bryv5ryjf5wz2), or a person with no publishing role opens
+/content-manager/review. The same text whether the entry is someone else's or deleted (Q8).</div>
+<div class="screen" style="min-height:auto">
+  <nav class="menu"><div>Articles</div><div>…</div></nav>
+  <main class="main">
+    <div class="empty">
+      <p>[empty-state picture]</p>
+      <p><strong>You don't have the permissions to access that content</strong></p>
+      <p class="muted">It may belong to someone else, or it was deleted.</p>
+      <span class="btn">Back to the list</span> &nbsp; <span class="btn">Home</span>
+    </div>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 5: a role the server doesn't know -->
+<div class="state-label">State 5: a person with no role (or none the app knows) signs in.</div>
+<div class="screen" style="min-height:auto">
+  <nav class="menu"></nav>
+  <main class="main">
+    <div class="empty">
+      <p><strong>You don't have the permissions to access that content</strong></p>
+      <p class="muted">Your account has no role yet. Ask an administrator to give you one.</p>
+      <span class="btn">Sign out</span>
+    </div>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 6: error -->
+<div class="state-label">State 6: the queue couldn't load.</div>
+<div class="screen" style="min-height:auto">
+  <nav class="menu"><div class="on">To publish</div></nav>
+  <main class="main">
+    <h1>To publish</h1>
+    <div class="banner">Couldn't load the entries waiting to be published: the connection to the server was lost. Reconnecting… <span class="btn">Try again</span></div>
+  </main>
+</div>
+
+</body>
+</html>

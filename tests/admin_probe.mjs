@@ -13,7 +13,8 @@ const api = process.argv[2] ?? abort("usage: node tests/admin_probe.mjs <api-url
 const signedOutOnly = process.argv.includes("--signed-out-only");
 const email = process.env.CI_ADMIN_EMAIL;
 const password = process.env.CI_ADMIN_PASSWORD;
-// A throwaway author with the same password (chunk 06: authors may not publish).
+// A throwaway author with the same password (chunk 06: authors may not publish). Chunk 09: the
+// other throwaway people (tests/probe_people.sql) share its domain: ci-<role>@….
 const authorEmail = process.env.CI_AUTHOR_EMAIL;
 if (!signedOutOnly && (!email || !password || !authorEmail)) abort("CI_ADMIN_EMAIL, CI_ADMIN_PASSWORD and CI_AUTHOR_EMAIL must be set");
 
@@ -52,11 +53,13 @@ const COMPONENTS = ["seos", "navbars", "footers", "links", "buttons", "perks", "
 equal("the schema lists the 12 content entities, the 32 component tables and the menu's waiting counts",
   tables.map((t) => t.name).sort(),
   [...LISTS.map(([t]) => t).filter((t, i, a) => a.indexOf(t) === i), ...COMPONENTS, "waiting_by_type",
-    "locales", "translation_todo"].sort());
+    "locales", "translation_todo", "entry_queue"].sort());
 const actionNames = (() => { try { return (JSON.parse(schema).actions ?? []).map((a) => a.name).sort(); } catch { return []; } })();
+// Chunk 09: me, record_actions (who may do what, per record) and check_delete. No action about
+// people (roles, languages, sessions) is served: they are managed on the desktop.
 equal("the schema's actions", actionNames,
-  ["check_publish", "check_uid", "clone_entry", "create_entry", "create_translation", "delete_entries", "describe_fields",
-    "discard_draft", "generate_uid", "mark_translated", "publish_entries", "save_filled_translation", "sign_in", "sign_out",
+  ["check_delete", "check_publish", "check_uid", "clone_entry", "create_entry", "create_translation", "delete_entries", "describe_fields",
+    "discard_draft", "generate_uid", "mark_translated", "me", "publish_entries", "record_actions", "save_filled_translation", "sign_in", "sign_out",
     "translation_diff", "unpublish_entries"]);
 // Chunk 07: locales are read-only for clients (the desktop manages them) and the translation
 // records aren't served at all.
@@ -384,7 +387,8 @@ if (signedOutOnly) {
     await a.invoke("publish_entries", { type: "plan", document_ids: [starter?.document_id ?? "zz"], locale: "en" }), /You may not publish entries/);
   refused("unpublish_entries as an author (must be refused)",
     await a.invoke("unpublish_entries", { type: "plan", document_ids: [starter?.document_id ?? "zz"], locale: "en" }), /You may not unpublish entries/);
-  ok("sign_out the author", await a.invoke("sign_out"));
+  // Closed rather than signed out: sign_out ends the session and the server may close the
+  // socket before the run's last frame arrives (the CI admin's sign_out at the end is checked).
   a.close();
   equal("Starter is still published after the refusals", (await plist("plans", [["document_id", "eq", starter?.document_id ?? "zz"], ["locale", "in", ["en"]]])).length, 2);
 
@@ -518,18 +522,16 @@ if (signedOutOnly) {
   equal("its rows, perks and worklist row are gone", [tpGone.result?.deleted, tpGone.result?.components, await todoOf()], [2, 2, []]);
   tr.close();
 
-  // The menu's dots: one row per type and locale (en, fr; none for logo and redirection);
-  // the seed has one draft article, in English.
+  // The menu's dots: a row per type, locale and creator with something waiting (chunk 09); the
+  // seed has one draft article, in English, Arthur Author's.
   const waiting = await s.send({ t: "open_table", table: "waiting_by_type", limit: 100 });
   ok("open waiting_by_type", waiting);
-  const expected = {};
-  for (const [table, locale] of LISTS) {
-    const type = { articles: "article", categories: "category", faqs: "faq", logos: "logo", pages: "page", plans: "plan",
-      products: "product", redirections: "redirection", testimonials: "testimonial" }[table] ?? table;
-    expected[`${type}:${locale ?? ""}`] = type === "article" && locale === "en" ? 1 : 0;
-  }
-  equal("waiting entries per type and locale (the seed's one English draft article)",
-    Object.fromEntries(rows(waiting).map((r) => [`${r.type}:${r.locale ?? ""}`, r.waiting])), expected);
+  const waitingBy = {};
+  for (const r of rows(waiting)) waitingBy[`${r.type}:${r.locale ?? ""}`] = (waitingBy[`${r.type}:${r.locale ?? ""}`] ?? 0) + r.waiting;
+  equal("waiting entries per type and locale (the seed's one English draft article)", waitingBy, { "article:en": 1 });
+  equal("…created by the seed's author", rows(waiting).map((r) => r.created_by_id), ["usr_author"]);
+
+  await rolesProbe(token);
 
   // delete_entries: its refusals only, so the seeded data stays as it is (the deletes
   // themselves are covered by tests/scenarios/delete-entries.yaml).
@@ -544,4 +546,139 @@ if (signedOutOnly) {
   check("the token is refused after sign_out", after.hello.t !== "welcome" || after.hello.anonymous === true, JSON.stringify(after.hello));
   after.close();
   done();
+}
+
+/*
+ * Chunk 09: what each role may and may not do over the API, as the throwaway people of
+ * tests/probe_people.sql (same password; emails ci-<role>@…, from CI_AUTHOR_EMAIL's domain):
+ * author, editor, reviewer, translator (fr), writer (author + translator fr), and someone with no
+ * role. The CI admin makes a throwaway article in English and French (nobody else's), each person
+ * tries it, and every refusal is checked to have changed nothing; the article and anything a
+ * person made go at the end. Spec: agents/chunks/09-editorial-roles/notes/.
+ */
+async function rolesProbe(adminToken) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const emailOf = (role) => authorEmail.replace(/^ci-author@/, `ci-${role}@`);
+  // sign_in is rate limited (2 per second): space the sign-ins out.
+  async function as(role) {
+    await sleep(700);
+    const anonC = await connect(api);
+    const r = await anonC.invoke("sign_in", { email: emailOf(role), password });
+    anonC.close();
+    ok(`sign_in as the throwaway ${role}`, r);
+    const c = await connect(api, r.result?.token);
+    let n = 0;
+    // Each read with a filter of its own, so an open list never answers with old rows.
+    c.list = async (table, where) => rows(await c.send({ t: "open_table", table, where: [...where, ["document_id", "not_in", [`zz-${role}-${++n}`]]], limit: 100 }));
+    c.roles = r.result?.roles;
+    c.locales = r.result?.locales;
+    return c;
+  }
+  const admin = await connect(api, adminToken);
+  let an = 0;
+  const adminList = async (table, where) => rows(await admin.send({ t: "open_table", table, where: [...where, ["document_id", "not_in", [`zz-admin-${++an}`]]], limit: 100 }));
+  const stamp = `zz-probe-roles-${Date.now().toString(36)}`;
+  const made = await admin.invoke("create_entry", { type: "article", locale: "en", values: { title: stamp, description: "Probe" } });
+  ok("the CI admin creates a throwaway English article (roles)", made);
+  const doc = made.result?.document_id ?? "zz";
+  ok("…and its French version", await admin.invoke("create_translation", { type: "article", document_id: doc, locale: "fr", from_locale: "en" }));
+  const versions = async () => (await adminList("articles", [["document_id", "eq", doc]]))
+    .map((r) => [r.locale, r.published_at === null ? "draft" : "published", r.title, r.description]).sort((a, b) => String(a).localeCompare(String(b)));
+  const start = await versions();
+  equal("two drafts, English and French", start.map((v) => [v[0], v[1]]), [["en", "draft"], ["fr", "draft"]]);
+  const rowOf = async (c, locale) => (await c.list("articles", [["document_id", "eq", doc], ["locale", "eq", locale], ["is_list_row", "eq", true]]))[0];
+  const enId = String((await rowOf({ list: adminList }, "en"))?.id ?? "zz");
+  const frId = String((await rowOf({ list: adminList }, "fr"))?.id ?? "zz");
+  const actionsOf = async (c) => (await c.invoke("record_actions", { type: "article", ids: [enId, frId] })).result?.actions ?? {};
+  const patch = (c, id, values) => c.send({ t: "flash", table: "articles", rid: id, patch: values });
+  const unchanged = async (label) => equal(`${label}: the article is unchanged`, await versions(), start);
+
+  // Author: reads only their own entries; changes and deletes their own; doesn't publish.
+  const au = await as("author");
+  equal("the author's roles and languages (sign_in)", [au.roles, au.locales], [["author"], []]);
+  equal("the author doesn't see the CI admin's article", (await au.list("articles", [["document_id", "eq", doc]])).length, 0);
+  equal("…nor any action on it", await actionsOf(au), {});
+  refused("the author's write of the CI admin's article (must be refused)", await patch(au, enId, { title: `${stamp} by author` }));
+  refused("the author's publish of it (must be refused)", await au.invoke("publish_entries", { type: "article", document_ids: [doc], locale: "en" }), /You may not publish entries in English \(en\)/);
+  refused("the author's delete of it in all languages (must be refused: no version is theirs)",
+    await au.invoke("delete_entries", { type: "article", document_ids: [doc], all_locales: true, confirm_others: true }), /You may only delete your own entries/);
+  await unchanged("after the author's refusals");
+  const own = await au.invoke("create_entry", { type: "article", locale: "en", values: { title: `${stamp} author's` } });
+  ok("the author creates an article of their own", own);
+  const ownActions = (await au.invoke("record_actions", { type: "article", ids: [String(own.result?.id)] })).result?.actions?.[String(own.result?.id)];
+  equal("…which they may edit, translate, duplicate and delete, not publish", ownActions, ["save_entry", "discard_draft", "create_translation", "clone_entry", "delete_entries"]);
+  ok("…and edit", await patch(au, String(own.result?.id), { description: "Mine" }));
+  ok("…and delete", await au.invoke("delete_entries", { type: "article", document_ids: [own.result?.document_id ?? "zz"], all_locales: true }));
+  au.close();
+
+  // Editor: everything on content.
+  const ed = await as("editor");
+  equal("the editor may do everything with both versions", await actionsOf(ed), {
+    [enId]: ["save_entry", "publish_entries", "unpublish_entries", "discard_draft", "create_translation", "clone_entry", "delete_entries"],
+    [frId]: ["save_entry", "publish_entries", "unpublish_entries", "discard_draft", "create_translation", "clone_entry", "delete_entries"],
+  });
+  ok("the editor edits the English draft", await patch(ed, enId, { description: "Edited by the editor" }));
+  start[0][3] = "Edited by the editor";
+  ed.close();
+
+  // Reviewer: reads all, publishes and unpublishes, changes nothing.
+  const rv = await as("reviewer");
+  equal("the reviewer may only publish and unpublish", await actionsOf(rv), {
+    [enId]: ["publish_entries", "unpublish_entries"], [frId]: ["publish_entries", "unpublish_entries"],
+  });
+  refused("the reviewer's write (must be refused)", await patch(rv, enId, { title: `${stamp} by reviewer` }), /Reviewers publish entries; they don't change them/);
+  refused("the reviewer's create_entry (must be refused)", await rv.invoke("create_entry", { type: "article", locale: "en", values: { title: `${stamp} reviewer` } }), /You may not create entries/);
+  refused("the reviewer's delete (must be refused)", await rv.invoke("delete_entries", { type: "article", document_ids: [doc], all_locales: true }), /You may not delete entries/);
+  refused("the reviewer's discard (must be refused)", await rv.invoke("discard_draft", { type: "article", document_id: doc, locale: "en" }), /You may not change entries in English \(en\)/);
+  await unchanged("after the reviewer's refusals");
+  ok("the reviewer publishes the English version", await rv.invoke("publish_entries", { type: "article", document_ids: [doc], locale: "en" }));
+  ok("…and unpublishes it", await rv.invoke("unpublish_entries", { type: "article", document_ids: [doc], locale: "en" }));
+  await unchanged("after the reviewer's publish and unpublish");
+  rv.close();
+
+  // Translator (fr): reads all; edits, publishes and unpublishes French; no new entries, no deletes.
+  const tr = await as("translator");
+  equal("the translator's roles and languages (sign_in)", [tr.roles, tr.locales], [["translator"], ["fr"]]);
+  equal("the translator may change and publish French only", await actionsOf(tr), {
+    [enId]: ["create_translation"], [frId]: ["save_entry", "publish_entries", "unpublish_entries", "discard_draft", "create_translation"],
+  });
+  refused("the translator's write of English (must be refused)", await patch(tr, enId, { title: `${stamp} by translator` }), /You may not change entries in en/);
+  refused("the translator's publish of English (must be refused)", await tr.invoke("publish_entries", { type: "article", document_ids: [doc], locales: ["en", "fr"] }), /You may not publish entries in English \(en\)/);
+  refused("the translator's create_entry (must be refused)", await tr.invoke("create_entry", { type: "article", locale: "fr", values: { title: `${stamp} fr` } }), /You may not create entries/);
+  refused("the translator's delete of French (must be refused)", await tr.invoke("delete_entries", { type: "article", document_ids: [doc], locale: "fr" }), /You may not delete entries/);
+  await unchanged("after the translator's refusals");
+  ok("the translator edits the French draft", await patch(tr, frId, { description: "Traduit" }));
+  start[1][3] = "Traduit";
+  ok("…publishes it", await tr.invoke("publish_entries", { type: "article", document_ids: [doc], locale: "fr" }));
+  ok("…and unpublishes it", await tr.invoke("unpublish_entries", { type: "article", document_ids: [doc], locale: "fr" }));
+  await unchanged("after the translator's edit, publish and unpublish");
+  tr.close();
+
+  // Author + translator (fr): the union of both.
+  const wr = await as("writer");
+  equal("the writer's roles and languages (sign_in)", [wr.roles, wr.locales], [["author", "translator"], ["fr"]]);
+  equal("the writer may change French, and duplicate", await actionsOf(wr), {
+    [enId]: ["create_translation", "clone_entry"], [frId]: ["save_entry", "publish_entries", "unpublish_entries", "discard_draft", "create_translation", "clone_entry"],
+  });
+  refused("the writer's write of the CI admin's English (must be refused)", await patch(wr, enId, { title: `${stamp} by writer` }),
+    /You may only change your own entries, or entries in your languages/);
+  refused("the writer's publish of English (must be refused)", await wr.invoke("publish_entries", { type: "article", document_ids: [doc], locale: "en" }), /You may not publish entries in English \(en\)/);
+  await unchanged("after the writer's refusals");
+  ok("the writer edits the French draft", await patch(wr, frId, { description: "Retraduit" }));
+  start[1][3] = "Retraduit";
+  await unchanged("after the writer's edit");
+  wr.close();
+
+  // No role: reads nothing, does nothing.
+  const nr = await as("norole");
+  equal("no role: no roles, no languages", [nr.roles, nr.locales], [[], []]);
+  equal("…sees no article", (await nr.list("articles", [["is_list_row", "eq", true]])).length, 0);
+  refused("…creates nothing (must be refused)", await nr.invoke("create_entry", { type: "article", locale: "en", values: { title: `${stamp} none` } }), /You may not create entries/);
+  nr.close();
+
+  await unchanged("at the end");
+  const gone = await admin.invoke("delete_entries", { type: "article", document_ids: [doc], all_locales: true });
+  ok("the CI admin deletes the throwaway article in every locale", gone);
+  equal("…both versions", gone.result?.deleted, 2);
+  admin.close();
 }

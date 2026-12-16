@@ -67,7 +67,7 @@ scenarios:
   # Who may delete: Super Admin and Editor any entry, Author only the entries they created.
   # Orbit was created by Ann (author), Launch by Ed (editor).
   author-deletes-own:
-    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
     steps:
       - step: Ann, an author, deletes her own Orbit entry in English
         do:
@@ -103,7 +103,7 @@ scenarios:
           - launch_rows.count() == 2
 
   editor-deletes-any:
-    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, role: editor }
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
     steps:
       - step: Ed, an editor, deletes Ann's Orbit entry in all locales
         do:

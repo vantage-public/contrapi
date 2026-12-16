@@ -1,0 +1,9 @@
+[
+  { "id": "usr_tester:super_admin", "user_id": "usr_tester", "role": "super_admin" },
+  { "id": "usr_editor:editor", "user_id": "usr_editor", "role": "editor" },
+  { "id": "usr_author:author", "user_id": "usr_author", "role": "author" },
+  { "id": "usr_reviewer:reviewer", "user_id": "usr_reviewer", "role": "reviewer" },
+  { "id": "usr_translator_fr:translator", "user_id": "usr_translator_fr", "role": "translator" },
+  { "id": "usr_writer_fr:author", "user_id": "usr_writer_fr", "role": "author" },
+  { "id": "usr_writer_fr:translator", "user_id": "usr_writer_fr", "role": "translator" }
+]

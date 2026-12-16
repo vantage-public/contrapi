@@ -28,7 +28,7 @@ vars:
 scenarios:
   # ---------------------------------------------------------------- create
   create-draft:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: The editor creates an English article without a description (a draft may be incomplete)
@@ -129,7 +129,7 @@ scenarios:
 
   # ---------------------------------------------------------------- single types
   single-type:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: The editor saves /blog in English for the first time
@@ -156,7 +156,7 @@ scenarios:
 
   # ---------------------------------------------------------------- save (the client's $flash)
   save-draft:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: The editor changes the title of the published English Orbit; only its draft row changes
@@ -216,7 +216,7 @@ scenarios:
         fails: "An entry's document and locale can't change"
 
   save-stale-copy:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Tester and Sam open Launch; Tester saves a new title
@@ -227,7 +227,7 @@ scenarios:
           - launch_en.updated_by_id == "usr_tester"
       - step: Sam, who changed only the description, saves; Tester's title survives
         clock: +1m
-        as: { app: admin, user_id: usr_sam, user_name: Sam Second, role: editor }
+        as: { app: admin, user_id: usr_sam, user_name: Sam Second, roles: [editor], locales: [] }
         do: |
           table("article").patch(5, #{ description: "Countdown notes" })
         assert:
@@ -237,7 +237,7 @@ scenarios:
           - launch_en.updated_at == date("2026-02-01T10:01:00Z")
       - step: Sam also changes the title and saves after Tester; the later save wins
         clock: +1m
-        as: { app: admin, user_id: usr_sam, user_name: Sam Second, role: editor }
+        as: { app: admin, user_id: usr_sam, user_name: Sam Second, roles: [editor], locales: [] }
         do: |
           table("article").patch(5, #{ title: "Launch day, final" })
         assert:
@@ -248,7 +248,7 @@ scenarios:
 
   # Authors change only the entries they created (lib/content.rhai may_change, as delete_entries).
   author-edits-own:
-    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Ann, an author, saves her own Orbit draft
@@ -261,13 +261,15 @@ scenarios:
 
   author-edits-others:
     steps:
+      # Chunk 09: Ann doesn't see Ed's entries (the editorial rule): her save changes nothing.
       - step: Ann tries to save Ed's Launch; nothing changes
         do: |
           table("article").patch(5, #{ title: "Launch by Ann" })
-        fails: "You may only change your own entries"
+        assert:
+          - table("article").get(5).title != "Launch by Ann"
 
   save-logo:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Saving a logo (no draft & publish) updates its only row and its publication date
@@ -360,7 +362,7 @@ scenarios:
 
   # ---------------------------------------------------------------- duplicate
   duplicate:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: The editor duplicates the English Launch; the copy is a new draft with a free slug

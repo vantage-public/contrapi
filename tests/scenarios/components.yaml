@@ -28,7 +28,7 @@
 #   (perk_t_04); en published 2 with CTA btn_t_02 and perk perk_t_05;
 # - testimonial 1 (Ann's draft) with user Jane Doe (person_t_01).
 # Component rows were last updated 2026-01-02 09:00; the scenarios run on 2026-02-01.
-fixtures: [locales, two-articles, admin-users, components]
+fixtures: [locales, two-articles, admin-users, components, editorial-people]
 vars:
   starter_perks:    { vista: perk, where: { plan_perks_id: 1 } }
   starter_extras:   { vista: perk, where: { plan_additional_perks_id: 1 } }
@@ -48,7 +48,7 @@ vars:
 scenarios:
   # ---------------------------------------------------------------- repeatable: add, reorder, edit, remove
   perks:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: The editor adds a perk to Starter's draft; it goes last in that list
@@ -141,7 +141,7 @@ scenarios:
 
   # ---------------------------------------------------------------- single components
   single:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: The editor adds an SEO to the Orbit article draft; a draft may leave its required fields empty
@@ -169,7 +169,7 @@ scenarios:
 
   # ---------------------------------------------------------------- field rules inside components
   field-rules:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: On the global draft (draft & publish) the SEO's required fields may be emptied
@@ -227,7 +227,7 @@ scenarios:
 
   # ---------------------------------------------------------------- nested components
   nested:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: A link added to the draft navbar's left items goes last there, not among the right items
@@ -252,7 +252,7 @@ scenarios:
           - table("link").where("navbar_left_navbar_items_id", "nav_t_02").count() == 1
 
   nested-under-published-row:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     steps:
       - step: A link two levels under the published global is refused for an editor
         do: |
@@ -276,7 +276,7 @@ scenarios:
   # A component belongs to its entry's owner: Ann (author) owns the global and the testimonial,
   # Ed owns Starter and the blog page.
   author-own-components:
-    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Ann renames a link in her global's navbar (two levels down)
@@ -291,12 +291,15 @@ scenarios:
           - table("person").get("person_t_01").job == "Head of Content"
         what_if: [author-edits-others-perk, author-adds-to-others-plan, author-removes-others-perk]
 
+  # Chunk 09: an author doesn't see another's entries or their components (the editorial rule),
+  # so a patch or delete of one changes nothing; an insert under one is refused by the rule.
   author-edits-others-perk:
     steps:
-      - step: Ann can't rename a perk of Ed's plan
+      - step: Ann's rename of a perk of Ed's plan changes nothing (she doesn't see it)
         do: |
           table("perk").patch("perk_t_01", #{ text: "Ann's perk" })
-        fails: "You may only change your own entries"
+        assert:
+          - table("perk").get("perk_t_01").text == "Basic analytics"
 
   author-adds-to-others-plan:
     steps:
@@ -307,14 +310,15 @@ scenarios:
 
   author-removes-others-perk:
     steps:
-      - step: Ann can't remove a perk of Ed's plan
+      - step: Ann's delete of a perk of Ed's plan changes nothing (she doesn't see it)
         do: |
           table("perk").delete("perk_t_01")
-        fails: "You may only change your own entries"
+        assert:
+          - table("perk").get("perk_t_01") != ()
 
   # ---------------------------------------------------------------- delete and duplicate (entries.md)
   delete-carries-components:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     steps:
       - step: The editor deletes Starter; both rows' CTA and perks go with it
         do:
@@ -346,7 +350,7 @@ scenarios:
           - table("seo").count() == 1
 
   author-deletes-others-plan:
-    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
     steps:
       - step: Ann can't delete Ed's plan; its components stay
         do:
@@ -359,7 +363,7 @@ scenarios:
           - table("perk").count() == 5
 
   clone-carries-components:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: The editor duplicates Starter; the copy gets copies of the draft's CTA and perks, in order
@@ -380,22 +384,32 @@ scenarios:
           - starter_cta.count() == 1
         what_if: [clone-testimonial]
 
+  # Chunk 09: a pure author reads only her own entries, so she can't duplicate Ed's. An author
+  # who also translates reads every entry: his duplicate, components included, is his.
   author-clones-others-plan:
-    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
     steps:
-      - step: Ann duplicates Ed's Starter; the copy and its components are Ann's to change
+      - step: Ann can't duplicate Ed's Starter; she doesn't see it
+        do:
+          action: clone_entry
+          args: { type: plan, document_id: doc0planstarter000000000, locale: en }
+        fails: "The entry to duplicate no longer exists"
+      - step: Theo (author and French translator) duplicates Ed's Starter; the copy and its components are his
+        as: { app: admin, user_id: usr_writer0001, user_name: Theo Writer, roles: [author, translator], locales: [fr] }
         do:
           action: clone_entry
           args: { type: plan, document_id: doc0planstarter000000000, locale: en }
         assert:
-          - table("plan").get(result.id).created_by_id == "usr_author0001"
+          - table("plan").get(result.id).created_by_id == "usr_writer0001"
           - table("perk").where("plan_perks_id", result.id).count() == 3
-      - step: Ann edits a perk of her copy
+          - table("perk").where("plan_perks_id", result.id).first().created_by_id == "usr_writer0001"
+      - step: Theo edits a perk of his English copy (his as its author)
+        as: { app: admin, user_id: usr_writer0001, user_name: Theo Writer, roles: [author, translator], locales: [fr] }
         do: |
-          let p = table("perk").where("plan_perks_id", table("plan").where("created_by_id", "usr_author0001").first().id).where("position", 1).first();
-          table("perk").patch(p.id, #{ text: "Ann's analytics" })
+          let p = table("perk").where("plan_perks_id", table("plan").where("created_by_id", "usr_writer0001").first().id).where("position", 1).first();
+          table("perk").patch(p.id, #{ text: "Theo's analytics" })
         assert:
-          - table("perk").where("text", "Ann's analytics").count() == 1
+          - table("perk").where("text", "Theo's analytics").count() == 1
 
   clone-testimonial:
     steps:
@@ -411,7 +425,7 @@ scenarios:
   # publish_entries is one action for one or several documents (agents/chunks/06-draft-publish/
   # notes/publish.md); more publish scenarios are in draft-publish.yaml.
   publish-carries-components:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Publishing Starter replaces the published row's CTA and perks with copies of the draft's
@@ -426,7 +440,7 @@ scenarios:
           - starter_perks.count() == 3
 
   publish-requires-component-fields:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     steps:
       - step: The global draft's SEO has no meta title; publishing it is refused
         do: |

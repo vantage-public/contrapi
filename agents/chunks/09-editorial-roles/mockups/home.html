@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: Home per role (09)</title>
+<style>
+  /* Wireframe only: layout, no styling work. Same conventions as 07's worklist wireframe. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #222; background: #fff; }
+  .state-label { background: #ffe; border: 1px dashed #aa8; padding: 6px 10px; margin: 24px 16px 0; font-size: 12px; }
+  .note { font-size: 12px; color: #555; margin: 4px 16px; }
+  .screen { border: 1px solid #999; margin: 8px 16px 24px; display: grid; grid-template-columns: 56px 200px 1fr; min-height: 420px; }
+  .rail { border-right: 1px solid #999; padding: 8px 4px; font-size: 11px; text-align: center; }
+  .rail div { padding: 6px 0; }
+  .rail .on { font-weight: bold; background: #eee; }
+  .menu { border-right: 1px solid #999; padding: 10px; font-size: 13px; }
+  .menu h4 { margin: 12px 0 4px; font-size: 11px; text-transform: uppercase; color: #666; }
+  .menu div { padding: 3px 0; }
+  .main { padding: 12px 16px; }
+  h1 { font-size: 20px; margin: 4px 0 2px; }
+  h2 { font-size: 15px; margin: 18px 0 6px; display: flex; justify-content: space-between; }
+  .pill { border: 1px solid #777; border-radius: 10px; padding: 0 8px; font-size: 12px; }
+  .chip { border: 1px solid #888; border-radius: 12px; padding: 1px 8px; font-size: 11px; }
+  .dot { color: #b70; }
+  .muted { color: #777; font-size: 12px; }
+  .link { text-decoration: underline; font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #bbb; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #eee; font-size: 12px; }
+  .empty { border: 1px dashed #888; padding: 24px; text-align: center; }
+  .banner { border: 2px solid #555; padding: 6px 10px; margin: 10px 0; background: #f6f6f6; }
+  .btn { border: 1px solid #555; padding: 2px 8px; background: #f4f4f4; font-size: 12px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+</style>
+</head>
+<body>
+
+<p class="note">Wireframe for approval (09). Route <code>/</code>: the page every person lands on after
+signing in, "Home" first in the main nav rail (Strapi's Home sits there). Under the greeting, the person's
+roles as a list, languages after the roles they limit ("Author, Translator (fr)"). Sections depend on the
+roles: a person with several gets every section of each, once (state 6);
+rows come from the server (<code>entry_queue</code>, <code>translation_todo</code>), live. Sample rows are
+the 09 seed (<code>seed/content_owner.json</code>). A row opens the entry's edit view.</p>
+
+<!-- ============================================================ STATE 1: author -->
+<div class="state-label">State 1: Arthur Author (author). His own entries only.</div>
+<div class="screen">
+  <nav class="rail"><div class="on">Home</div><div>Content Manager</div><div class="muted">Sign out</div></nav>
+  <nav class="menu">
+    <h4>Collection types</h4>
+    <div>Articles <span class="dot">●</span></div>
+    <div>Categories</div><div>FAQ</div><div>Logos</div><div>Pages</div><div>Plans</div>
+    <div>Products</div><div>Redirection</div><div>Testimonials</div>
+    <h4>Single types</h4>
+    <div>/blog · /products · Global</div>
+    <div style="margin-top:8px">Translations</div>
+    <p class="muted">Dot on Articles = "1 of your drafts". No "To publish" entry: authors can't publish.</p>
+  </nav>
+  <main class="main">
+    <h1>Hello Arthur</h1>
+    <div class="muted">Author</div>
+
+    <h2><span>Your drafts <span class="pill">1</span></span></h2>
+    <table>
+      <tr><th>Entry</th><th>Content type</th><th>Locale</th><th>Status</th><th>Last edited</th></tr>
+      <tr><td>(Draft) 5 Reasons Why Your Content Needs to Go Orbital</td><td>Articles</td><td><span class="chip">en</span></td><td><span class="pill">Draft</span></td><td>17 Feb 2026 · by you</td></tr>
+    </table>
+    <p class="muted">Draft and Modified entries you created. They wait for an editor or reviewer to publish them.</p>
+
+    <h2><span>Recently edited</span><span class="link">See all your entries</span></h2>
+    <table>
+      <tr><th>Entry</th><th>Content type</th><th>Locale</th><th>Status</th><th>Last edited</th></tr>
+      <tr><td>(Draft) 5 Reasons Why Your Content Needs to Go Orbital</td><td>Articles</td><td><span class="chip">en</span></td><td><span class="pill">Draft</span></td><td>17 Feb 2026</td></tr>
+      <tr><td>What is LaunchPad</td><td>FAQ</td><td><span class="chip">en</span></td><td class="muted">—</td><td>7 Aug 2024</td></tr>
+      <tr><td>LaunchPad transformed our content delivery. It's like having…</td><td>Testimonials</td><td><span class="chip">en</span></td><td><span class="pill">Published</span></td><td>7 Aug 2024</td></tr>
+      <tr><td>Facebook</td><td>Logos</td><td class="muted">—</td><td class="muted">—</td><td>7 Aug 2024</td></tr>
+    </table>
+    <p class="muted">The 10 entries you changed last, newest first. FAQ and Logos have no draft &amp; publish: no status.</p>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 2: author, nothing yet -->
+<div class="state-label">State 2: a new author with no entries.</div>
+<div class="screen" style="min-height:auto">
+  <nav class="rail"><div class="on">Home</div></nav><nav class="menu"></nav>
+  <main class="main">
+    <h1>Hello Ann</h1>
+    <h2>Your drafts</h2>
+    <div class="empty"><strong>No drafts</strong><p class="muted">Entries you create and haven't had published show here.</p>
+      <span class="btn">Create an article</span></div>
+    <h2>Recently edited</h2>
+    <div class="empty"><p class="muted">Nothing edited yet.</p></div>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 3: editor -->
+<div class="state-label">State 3: Edna Editor (editor). Super admins see the same.</div>
+<div class="screen" style="min-height:auto">
+  <nav class="rail"><div class="on">Home</div><div>Content Manager</div></nav>
+  <nav class="menu"><div>Articles <span class="dot">●</span></div><div>…</div><div style="margin-top:8px">To publish <span class="pill">1</span></div><div>Translations <span class="pill">fr 12</span></div></nav>
+  <main class="main">
+    <h1>Hello Edna</h1>
+    <div class="muted">Editor</div>
+    <div class="cols">
+      <div>
+        <h2><span>Waiting to be published <span class="pill">1</span></span><span class="link">See all</span></h2>
+        <table>
+          <tr><th>Entry</th><th>Locale</th><th>Status</th><th>Last edited</th></tr>
+          <tr><td>(Draft) 5 Reasons Why Your Content Needs to Go Orbital<br><span class="muted">Articles · by Arthur Author</span></td><td><span class="chip">en</span></td><td><span class="pill">Draft</span></td><td>17 Feb 2026</td></tr>
+        </table>
+      </div>
+      <div>
+        <h2>Recently edited</h2>
+        <table>
+          <tr><th>Entry</th><th>Locale</th><th>Last edited</th></tr>
+          <tr><td>Not a Guide to Integrating Strapi with Next.js<br><span class="muted">Articles</span></td><td><span class="chip">en</span></td><td>20 Feb 2026</td></tr>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 4: reviewer -->
+<div class="state-label">State 4: Rita Reviewer (reviewer). Only the queue; she changes nothing herself.</div>
+<div class="screen" style="min-height:auto">
+  <nav class="rail"><div class="on">Home</div><div>Content Manager</div></nav>
+  <nav class="menu"><div>Articles <span class="dot">●</span></div><div>…</div><div style="margin-top:8px">To publish <span class="pill">1</span></div></nav>
+  <main class="main">
+    <h1>Hello Rita</h1>
+    <div class="muted">Reviewer</div>
+    <h2><span>Waiting to be published <span class="pill">1</span></span><span class="link">Open the queue</span></h2>
+    <table>
+      <tr><th>Entry</th><th>Content type</th><th>Locale</th><th>Status</th><th>Last edited</th><th></th></tr>
+      <tr><td>(Draft) 5 Reasons Why Your Content Needs to Go Orbital</td><td>Articles</td><td><span class="chip">en</span></td><td><span class="pill">Draft</span></td><td>17 Feb 2026 · Arthur Author</td><td><span class="btn">Publish</span></td></tr>
+    </table>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 5: translator -->
+<div class="state-label">State 5: Fran Translator (translator, French only). She translates and publishes French.</div>
+<div class="screen" style="min-height:auto">
+  <nav class="rail"><div class="on">Home</div><div>Content Manager</div></nav>
+  <nav class="menu"><div>Articles <span class="dot">●</span></div><div>Pages <span class="dot">●</span></div><div>Testimonials <span class="dot">●</span></div><div>…</div><div style="margin-top:8px">Translations <span class="pill">fr 12</span></div><div>To publish <span class="pill">0</span></div></nav>
+  <main class="main">
+    <h1>Hello Fran</h1>
+    <div class="muted">Translator (fr)</div>
+    <h2><span>Waiting to be published <span class="pill">0</span></span><span class="link">Open the queue</span></h2>
+    <div class="empty"><p class="muted">No French entries are waiting to be published.</p></div>
+    <h2><span>Translations to do <span class="pill">12</span></span><span class="link">See all</span></h2>
+    <table>
+      <tr><th>Entry (English)</th><th>Content type</th><th>Translation</th><th>English changed</th></tr>
+      <tr><td>Not a Guide to Integrating Strapi with Next.js</td><td>Articles</td><td><span class="pill">Outdated</span></td><td>20 Feb 2026</td></tr>
+      <tr><td>(Draft) 5 Reasons Why Your Content Needs to Go Orbital</td><td>Articles</td><td><span class="pill">Outdated</span></td><td>17 Feb 2026</td></tr>
+      <tr><td>homepage</td><td>Pages</td><td><span class="pill">Outdated</span></td><td>17 Feb 2026</td></tr>
+      <tr><td>contact</td><td>Pages</td><td><span class="pill">Outdated</span></td><td>16 Sep 2024</td></tr>
+      <tr><td>LaunchPad transformed our content delivery. It's like having…</td><td>Testimonials</td><td><span class="pill">Missing</span></td><td>7 Aug 2024</td></tr>
+    </table>
+    <p class="muted">Top 5 of 07's Translations list, French only. Dots: translations to do and French entries waiting, per type.</p>
+    <h2>Recently edited</h2>
+    <table>
+      <tr><th>Entry</th><th>Content type</th><th>Locale</th><th>Status</th><th>Last edited</th></tr>
+      <tr><td>5 Raisons pour les Quelles Votre Contenu Doit Aller en Orbite</td><td>Articles</td><td><span class="chip">fr</span></td><td><span class="pill">Published</span></td><td>11 Sep 2024</td></tr>
+    </table>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 6: several roles -->
+<div class="state-label">State 6: Theo Writer, several roles: Author, Translator (fr). He gets every section of both, each once:
+his own drafts (any language), French entries waiting to be published, French translations to do, what he edited.</div>
+<div class="screen">
+  <nav class="rail"><div class="on">Home</div><div>Content Manager</div></nav>
+  <nav class="menu">
+    <h4>Collection types</h4>
+    <div>Articles <span class="dot">●</span></div><div>Categories</div><div>FAQ</div><div>Logos</div>
+    <div>Pages <span class="dot">●</span></div><div>Plans</div><div>Products</div><div>Redirection</div>
+    <div>Testimonials <span class="dot">●</span></div>
+    <h4>Single types</h4><div>/blog · /products · Global</div>
+    <div style="margin-top:8px">Translations <span class="pill">fr 12</span></div>
+    <div>To publish <span class="pill">0</span></div>
+    <p class="muted">Testimonials dot, tooltip: "1 of your drafts" and "7 translations to do" on two lines.</p>
+  </nav>
+  <main class="main">
+    <h1>Hello Theo</h1>
+    <div class="muted">Author, Translator (fr)</div>
+
+    <h2><span>Your drafts <span class="pill">1</span></span></h2>
+    <table>
+      <tr><th>Entry</th><th>Content type</th><th>Locale</th><th>Status</th><th>Last edited</th></tr>
+      <tr class="muted"><td><em>(example) Using LaunchPad is too easy. Our content is delivered at warp…</em></td><td>Testimonials</td><td><span class="chip">en</span></td><td><span class="pill">Modified</span></td><td>5 minutes ago · by you</td></tr>
+    </table>
+    <p class="muted">His own entries in any language (as an author). In the seed this testimonial is published; it shows here once he changes it.</p>
+
+    <h2><span>Waiting to be published <span class="pill">0</span></span><span class="link">Open the queue</span></h2>
+    <div class="empty"><p class="muted">No French entries are waiting to be published.</p></div>
+    <p class="muted">French only: he publishes as a translator, not as an author. His English draft above is published by an editor or reviewer.</p>
+
+    <h2><span>Translations to do <span class="pill">12</span></span><span class="link">See all</span></h2>
+    <table>
+      <tr><th>Entry (English)</th><th>Content type</th><th>Translation</th><th>English changed</th></tr>
+      <tr><td>Not a Guide to Integrating Strapi with Next.js</td><td>Articles</td><td><span class="pill">Outdated</span></td><td>20 Feb 2026</td></tr>
+      <tr><td>(Draft) 5 Reasons Why Your Content Needs to Go Orbital</td><td>Articles</td><td><span class="pill">Outdated</span></td><td>17 Feb 2026</td></tr>
+      <tr><td>homepage</td><td>Pages</td><td><span class="pill">Outdated</span></td><td>17 Feb 2026</td></tr>
+      <tr><td>contact</td><td>Pages</td><td><span class="pill">Outdated</span></td><td>16 Sep 2024</td></tr>
+      <tr><td>Using LaunchPad is too easy. Our content is delivered at warp…</td><td>Testimonials</td><td><span class="pill">Missing</span></td><td>7 Aug 2024</td></tr>
+    </table>
+
+    <h2>Recently edited</h2>
+    <table>
+      <tr><th>Entry</th><th>Content type</th><th>Locale</th><th>Status</th><th>Last edited</th></tr>
+      <tr><td>Using LaunchPad is too easy. Our content is delivered at warp…</td><td>Testimonials</td><td><span class="chip">en</span></td><td><span class="pill">Published</span></td><td>7 Aug 2024</td></tr>
+    </table>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 7: translator without languages -->
+<div class="state-label">State 7: a translator with no languages assigned.</div>
+<div class="screen" style="min-height:auto">
+  <nav class="rail"><div class="on">Home</div></nav><nav class="menu"></nav>
+  <main class="main">
+    <h1>Hello Xavier</h1>
+    <div class="muted">Translator (no languages)</div>
+    <div class="banner"><strong>You have no languages assigned.</strong> You can read every entry, but change none. Ask an administrator to give you your languages.</div>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 8: error -->
+<div class="state-label">State 8: a section couldn't load.</div>
+<div class="screen" style="min-height:auto">
+  <nav class="rail"><div class="on">Home</div></nav><nav class="menu"></nav>
+  <main class="main">
+    <h1>Hello Arthur</h1>
+    <h2>Your drafts</h2>
+    <div class="banner">Couldn't load your drafts: the connection to the server was lost. Reconnecting… <span class="btn">Try again</span></div>
+    <h2>Recently edited</h2>
+    <div class="muted">(each section loads and fails on its own)</div>
+  </main>
+</div>
+
+</body>
+</html>

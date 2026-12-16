@@ -68,7 +68,7 @@ invariants:
       });
     exceptions:
       # publish_entries opens the published row for its own transaction (notes/publish.md)
-      - { type: action, name: publish_entries, when: 'session.role == "super_admin" || session.role == "editor"' }
+      - { type: action, name: publish_entries, when: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("reviewer") || session.roles.contains("translator")' }
 # The status reads the tree tables: their changes re-read open lists and records (status.md).
 postgres:
   listen: [testimonial, person]

@@ -1,14 +1,16 @@
 # yaml-language-server: $schema=./table-schema-1.json
 # The name of each admin user, and nothing else: what an entry's "Created by" / "Updated by"
-# shows. A query table over admin_user, because admin_user is the session identity table and
-# only the session built-ins may read it; this one exposes no email, role or password hash.
-# Spec: agents/chunks/02-edit-view/notes/edit-form.md (Information box).
+# shows and what a delete's confirmation names (chunk 09). A second, read-only key over the
+# admin_user rows (admin_user is the session identity table, which only the session built-ins
+# may read): no email, no password hash, no writes. It has no `locale` column, so contrapi's
+# editorial rule leaves it alone. A plain table (not a query table, as before chunk 09) so the
+# scenario tests can read it from a fixture.
+# Spec: agents/chunks/02-edit-view/notes/edit-form.md (Information box),
+# agents/chunks/09-editorial-roles/notes/own-entries.md ("Delete in all languages").
 datasource: contrapi
+table: admin_user
 title: Admin name
-id_column: id
+deny: { actions: [insert, update, delete] }
 columns:
   id: { type: string, flags: [id] }
   name: { type: string, flags: [title] }
-postgres:
-  rhai: |
-    sql::select().from("admin_user").field("id").field("name")

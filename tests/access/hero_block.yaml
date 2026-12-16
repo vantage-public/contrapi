@@ -1,0 +1,41 @@
+# tests/access/hero_block.yaml (chunk 09, generated from the patterns of article.yaml, faq.yaml, logo.yaml and
+# seo.yaml on this table's own seed rows: one English row and one French
+# row of entries nobody created, as the stamps on the row say (Q3)). Rule: contrapi.invariants.locale (the editorial rule).
+# Expectations captured 2026-12-16 (access_test_run capture), to be reviewed with the user (notes/access-tests.md).
+app: admin
+table: hero_block
+cases:
+  - name: Arthur doesn't read a component of an entry he didn't create
+    as: staff.author
+    record: { id: "hero_block:0000000000000001" }
+    read: { visible: false }
+  - name: the editor edits it
+    as: staff.editor
+    record: { id: "hero_block:0000000000000001" }
+    patch: { position: 1 }
+    expect: allowed
+  - name: the reviewer edits no component
+    as: staff.reviewer
+    record: { id: "hero_block:0000000000000001" }
+    patch: { position: 1 }
+    expect: refused
+  - name: Fran can't edit an English component
+    as: staff.translator
+    record: { id: "hero_block:0000000000000001" }
+    patch: { position: 1 }
+    expect: refused
+  - name: Theo can't edit an English component that isn't his
+    as: staff.writer
+    record: { id: "hero_block:0000000000000001" }
+    patch: { position: 1 }
+    expect: refused
+  - name: Fran edits a French component
+    as: staff.translator
+    record: { id: "hero_block:0000000000000002" }
+    patch: { position: 1 }
+    expect: allowed
+  - name: Theo edits a French component (translator)
+    as: staff.writer
+    record: { id: "hero_block:0000000000000002" }
+    patch: { position: 1 }
+    expect: allowed

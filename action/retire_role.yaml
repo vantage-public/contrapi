@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop only: retire a role for everyone (e.g. no more `reviewer` role): it leaves every live
+# session at once (`session.revoke_all`), nobody signed out, then every admin_user_role row of
+# it goes. Not the tool for one person: that is set_roles, which ends their sessions.
+# Admin users › toolbar "Retire a role" (retire_role_form, then retire_role_confirm).
+# Spec: agents/chunks/09-editorial-roles/notes/user-admin.md ("A change reaching live sessions")
+kind: script
+label: Retire a role
+icon: ShieldOff
+params:
+  role: { type: string, label: Role }
+returns:
+  people: { type: int }
+  sessions: { type: int }
+body: |
+  if !session.is_desktop() { fail("Roles are managed on the desktop"); }
+  let known = ["super_admin", "editor", "author", "reviewer", "translator"];
+  if !known.contains(args.role) { fail("Unknown role"); }
+  let rows = table("admin_user_role").where("role", args.role).list();
+  let people = rows.len();
+  let sessions = session.revoke_all("roles", args.role);
+  // Row by row: the link table refuses bulk deletes (deny: delete_all).
+  for r in rows { table("admin_user_role").delete(r.id); }
+  #{ people: people, sessions: sessions }

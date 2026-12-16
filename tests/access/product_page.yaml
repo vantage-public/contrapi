@@ -1,0 +1,62 @@
+# tests/access/product_page.yaml (chunk 09, generated from the patterns of article.yaml, faq.yaml, logo.yaml and
+# seo.yaml on this table's own seed rows). Rule: contrapi.invariants.locale (the editorial rule).
+# Expectations captured 2026-12-16 (access_test_run capture), to be reviewed with the user (notes/access-tests.md).
+app: admin
+table: product_page
+cases:
+  - name: what Arthur lists (he created none of these, unless noted)
+    as: staff.author
+    list: { count: 0 }
+  - name: what the editor lists
+    as: staff.editor
+    list: { count: 2 }
+  - name: the editor edits a row nobody created
+    as: staff.editor
+    record: { id: 1 }
+    patch: { heading: Changed by the access test }
+    expect: allowed
+  - name: Arthur can't edit a row he didn't create
+    as: staff.author
+    record: { id: 1 }
+    patch: { heading: Changed by the access test }
+    expect: refused
+  - name: the reviewer edits nothing
+    as: staff.reviewer
+    record: { id: 1 }
+    patch: { heading: Changed by the access test }
+    expect: refused
+  - name: Fran can't edit an English row
+    as: staff.translator
+    record: { id: 1 }
+    patch: { heading: Changed by the access test }
+    expect: refused
+  - name: Theo can't edit an English row that isn't his
+    as: staff.writer
+    record: { id: 1 }
+    patch: { heading: Changed by the access test }
+    expect: refused
+  - name: Fran edits a French row
+    as: staff.translator
+    record: { id: 2 }
+    patch: { heading: Changed by the access test }
+    expect: allowed
+  - name: Theo edits a French row (translator)
+    as: staff.writer
+    record: { id: 2 }
+    patch: { heading: Changed by the access test }
+    expect: allowed
+  - name: an editor limited to English can't edit French
+    as: odd.editor_en
+    record: { id: 2 }
+    patch: { heading: Changed by the access test }
+    expect: refused
+  - name: Arthur can't delete a row he didn't create
+    as: staff.author
+    record: { id: 1 }
+    delete: true
+    expect: refused
+  - name: Fran deletes nothing
+    as: staff.translator
+    record: { id: 2 }
+    delete: true
+    expect: refused

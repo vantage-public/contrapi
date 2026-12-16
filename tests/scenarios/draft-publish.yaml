@@ -44,7 +44,7 @@ vars:
 scenarios:
   # ---------------------------------------------------------------- publish, republish
   publish:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: The editor renames Starter's draft and adds a perk; the published row doesn't change
@@ -121,7 +121,7 @@ scenarios:
   author-may-not-publish:
     steps:
       - step: Ann, an author, can't publish, not even her own global
-        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
         do:
           action: publish_entries
           args: { type: global, document_ids: [doc0global00000000000000], locale: en }
@@ -158,7 +158,7 @@ scenarios:
 
   # ---------------------------------------------------------------- nested trees
   whole-tree:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Publishing the global replaces the published SEO, navbar with its links, and adds the footer with its link
@@ -186,7 +186,7 @@ scenarios:
 
   # ---------------------------------------------------------------- rules that wait for publishing
   required-on-publish:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Publishing English Orbit, whose draft has no description, is refused
@@ -217,7 +217,7 @@ scenarios:
           - table("article").get(4).published_at == date("2026-01-02T09:00:00Z")
 
   published-slug-taken:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Orbit's draft moves to orbit-2, so Launch's draft may take orbit (free among the drafts)
@@ -234,7 +234,7 @@ scenarios:
 
   # ---------------------------------------------------------------- nobody else opens the published row
   client-cannot-open-published:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: An editor's own write that sets the publishing flag on the published Starter is refused
@@ -254,7 +254,7 @@ scenarios:
           table("perk").patch("perk_t_05", #{ text: "Sneaky perk" })
         fails: "The published version can't be edited; edit the draft and publish it"
       - step: Ann, an author, can't set the flag on her own published global either
-        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
         do: |
           table("global").patch(2, #{ publishing: true })
         fails: "Only publishing opens the published version"
@@ -267,7 +267,7 @@ scenarios:
 
   # ---------------------------------------------------------------- unpublish
   unpublish:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Unpublishing Starter in English removes the published row and its whole tree; the draft stays
@@ -329,7 +329,7 @@ scenarios:
   author-may-not-unpublish:
     steps:
       - step: Ann, an author, can't unpublish, not even her own global
-        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
         do:
           action: unpublish_entries
           args: { type: global, document_ids: [doc0global00000000000000], locale: en }
@@ -337,7 +337,7 @@ scenarios:
 
   # ---------------------------------------------------------------- discard changes
   discard:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: The editor renames Starter's draft, removes a perk and changes the CTA
@@ -384,15 +384,16 @@ scenarios:
 
   author-discards-others:
     steps:
+      # Chunk 09: an author doesn't see another's entry (the editorial rule).
       - step: Ann, an author, can't discard the changes of Ed's Starter
-        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
         do:
           action: discard_draft
           args: { type: plan, document_id: doc0planstarter000000000, locale: en }
-        fails: "You may only change your own entries"
+        fails: "This entry no longer exists"
 
   author-discards-own:
-    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Ann changes the title of her published Orbit's English draft
@@ -411,7 +412,7 @@ scenarios:
 
   # ---------------------------------------------------------------- bulk (the list's selection bar)
   bulk:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Launch gets a description; Orbit still has none

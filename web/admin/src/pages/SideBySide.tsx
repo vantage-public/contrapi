@@ -3,7 +3,8 @@ import { ArrowLeft, ArrowRight, Globe, Info, Pencil, Plus, RefreshCw, TriangleAl
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { editPath, findType, type ContentType } from "../contentTypes";
-import { entityOf, mayPublish, useDb, type ContentRow } from "../db";
+import { entityOf, useDb, type ContentRow } from "../db";
+import { useRecordActionsOf } from "../person";
 import { fullDate, shortDate } from "../format";
 import { useLocales } from "../locales";
 import { createLocalePath, plainText, wordDiff } from "../translations";
@@ -103,6 +104,10 @@ const Screen = observer(({ t, documentId, locale }: { t: ContentType; documentId
   const { items: versions, loadState } = useCollection<ContentRow>(entityOf(db, t.entity).where({ document_id: documentId, is_list_row: true }));
   const byLocale = (code: string) => versions.find((v) => v.locale === code);
   const target = byLocale(locale);
+  // Chunk 09: whether this person may change or publish the target, from the server.
+  const acts = useRecordActionsOf(t.key, target ? String(target.id) : null);
+  const canPublish = acts === null || acts.includes("publish_entries");
+  const canEdit = acts === null || acts.includes("save_entry");
 
   const [diff, setDiff] = useState<Diff | null>(null);
   const [diffError, setDiffError] = useState<string | null>(null);
@@ -395,20 +400,24 @@ const Screen = observer(({ t, documentId, locale }: { t: ContentType; documentId
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-150 pt-4">
         <span className="text-sm text-neutral-600">{dirty ? `Unsaved changes: ${dirtyPaths.length}` : "Unsaved changes: none"}</span>
         <div className="flex gap-2">
-          <button type="button" disabled={!dirty || busy !== null} onClick={() => { setBusy("save"); void save().finally(() => setBusy(null)); }} className={secondary}>
-            {busy === "save" ? "Saving…" : "Save"}
-          </button>
-          <Tip label={!diff ? "Available once the source loads" : "Saves first, then records the source as it is now"}>
-            <span>
-              <button type="button" disabled={!diff || busy !== null} onClick={() => void mark()} className={primary}>
-                {busy === "mark" ? "Marking…" : "Mark as translated"}
-              </button>
-            </span>
-          </Tip>
-          {t.draftAndPublish && (
-            <Tip label={mayPublish() ? "Saves first, then publishes this locale" : "Only editors can publish"}>
+          {canEdit && (
+            <button type="button" disabled={!dirty || busy !== null} onClick={() => { setBusy("save"); void save().finally(() => setBusy(null)); }} className={secondary}>
+              {busy === "save" ? "Saving…" : "Save"}
+            </button>
+          )}
+          {canEdit && (
+            <Tip label={!diff ? "Available once the source loads" : "Saves first, then records the source as it is now"}>
               <span>
-                <button type="button" disabled={!mayPublish() || busy !== null} onClick={() => void publish()} className={secondary}>
+                <button type="button" disabled={!diff || busy !== null} onClick={() => void mark()} className={primary}>
+                  {busy === "mark" ? "Marking…" : "Mark as translated"}
+                </button>
+              </span>
+            </Tip>
+          )}
+          {t.draftAndPublish && canPublish && (
+            <Tip label="Saves first, then publishes this locale">
+              <span>
+                <button type="button" disabled={busy !== null} onClick={() => void publish()} className={secondary}>
                   {busy === "publish" ? "Publishing…" : "Publish"}
                 </button>
               </span>

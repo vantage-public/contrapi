@@ -17,6 +17,7 @@ entities:
       columns: [title, description, slug, content, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [title, description, slug, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: title
+      row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
   - name: categories
     observe: category
     deny: { actions: [insert, delete] }
@@ -25,6 +26,7 @@ entities:
       columns: [name, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [name, document_id, locale, created_at, updated_at, is_list_row, search_text]
       default_sort: name
+      row_actions: [save_entry, create_translation, clone_entry, delete_entries]
   - name: faqs
     observe: faq
     deny: { actions: [insert, delete] }
@@ -33,6 +35,7 @@ entities:
       columns: [question, answer, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [question, answer, document_id, locale, created_at, updated_at, is_list_row, search_text]
       default_sort: question
+      row_actions: [save_entry, create_translation, clone_entry, delete_entries]
   - name: logos
     observe: logo
     deny: { actions: [insert, delete] }
@@ -41,6 +44,7 @@ entities:
       columns: [company, document_id, locale, published_at, created_at, updated_at, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [company, document_id, locale, created_at, updated_at, is_list_row, search_text]
       default_sort: company
+      row_actions: [save_entry, clone_entry, delete_entries]
   - name: pages
     observe: page
     deny: { actions: [insert, delete] }
@@ -49,6 +53,7 @@ entities:
       columns: [slug, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [slug, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: slug
+      row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
   - name: plans
     observe: plan
     deny: { actions: [insert, delete] }
@@ -57,6 +62,7 @@ entities:
       columns: [name, price, sub_text, featured, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [name, price, sub_text, featured, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: name
+      row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
   - name: products
     observe: product
     deny: { actions: [insert, delete] }
@@ -65,6 +71,7 @@ entities:
       columns: [name, price, description, slug, featured, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [name, price, description, slug, featured, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: name
+      row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
   - name: redirections
     observe: redirection
     deny: { actions: [insert, delete] }
@@ -73,6 +80,7 @@ entities:
       columns: [source, destination, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [source, destination, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: source
+      row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, clone_entry, delete_entries]
   - name: testimonials
     observe: testimonial
     deny: { actions: [insert, delete] }
@@ -81,6 +89,7 @@ entities:
       columns: [text, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [text, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: text
+      row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
   - name: blog_page
     observe: blog_page
     deny: { actions: [insert, delete] }
@@ -89,6 +98,7 @@ entities:
       columns: [heading, sub_heading, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [heading, sub_heading, document_id, locale, created_at, updated_at, is_list_row, search_text]
       default_sort: heading
+      row_actions: [save_entry, create_translation, clone_entry, delete_entries]
   - name: product_page
     observe: product_page
     deny: { actions: [insert, delete] }
@@ -97,6 +107,7 @@ entities:
       columns: [heading, sub_heading, featured_heading, featured_sub_heading, popular_heading, popular_sub_heading, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [heading, sub_heading, featured_heading, featured_sub_heading, popular_heading, popular_sub_heading, document_id, locale, created_at, updated_at, is_list_row, search_text]
       default_sort: heading
+      row_actions: [save_entry, create_translation, clone_entry, delete_entries]
   - name: global
     observe: global
     deny: { actions: [insert, delete] }
@@ -105,6 +116,7 @@ entities:
       columns: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: admin_title
+      row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
   # Components (chunk 04): the edit form saves each changed component row as its own record
   # write (create / $flash() / delete), parents before children on insert, children first on
   # delete; the tables' hooks judge every write (one parent, no move, a single place taken, the
@@ -342,12 +354,26 @@ entities:
       columns: [item_1, item_2, item_3, ray_card_before_ray_items_id, ray_card_after_ray_items_id, position, updated_at]
       filter: [ray_card_before_ray_items_id, ray_card_after_ray_items_id]
       default_sort: position
-  # The menu's dots: entries waiting to be published, per type and locale (one query, live).
+  # The menu's dots: entries waiting to be published, per type, locale and creator (one query,
+  # live; only groups with something waiting). Chunk 09: an author's dot counts their own
+  # (created_by_id), and the editorial rule narrows it for pure authors.
   - name: waiting_by_type
     observe: waiting_by_type
     deny: { actions: [insert, update, delete] }
     params:
-      columns: [type, locale, waiting]
+      columns: [type, locale, created_by_id, waiting]
+  # Chunk 09: the worklists' rows (Home's sections, the To publish queue): one row per entry as
+  # the lists show it, with its status and who created and last edited it. Read-only; the
+  # editorial rule narrows it for pure authors. `publish_entries` gives each row its Publish in
+  # `$actions` (who may publish it). Spec: agents/chunks/09-editorial-roles/notes/worklists.md
+  - name: entry_queue
+    observe: entry_queue
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [type, row_id, document_id, locale, title, status, has_draft_and_publish, created_by_id, created_by_name, updated_by_id, updated_by_name, content_updated_at]
+      filter: [type, locale, status, created_by_id, updated_by_id, has_draft_and_publish, document_id]
+      default_sort: -content_updated_at
+      row_actions: [publish_entries]
   # Chunk 07: the configured locales (every picker, the switcher, the default), read-only:
   # locales are managed on the desktop. Loaded whole and kept live, so a locale added on the
   # desktop appears in every picker at once.
@@ -378,7 +404,12 @@ entities:
 # (chunk 07; the role, owner and locale checks are inside). add_locale and delete_locale are
 # desktop only and not listed. publish_entries, unpublish_entries and check_publish take
 # `locales` for several locales at once.
-actions: [sign_in, sign_out, delete_entries, create_entry, clone_entry, generate_uid, check_uid, describe_fields,
+# Chunk 09: every action checks the caller's roles and languages in its body (lib/content.rhai)
+# and the editorial rule holds every write; the content entities' `row_actions` (with the
+# action files' `when:`) only tell the web, per record, which of them this person may use
+# (`$actions`; save_entry is a marker for "may edit"). check_delete names the other people's
+# versions a Delete in all languages takes (Q9). People and roles are not served at all.
+actions: [sign_in, sign_out, me, record_actions, delete_entries, check_delete, create_entry, clone_entry, generate_uid, check_uid, describe_fields,
           publish_entries, unpublish_entries, discard_draft, check_publish,
           create_translation, save_filled_translation, mark_translated, translation_diff]
 

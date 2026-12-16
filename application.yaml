@@ -1,28 +1,37 @@
-# yaml-language-server: $schema=./application-schema-1.json
 title: Contrapi
 # Each profile reads .env.<profile>; every one sets SECRET_POSTGRES_URL (Postgres).
 profiles:
   local: {}  # .env.local: the composer Postgres (composer.yaml)
   ci: {}     # .env.ci: the checks job's Postgres
   prod: {}   # .env.prod: Kubernetes Postgres; the deploy passes the same keys as env vars
+# The session and identity tables are on `people` (datasource/people.yaml): `contrapi` carries
+# the editorial rule, and a datasource with rules can't hold them (chunk 09).
 session:
   table: admin_session
   identity: admin_user
   # `desktop: true` lets the hooks tell the desktop admin apart (lib/content.rhai is_desktop):
-  # it passes every access and state lock (06 questions.md Q4). Sign-in never sets it.
-  desktop: '#{ user_name: user + "@desktop", role: "super_admin", desktop: true }'
+  # it passes every access and state lock (06 questions.md Q4; agents/README.md: the desktop admin
+  # is never restricted). Sign-in never sets it.
+  desktop: '#{ user_name: user + "@desktop", roles: ["super_admin"], desktop: true }'
   valid: >-
     (identity == () || identity.active)
     && (session.assumed || session.expires_at > now())
   principal: |
     if identity == () {
-      #{ name: session.user_name, role: session.role }
+      #{ name: session.user_name, roles: session.roles }
     } else {
-      #{ name: identity.name, id: session.user_id, role: session.role }
+      #{ name: identity.name, id: session.user_id, roles: session.roles }
     }
   signed_out: [sign_in]
   fields:
     user_id: {}
     user_name: {}
-    role: {}
+    # Chunk 09: several roles per person (their rights add up) and the person's languages,
+    # copied from admin_user_role / admin_user_locale at sign-in. Read by the editorial rule
+    # (datasource/contrapi.yaml), the actions (lib/content.rhai) and the API's row-action `when:`.
+    roles: { list: true }
+    locales: { list: true }
     desktop: {}
+    # Declared so the access tests' `fields:` identities can carry the expiry `valid:` reads
+    # (tests/access/identities.yaml); the sign-in leaves it to the column's default.
+    expires_at: {}
