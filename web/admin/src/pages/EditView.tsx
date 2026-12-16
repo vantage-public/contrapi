@@ -11,9 +11,10 @@ import { DeleteDialog, type DeleteRequest } from "../components/DeleteDialog";
 import { showToast } from "../components/Toaster";
 import { LocalePicker, StatusBadge } from "../components/ui";
 import { FieldFor, FormGrid, VALIDATION_TOAST, fieldErrorsOf, refusalText } from "../components/edit/form";
-import { cachedRules, useEditShortcuts, useFieldRules, useUnsavedGuard } from "../components/edit/hooks";
-import { ComponentDraft, ROOT, isComponentRule, type RowModel, type Writer } from "../components/edit/componentDraft";
+import { cachedRules, loadRules, useEditShortcuts, useFieldRules, useUnsavedGuard } from "../components/edit/hooks";
+import { ComponentDraft, ROOT, isComponentRule, isZoneRule, type RowModel, type Writer } from "../components/edit/componentDraft";
 import { ComponentArea, ComponentsProvider, useDraftVersion } from "../components/edit/components";
+import { DynamicZoneField } from "../components/edit/dynamicZone";
 import {
   ChangedElsewhereBanner, ClashNotice, EntryNavigator, EntryPanel, InformationPanel, ShortcutsSheet, UnsavedDialog,
   type ElsewhereState,
@@ -43,6 +44,7 @@ function apiWriter(db: ReturnType<typeof useDb>): Writer {
       const c = await entityOf(db, entity).where({ [column]: parentId }).load();
       return [...c.elements] as RowModel[];
     },
+    rules: (table) => loadRules(db, table),
   };
 }
 
@@ -257,6 +259,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
 
   const renderField = (rule: FieldRule) => {
     if (isComponentRule(rule)) return <ComponentArea rule={rule} parentKey={ROOT} parentId={String(model.id)} />;
+    if (isZoneRule(rule)) return <DynamicZoneField rule={rule} parentKey={ROOT} parentId={String(model.id)} />;
     const theirs = theirFields.includes(rule.name) && clashes.includes(rule.name);
     const renamedTo = nav?.renamed?.[rule.name];
     const notice = (
@@ -571,6 +574,8 @@ const CreateScreen = observer(({ t, locale }: { t: ContentType; locale: string }
 
   const renderField = (rule: FieldRule) => isComponentRule(rule) ? (
     <ComponentArea rule={rule} parentKey={ROOT} parentId={null} />
+  ) : isZoneRule(rule) ? (
+    <DynamicZoneField rule={rule} parentKey={ROOT} parentId={null} />
   ) : (
     <FieldFor
       rule={rule}

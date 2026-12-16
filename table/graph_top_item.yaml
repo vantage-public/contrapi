@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Top item (items.graph-card-top-items), only inside dynamic-zone blocks.
+# A row belongs to exactly one parent: one column per place, exactly one set (hook).
+# Spec: agents/chunks/05-dynamic-zones/notes/storage.md; fields: agents/chunks/04-components/notes/storage.md
+datasource: contrapi
+title: Top item
+columns:
+  id: { type: string, flags: [id, auto] }
+  graph_card_id: { type: string, label: Graph card, references: { table: graph_card, kind: has_one, name: graph_card } }
+  position: { type: int, label: Position }
+  number: { type: string, flags: [title, searchable], label: Number }
+  text: { type: string, flags: [searchable], label: Text }
+  updated_at: { type: timestamp, label: Updated }
+# Every writer (web saves, actions, the desktop, scripts) passes these rules, in
+# lib/content.rhai (agents/chunks/05-dynamic-zones/notes/storage.md, "Hooks").
+hook:
+  normalise: |
+    import "content" as content;
+    content::component_normalise("graph_top_item", record, stored, op, now())
+  before_insert: |
+    import "content" as content;
+    content::with_position("graph_top_item", table("graph_top_item"), record)
+  before_patch: |
+    import "content" as content;
+    let refusal = content::component_moved("graph_top_item", patch, stored);
+    if refusal != () { throw refusal; }
+    patch
+  validate: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_validate("graph_top_item", h, record, stored, op, session);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_delete_refusal("graph_top_item", h, id, row, session);
+    if refusal != () { throw refusal; }

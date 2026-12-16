@@ -1,0 +1,58 @@
+[
+ {
+  "id": "pricing_block:0000000000000001",
+  "block_id": "block:0000000000000006",
+  "position": 1,
+  "heading": "Pricing",
+  "sub_heading": "Choose your payload."
+ },
+ {
+  "id": "pricing_block:0000000000000002",
+  "block_id": "block:0000000000000009",
+  "position": 1,
+  "heading": "Pricing",
+  "sub_heading": "Choose your payload."
+ },
+ {
+  "id": "pricing_block:0000000000000003",
+  "block_id": "block:0000000000000018",
+  "position": 1,
+  "heading": "Tarifs",
+  "sub_heading": "Choisissez votre charge utile"
+ },
+ {
+  "id": "pricing_block:0000000000000004",
+  "block_id": "block:0000000000000025",
+  "position": 1,
+  "heading": "Tarifs",
+  "sub_heading": "Choisissez votre charge utile"
+ },
+ {
+  "id": "pricing_block:0000000000000005",
+  "block_id": "block:0000000000000028",
+  "position": 1,
+  "heading": "Pricing",
+  "sub_heading": "Choose your payload."
+ },
+ {
+  "id": "pricing_block:0000000000000006",
+  "block_id": "block:0000000000000031",
+  "position": 1,
+  "heading": "Tarifs",
+  "sub_heading": "Choisissez votre charge utile"
+ },
+ {
+  "id": "pricing_block:0000000000000007",
+  "block_id": "block:0000000000000044",
+  "position": 1,
+  "heading": "Tarifs",
+  "sub_heading": "Choisissez votre charge utile"
+ },
+ {
+  "id": "pricing_block:0000000000000008",
+  "block_id": "block:0000000000000052",
+  "position": 1,
+  "heading": "Pricing",
+  "sub_heading": "Choose your payload."
+ }
+]

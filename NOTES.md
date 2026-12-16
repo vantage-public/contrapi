@@ -31,6 +31,31 @@ No query repeated within an open; no query per row (a nested list is one query p
 per item). A save writes one record per changed component row (see FEEDBACK.md for the double
 refresh per write that every save already has).
 
+## Chunk 05: the home page's dynamic zone
+
+Measured 2026-12-16, local profile, seed data (85 blocks), Chromium at 1440 px, one signed-in
+super admin, query log on; the desktop window on the Pages page. The English homepage draft
+(8 blocks of 8 types), opened by a fresh page load, every block collapsed.
+
+| screen | queries on open | slowest query | settled (cold) | changed |
+|---|---|---|---|---|
+| Homepage edit view (en), second open | 3 page (record, count, next/previous window) + 1 menu dots + 1 SEO list + **1 block list** (`WHERE page_id = 1 ORDER BY position`) + **8 content reads, one per block type present** (`WHERE block_id IN (...)`) + 2 session gets | 6.6 ms (a content read) | 868 ms (page load to the last block's heading) | nothing; within budget |
+| Homepage edit view (en), first open after the API started | the same, plus one unfiltered 100-row window per table the API opens for the first time (`block` 85 rows, each `*_block`, `seo`, `page`): the server's first open of a table, not repeated on later opens | 23.9 ms (`cta_block`, first open) | — | none possible in the app |
+| Opening a block | its nested lists only (Hero: 1 button list; Features: 4 card lists, then their own lists) | — | — | collapsed blocks read nothing beyond their content row |
+| Save: add 2 blocks, reorder across types | 2 block inserts + 2 content inserts + one `position` patch per moved block; contents untouched | — | — | — |
+| Idle, edit view open (60 s) | only the 30 s session re-check (2 gets) | — | — | none |
+
+No query repeated within an open; no query per block (the block contents are one `IN` read per
+component type, so the 8-type homepage costs 8 reads and an article's zone 1).
+
+Hooks: a write to a block or anything in it builds 44 table handles (`walk_tables()`); the query
+log shows they read nothing. A heading change in the homepage's Hero reads the stored row, the
+block twice (its type check, then the walk) and the page once, then writes: 4 gets, 1 update.
+
+While `tests/admin_probe.mjs` runs, the API feed warns about background queries on `cta_blocks`,
+`faq_blocks`, `perks`, `plans` and `waiting_by_type`: the probe opens a subscription per read and
+keeps it open, so each of its writes refreshes them all. The web admin doesn't do this.
+
 ## What is left, and why
 
 - **Each save re-reads every open collection of the table twice**: once after the API's own

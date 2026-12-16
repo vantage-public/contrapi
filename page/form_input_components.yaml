@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every `form_input` row (chunk 05), whichever entry it belongs to. The parent column is
+# a dropdown in Details; the hooks refuse a row that moves, has no parent or breaks a rule.
+title: Inputs
+body:
+  - kind: binder
+    name: form_input
+    observe: form_input
+    params:
+      search: true
+      columns: [type, name, placeholder, form_id, position, updated_at]
+      default_sort: { column: name, direction: asc }

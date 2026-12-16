@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every `ray_items` row (chunk 05), whichever entry it belongs to. The parent column is
+# a dropdown in Details; the hooks refuse a row that moves, has no parent or breaks a rule.
+title: Ray items
+body:
+  - kind: binder
+    name: ray_items
+    observe: ray_items
+    params:
+      search: true
+      columns: [item_1, item_2, item_3, ray_card_before_ray_items_id, ray_card_after_ray_items_id, position, updated_at]
+      default_sort: { column: item_1, direction: asc }

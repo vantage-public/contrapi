@@ -133,17 +133,17 @@ entities:
       default_sort: position
   - name: links
     observe: link
-    writable: [text, url, target, navbar_left_navbar_items_id, navbar_right_navbar_items_id, footer_internal_links_id, footer_policy_links_id, footer_social_media_links_id, position]
+    writable: [text, url, target, navbar_left_navbar_items_id, navbar_right_navbar_items_id, footer_internal_links_id, footer_policy_links_id, footer_social_media_links_id, social_icon_link_id, position]
     params:
-      columns: [text, url, target, navbar_left_navbar_items_id, navbar_right_navbar_items_id, footer_internal_links_id, footer_policy_links_id, footer_social_media_links_id, position, updated_at]
-      filter: [navbar_left_navbar_items_id, navbar_right_navbar_items_id, footer_internal_links_id, footer_policy_links_id, footer_social_media_links_id]
+      columns: [text, url, target, navbar_left_navbar_items_id, navbar_right_navbar_items_id, footer_internal_links_id, footer_policy_links_id, footer_social_media_links_id, social_icon_link_id, position, updated_at]
+      filter: [navbar_left_navbar_items_id, navbar_right_navbar_items_id, footer_internal_links_id, footer_policy_links_id, footer_social_media_links_id, social_icon_link_id]
       default_sort: position
   - name: buttons
     observe: button
-    writable: [text, url, target, variant, plan_id, position]
+    writable: [text, url, target, variant, plan_id, hero_block_id, cta_block_id, position]
     params:
-      columns: [text, url, target, variant, plan_id, position, updated_at]
-      filter: [plan_id]
+      columns: [text, url, target, variant, plan_id, hero_block_id, cta_block_id, position, updated_at]
+      filter: [plan_id, hero_block_id, cta_block_id]
       default_sort: position
   - name: perks
     observe: perk
@@ -154,10 +154,192 @@ entities:
       default_sort: position
   - name: people
     observe: person
-    writable: [firstname, lastname, job, testimonial_id, position]
+    writable: [firstname, lastname, job, testimonial_id, section_id, position]
     params:
-      columns: [firstname, lastname, job, testimonial_id, position, updated_at]
-      filter: [testimonial_id]
+      columns: [firstname, lastname, job, testimonial_id, section_id, position, updated_at]
+      filter: [testimonial_id, section_id]
+      default_sort: position
+  # Dynamic zones (chunk 05): a zone is its owner's `blocks` (one owner column per zone type),
+  # ordered by `position` across component types; a block's content is one row of its
+  # component's entity (`block_id`), nested components hang under it as in chunk 04. Every write
+  # is a record write the tables' hooks judge (the zone's allowed components, one row per block of
+  # the block's own type, no move, no type change, the published row, the owner). `filter` holds
+  # `block_id` and every parent column (batch reads with `in`, and the parents' has_many).
+  # Spec: agents/chunks/05-dynamic-zones/notes/storage.md, "API".
+  - name: blocks
+    observe: block
+    writable: [page_id, article_id, product_id, blog_page_id, product_page_id, position, component]
+    params:
+      columns: [page_id, article_id, product_id, blog_page_id, product_page_id, position, component, updated_at]
+      filter: [page_id, article_id, product_id, blog_page_id, product_page_id, component]
+      default_sort: position
+  - name: hero_blocks
+    observe: hero_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: cta_blocks
+    observe: cta_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: features_blocks
+    observe: features_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: faq_blocks
+    observe: faq_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: brands_blocks
+    observe: brands_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: pricing_blocks
+    observe: pricing_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: launches_blocks
+    observe: launches_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: how_it_works_blocks
+    observe: how_it_works_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: testimonials_blocks
+    observe: testimonials_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: related_articles_blocks
+    observe: related_articles_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: related_products_blocks
+    observe: related_products_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: form_section_blocks
+    observe: form_section_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: globe_cards
+    observe: globe_card
+    writable: [title, description, span, features_block_id, position]
+    params:
+      columns: [title, description, span, features_block_id, position, updated_at]
+      filter: [features_block_id]
+      default_sort: position
+  - name: ray_cards
+    observe: ray_card
+    writable: [title, description, span, features_block_id, position]
+    params:
+      columns: [title, description, span, features_block_id, position, updated_at]
+      filter: [features_block_id]
+      default_sort: position
+  - name: graph_cards
+    observe: graph_card
+    writable: [title, description, highlighted_text, span, features_block_id, position]
+    params:
+      columns: [title, description, highlighted_text, span, features_block_id, position, updated_at]
+      filter: [features_block_id]
+      default_sort: position
+  - name: social_media_cards
+    observe: social_media_card
+    writable: [title, description, span, features_block_id, position]
+    params:
+      columns: [title, description, span, features_block_id, position, updated_at]
+      filter: [features_block_id]
+      default_sort: position
+  - name: steps
+    observe: step
+    writable: [title, description, how_it_works_block_id, position]
+    params:
+      columns: [title, description, how_it_works_block_id, position, updated_at]
+      filter: [how_it_works_block_id]
+      default_sort: position
+  - name: launches
+    observe: launch
+    writable: [mission_number, title, description, launches_block_id, position]
+    params:
+      columns: [mission_number, title, description, launches_block_id, position, updated_at]
+      filter: [launches_block_id]
+      default_sort: position
+  - name: forms
+    observe: form
+    writable: [form_section_block_id, position]
+    params:
+      columns: [form_section_block_id, position, updated_at]
+      filter: [form_section_block_id]
+      default_sort: position
+  - name: sections
+    observe: section
+    writable: [heading, sub_heading, form_section_block_id, position]
+    params:
+      columns: [heading, sub_heading, form_section_block_id, position, updated_at]
+      filter: [form_section_block_id]
+      default_sort: position
+  - name: social_icon_links
+    observe: social_icon_link
+    writable: [form_section_block_id, position]
+    params:
+      columns: [form_section_block_id, position, updated_at]
+      filter: [form_section_block_id]
+      default_sort: position
+  - name: form_inputs
+    observe: form_input
+    writable: [type, name, placeholder, form_id, position]
+    params:
+      columns: [type, name, placeholder, form_id, position, updated_at]
+      filter: [form_id]
+      default_sort: position
+  - name: graph_top_items
+    observe: graph_top_item
+    writable: [number, text, graph_card_id, position]
+    params:
+      columns: [number, text, graph_card_id, position, updated_at]
+      filter: [graph_card_id]
+      default_sort: position
+  - name: ray_items
+    observe: ray_items
+    writable: [item_1, item_2, item_3, ray_card_before_ray_items_id, ray_card_after_ray_items_id, position]
+    params:
+      columns: [item_1, item_2, item_3, ray_card_before_ray_items_id, ray_card_after_ray_items_id, position, updated_at]
+      filter: [ray_card_before_ray_items_id, ray_card_after_ray_items_id]
       default_sort: position
   # The menu's dots: entries waiting to be published, per type and locale (one query, live).
   - name: waiting_by_type

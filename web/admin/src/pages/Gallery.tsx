@@ -12,6 +12,7 @@ import {
 import { UidInput } from "../components/edit/UidInput";
 import { EditSkeleton } from "./EditView";
 import { ComponentSections } from "./ComponentGallery";
+import { ZoneSections } from "./ZoneGallery";
 
 /*
  * /gallery: the edit view's components on sample data, in every state (empty, filled, error,
@@ -97,6 +98,8 @@ export function Gallery() {
         </Section>
 
         <ComponentSections Section={Section} Demo={Demo} />
+
+        <ZoneSections Section={Section} Demo={Demo} />
 
         <Section title="Slug (uid)">
           <Demo label="follows the title (new entry)"><UidDemo init="hello-mars" linked available /></Demo>

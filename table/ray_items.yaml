@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Ray items (items.ray-items), only inside dynamic-zone blocks.
+# A row belongs to exactly one parent: one column per place, exactly one set (hook).
+# Spec: agents/chunks/05-dynamic-zones/notes/storage.md; fields: agents/chunks/04-components/notes/storage.md
+datasource: contrapi
+title: Ray items
+columns:
+  id: { type: string, flags: [id, auto] }
+  ray_card_before_ray_items_id: { type: string, label: Ray card (before), references: { table: ray_card, kind: has_one, name: ray_card_before_ray_items } }
+  ray_card_after_ray_items_id: { type: string, label: Ray card (after), references: { table: ray_card, kind: has_one, name: ray_card_after_ray_items } }
+  position: { type: int, label: Position }
+  item_1: { type: string, flags: [title, searchable], label: Item 1 }
+  item_2: { type: string, flags: [searchable], label: Item 2 }
+  item_3: { type: string, flags: [searchable], label: Item 3 }
+  updated_at: { type: timestamp, label: Updated }
+# Every writer (web saves, actions, the desktop, scripts) passes these rules, in
+# lib/content.rhai (agents/chunks/05-dynamic-zones/notes/storage.md, "Hooks").
+hook:
+  normalise: |
+    import "content" as content;
+    content::component_normalise("ray_items", record, stored, op, now())
+  before_insert: |
+    import "content" as content;
+    content::with_position("ray_items", table("ray_items"), record)
+  before_patch: |
+    import "content" as content;
+    let refusal = content::component_moved("ray_items", patch, stored);
+    if refusal != () { throw refusal; }
+    patch
+  validate: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_validate("ray_items", h, record, stored, op, session);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_delete_refusal("ray_items", h, id, row, session);
+    if refusal != () { throw refusal; }

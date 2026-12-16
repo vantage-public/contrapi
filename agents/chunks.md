@@ -28,8 +28,8 @@ extracted). Re-check Strapi's own table names against `data.db` once the Docker 
 | 01 | Content lists (with the content model's 12 types, seed and sign-in) | reviewing (UX review vs Strapi and performance pass left) | 21/21 built or partly | | 2 / 13 / 6,650 | #1 #2 #7 |
 | 02 | Edit view: fields, validation, save | reviewing | 23/23 built | 01 | 2 / 0 / 10,400 | #8 |
 | 03 | Relations | specced, paused (waits for Vantage multi-key joins) | 0/19 (15 specced) | 02 | 1 / 1 (+8 in 04) / 3,000 | |
-| 04 | Components (single, repeatable, nested) | specced (Q1-Q6 open) | 0/25 (17 specced) | 02 | 0 / 7 (+24 in 05) / 4,400 | |
-| 05 | Dynamic zones | not started | 0/6 | 04 | 1 / 1 / 1,400 | |
+| 04 | Components (single, repeatable, nested) | reviewing (round 1 built; Q1 Strapi screens open) | 17/25 built (rest wait for 03/05/08) | 02 | 0 / 7 (+24 in 05) / 4,400 | |
+| 05 | Dynamic zones | building | 0/24 | 04 | 1 / 25 (`block` + 24 `*_block`) / 1,400 | |
 | 06 | Draft & publish | not started | 0/9 | 02 | 2 / 0 / 3,450 | |
 | 07 | Translations (i18n) | not started | 0/10 | 06 | 3 / 1 / 6,000 (+800 YAML) | |
 | 08 | Media Library (folders, upload to GCS, metadata, formats, media fields) | not started | 0/15 | 02 | 6 / 4 / 30,000 | |
@@ -139,7 +139,7 @@ The form for one entry, for both collection and single types.
   per-type allowed lists (page 10 types, blog-page and product-page 12, article 2, product 2);
   seed import of the zones.
 - Tables: `block` (owner, zone field, position, component type, component row).
-- Seed: 89 dynamic-zone entries across 12 block types (related-products 20, cta 12,
+- Seed: 85 dynamic-zone blocks (corrected by the 05 analyst from 89) across 12 block types (related-products 20, cta 12,
   related-articles 11, brands 8, pricing 8, others 4 each, testimonials 2).
 - Source: FormInputs `DynamicZone` 1,370; storage shared with 04.
 - Left after Vantage: medium; the block picker and ordering are ours.

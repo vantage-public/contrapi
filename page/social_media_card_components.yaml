@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every `social_media_card` row (chunk 05), whichever entry it belongs to. The parent column is
+# a dropdown in Details; the hooks refuse a row that moves, has no parent or breaks a rule.
+title: Social media cards
+body:
+  - kind: binder
+    name: social_media_card
+    observe: social_media_card
+    params:
+      search: true
+      columns: [title, description, span, features_block_id, position, updated_at]
+      default_sort: { column: title, direction: asc }

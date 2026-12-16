@@ -5,7 +5,8 @@
 # One action for the 12 types and for both the row and the bulk delete; `type` is checked
 # against lib/content.rhai, so a client can't name another table. Everything or nothing.
 # Each row's component tree (chunk 04) goes with it: collected first, deleted after the entry
-# rows, children first (agents/chunks/04-components/notes/entries.md). In Postgres the parent
+# rows, children first (agents/chunks/04-components/notes/entries.md); the dynamic zone's blocks
+# and their contents too (chunk 05, `components` counts them). In Postgres the parent
 # columns' ON DELETE CASCADE has removed them already; scenario tests run no cascades.
 kind: script
 label: Delete entries

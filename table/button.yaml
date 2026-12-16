@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=./table-schema-1.json
-# A call-to-action button (Strapi shared.button): a plan's CTA here; hero and CTA blocks in chunk 05.
+# A call-to-action button (Strapi shared.button): a plan's CTA, and the CTAs of hero and CTA blocks (chunk 05).
 # A row belongs to exactly one parent: one column per place, exactly one set (hook).
 # Spec: agents/chunks/04-components/notes/storage.md
 datasource: contrapi
@@ -7,6 +7,8 @@ title: Button
 columns:
   id: { type: string, flags: [id, auto] }
   plan_id: { type: int, label: Plan (CTA), references: { table: plan, kind: has_one, name: plan } }
+  hero_block_id: { type: string, label: Hero block (CTAs), references: { table: hero_block, kind: has_one, name: hero_block } }
+  cta_block_id: { type: string, label: CTA block (CTAs), references: { table: cta_block, kind: has_one, name: cta_block } }
   position: { type: int, label: Position }
   text: { type: string, flags: [title, searchable], label: Text }
   url: { type: string, flags: [searchable], label: URL }

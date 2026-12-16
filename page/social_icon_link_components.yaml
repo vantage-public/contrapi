@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every `social_icon_link` row (chunk 05), whichever entry it belongs to. The parent column is
+# a dropdown in Details; the hooks refuse a row that moves, has no parent or breaks a rule.
+title: Social icon links
+body:
+  - kind: binder
+    name: social_icon_link
+    observe: social_icon_link
+    params:
+      search: true
+      columns: [form_section_block_id, position, updated_at]
+      default_sort: { column: position, direction: asc }

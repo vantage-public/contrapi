@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The content of a Testimonials block (Strapi dynamic-zone.testimonials): one row per block, under its `block` row.
+# Relation fields inside it wait for chunk 03.
+# Spec: agents/chunks/05-dynamic-zones/notes/storage.md; fields: agents/chunks/04-components/notes/storage.md
+datasource: contrapi
+title: Testimonials
+columns:
+  id: { type: string, flags: [id, auto] }
+  block_id: { type: string, label: Block, references: { table: block, kind: has_one, name: block } }
+  position: { type: int, label: Position }
+  heading: { type: string, flags: [title, searchable], label: Heading }
+  sub_heading: { type: string, flags: [searchable], label: Sub heading }
+  updated_at: { type: timestamp, label: Updated }
+# Every writer (web saves, actions, the desktop, scripts) passes these rules, in
+# lib/content.rhai (agents/chunks/05-dynamic-zones/notes/storage.md, "Hooks").
+hook:
+  normalise: |
+    import "content" as content;
+    content::component_normalise("testimonials_block", record, stored, op, now())
+  before_insert: |
+    import "content" as content;
+    content::with_position("testimonials_block", table("testimonials_block"), record)
+  before_patch: |
+    import "content" as content;
+    let refusal = content::component_moved("testimonials_block", patch, stored);
+    if refusal != () { throw refusal; }
+    patch
+  validate: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_validate("testimonials_block", h, record, stored, op, session);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_delete_refusal("testimonials_block", h, id, row, session);
+    if refusal != () { throw refusal; }
