@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every row of `testimonial` (all locales, drafts and published).
+title: Testimonials
+body:
+  - kind: binder
+    name: testimonials
+    observe: testimonial
+    params:
+      search: true
+      columns: [text, locale, locales, status, published_at, updated_at, document_id]
+      default_sort: { column: text, direction: asc }
+      filter: [locale, status]

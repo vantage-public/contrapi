@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=./action-schema-1.json
+kind: script
+body: |
+  session.end();

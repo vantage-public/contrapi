@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Rows: one per document x locale x status (published_at NULL = the draft row).
+# Spec: agents/chunks/01-content-lists/notes/content-model.md
+datasource: contrapi
+title: Global
+columns:
+  id: { type: int, flags: [id, auto] }
+  document_id: { type: string, flags: [mandatory], label: Document ID }
+  locale: { type: string }
+  admin_title: { type: string, flags: [title, searchable], label: Admin title }
+  add_to_cart: { type: string, flags: [searchable], label: Add to cart }
+  your_cart: { type: string, flags: [searchable], label: Your cart }
+  buy_now: { type: string, flags: [searchable], label: Buy now }
+  published_at: { type: timestamp, label: Published }
+  created_at: { type: timestamp, label: Created }
+  updated_at: { type: timestamp, label: Updated }
+  created_by_id: { type: int, references: { table: admin_user, kind: has_one, name: created_by }, label: Created by }
+  updated_by_id: { type: int, references: { table: admin_user, kind: has_one, name: updated_by }, label: Updated by }
+  # Draft: no published row; Modified: the draft is newer than the published row.
+  status:
+    type: string
+    enum: [draft, published, modified]
+    expr: 'sql::expr("CASE WHEN {} IS NULL THEN ''draft'' WHEN {} > {} THEN ''modified'' ELSE ''published'' END", [table.ref("translations").where(sql::expr("published_at IS NOT NULL AND locale IS \"global\".\"locale\"")).max("updated_at"), sql::ident("updated_at"), table.ref("translations").where(sql::expr("published_at IS NOT NULL AND locale IS \"global\".\"locale\"")).max("updated_at")])'
+  locales:
+    type: string
+    label: Available in
+    expr: 'table.ref("translations").where(sql::expr("published_at IS NULL")).order_by("locale").join_concat("locale", ",")'
+  # The row a list shows: the draft row on draft & publish types, every row otherwise.
+  is_list_row: { type: bool, label: List row, expr: 'sql::expr("published_at IS NULL")' }
+  # Strapi-style search: one `like` over every text column and the document id.
+  search_text:
+    type: string
+    label: Search text
+    expr: 'sql::concat_ws(" ", [sql::ident("admin_title"), sql::ident("add_to_cart"), sql::ident("your_cart"), sql::ident("buy_now"), sql::ident("document_id")])'
+references:
+  translations: { table: global, kind: has_many, keys: { document_id: document_id } }

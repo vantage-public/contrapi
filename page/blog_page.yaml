@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every row of `blog_page` (all locales, drafts and published).
+title: "/blog"
+body:
+  - kind: binder
+    name: blog_page
+    observe: blog_page
+    params:
+      search: true
+      columns: [heading, sub_heading, locale, locales, updated_at, document_id]
+      default_sort: { column: heading, direction: asc }
+      filter: [locale]

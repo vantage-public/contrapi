@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Admin users
+body:
+  - kind: binder
+    name: admin_users
+    observe: admin_user
+    params:
+      search: true
+      columns: [name, email, role, active]
+      default_sort: { column: name, direction: asc }
+      row_actions:
+        - label: Set password
+          icon: Key
+          action: |
+            let f = actions.set_password_form();
+            if f == () { return; }
+            actions.set_password(#{ person: row.id, password: f.password });

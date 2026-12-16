@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every row of `global` (all locales, drafts and published).
+title: Global
+body:
+  - kind: binder
+    name: global
+    observe: global
+    params:
+      search: true
+      columns: [admin_title, add_to_cart, your_cart, buy_now, locale, locales, status, published_at, updated_at, document_id]
+      default_sort: { column: admin_title, direction: asc }
+      filter: [locale, status]

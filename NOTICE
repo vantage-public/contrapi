@@ -1,0 +1,18 @@
+contrapi
+Copyright 2026 the contrapi authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+contrapi contains no source code of Strapi. Its content model and screens were designed after
+studying how Strapi (https://github.com/strapi/strapi) behaves.
+
+Demo content
+------------
+The sample entries under agents/chunks/*/seed/ (and the tests/seed.sql generated from them),
+and any images added with them, come from Strapi's LaunchPad demo
+(https://github.com/strapi/LaunchPad). The LaunchPad repository states no licence for that
+content. It is included only as demonstration data, credited to its authors, and is not
+covered by this project's licence.
+
+"Strapi" is a trademark of Strapi Solutions SAS. This project has no connection to Strapi and
+is not endorsed by it.

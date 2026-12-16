@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every row of `logo` (all locales, drafts and published).
+title: Logos
+body:
+  - kind: binder
+    name: logos
+    observe: logo
+    params:
+      search: true
+      columns: [company, updated_at, document_id]
+      default_sort: { column: company, direction: asc }

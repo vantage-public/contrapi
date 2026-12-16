@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every row of `page` (all locales, drafts and published).
+title: Pages
+body:
+  - kind: binder
+    name: pages
+    observe: page
+    params:
+      search: true
+      columns: [slug, locale, locales, status, published_at, updated_at, document_id]
+      default_sort: { column: slug, direction: asc }
+      filter: [locale, status]

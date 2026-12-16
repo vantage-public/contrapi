@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every row of `redirection` (all locales, drafts and published).
+title: Redirection
+body:
+  - kind: binder
+    name: redirections
+    observe: redirection
+    params:
+      search: true
+      columns: [source, destination, status, published_at, updated_at, document_id]
+      default_sort: { column: source, direction: asc }
+      filter: [status]
