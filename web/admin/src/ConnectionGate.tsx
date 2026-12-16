@@ -16,7 +16,8 @@ export function ConnectionGate({ children }: { children?: ReactNode }) {
     setToken(null);
     return <SignIn notice={error === "signed out" ? "You were signed out." : `Signed out: ${error}`} />;
   }
-  if (!children) return <p className="p-6 text-neutral-600">Connecting…</p>;
-  if (status === "open" && principal === "anonymous") return <SignIn />;
+  if (principal === "anonymous") return <SignIn />;
+  // Until the server names who we are, open nothing (a signed-out read is refused).
+  if (!children || !principal) return <p className="p-6 text-neutral-600">Connecting…</p>;
   return children;
 }

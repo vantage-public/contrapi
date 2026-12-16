@@ -2,7 +2,10 @@
 datasource: contrapi
 title: Admin user
 columns:
-  id: { type: int, flags: [id, auto] }
+  # Text ids (UUIDs): the session built-ins bind identity ids as text, and Postgres won't compare
+  # integer = text. The database fills a new person's id (`usr_` + 32 hex, tests/schema.sql):
+  # a UUID-shaped id is bound as a binary uuid, which a text column refuses.
+  id: { type: string, flags: [id, auto] }
   name: { type: string, flags: [title, mandatory, searchable] }
   email: { type: string, flags: [mandatory, searchable] }
   password_hash: { type: string, flags: [hidden] }

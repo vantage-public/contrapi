@@ -11,8 +11,8 @@ columns:
   published_at: { type: timestamp, label: Published }
   created_at: { type: timestamp, label: Created }
   updated_at: { type: timestamp, label: Updated }
-  created_by_id: { type: int, references: { table: admin_user, kind: has_one, name: created_by }, label: Created by }
-  updated_by_id: { type: int, references: { table: admin_user, kind: has_one, name: updated_by }, label: Updated by }
+  created_by_id: { type: string, references: { table: admin_user, kind: has_one, name: created_by }, label: Created by }
+  updated_by_id: { type: string, references: { table: admin_user, kind: has_one, name: updated_by }, label: Updated by }
   # The row a list shows: the draft row on draft & publish types, every row otherwise.
   is_list_row: { type: bool, label: List row, expr: 'sql::expr("1 = 1")' }
   # Strapi-style search: one `like` over every text column and the document id.

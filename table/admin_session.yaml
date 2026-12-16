@@ -3,7 +3,7 @@ datasource: contrapi
 title: Admin session
 columns:
   id: { type: string, flags: [id] }
-  user_id: { type: int, references: admin_user }
+  user_id: { type: string, references: admin_user }
   user_name: { type: string, flags: [title] }
   role: { type: string }
   expires_at: { type: timestamp }

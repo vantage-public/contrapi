@@ -16,8 +16,8 @@ columns:
   published_at: { type: timestamp, label: Published }
   created_at: { type: timestamp, label: Created }
   updated_at: { type: timestamp, label: Updated }
-  created_by_id: { type: int, references: { table: admin_user, kind: has_one, name: created_by }, label: Created by }
-  updated_by_id: { type: int, references: { table: admin_user, kind: has_one, name: updated_by }, label: Updated by }
+  created_by_id: { type: string, references: { table: admin_user, kind: has_one, name: created_by }, label: Created by }
+  updated_by_id: { type: string, references: { table: admin_user, kind: has_one, name: updated_by }, label: Updated by }
   locales:
     type: string
     label: Available in

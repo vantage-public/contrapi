@@ -92,3 +92,5 @@ actions: [sign_in, sign_out]
 
 auth:
   local: session
+  ci: session
+  prod: session
