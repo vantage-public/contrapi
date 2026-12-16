@@ -293,9 +293,9 @@ scenarios:
 
   # ---------------------------------------------------------------- the published row
   published-zone:
-    session: desktop
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
     steps:
-      - step: A heading inside a block of the published Home is refused, for the desktop too
+      - step: A heading inside a block of the published Home is refused for an editor
         do: |
           table("hero_block").patch("hero_t_02", #{ heading: "Changed" })
         fails: "The published version can't be edited; edit the draft and publish it"
@@ -303,6 +303,18 @@ scenarios:
         do: |
           table("hero_block").delete("hero_t_02")
         fails: "The published version can't be edited; edit the draft and publish it"
+      # The desktop admin isn't restricted (06 questions.md Q4); the data rules still hold.
+      - step: The desktop admin may fix the heading of the published Home in place
+        as: desktop
+        do: |
+          table("hero_block").patch("hero_t_02", #{ heading: "Changed" })
+        assert:
+          - table("hero_block").get("hero_t_02").heading == "Changed"
+      - step: Even on the desktop a block's content row must match the block's component
+        as: desktop
+        do: |
+          table("cta_block").insert(#{ block_id: "blk_t_04", heading: "Wrong type" })
+        fails: "This block holds a Hero, not a CTA"
 
   # ---------------------------------------------------------------- who may change
   # Ann (author) owns Home and article 1; Ed owns Rocket and the blog page.
@@ -437,14 +449,13 @@ scenarios:
 
   # ---------------------------------------------------------------- publish (chunk 06)
   publish-carries-zone:
-    skip: "chunk 06 builds publish_entry; remove this skip there (entries.md, 'Publish')"
     session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Publishing Home replaces the published row's zone with copies of the draft's, same order
         do:
-          action: publish_entry
-          args: { type: page, document_id: doc0pagehome000000000000, locale: en }
+          action: publish_entries
+          args: { type: page, document_ids: [doc0pagehome000000000000], locale: en }
         assert:
           - home_pub_zone.count() == 3
           - home_pub_zone.sort("position").first().component == "hero_block"

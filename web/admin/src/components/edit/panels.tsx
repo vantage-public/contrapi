@@ -9,19 +9,31 @@ import { Tip } from "../ui";
 export const MOD = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
 const ALT = MOD === "⌘" ? "⌥" : "Alt+";
 
-/** The right column's Entry panel: Publish (chunk 06) and Save. */
+/** What the Entry panel's Publish button does; `reason` is the tooltip while it is disabled. */
+export type PublishState = { disabled: boolean; reason?: string; busy: boolean; onPublish: () => void };
+
+/** The right column's Entry panel: Publish (draft & publish types, chunk 06) and Save. */
 export function EntryPanel({
-  draftAndPublish, canSave, saving, onSave, children,
-}: { draftAndPublish: boolean; canSave: boolean; saving: boolean; onSave: () => void; children?: ReactNode }) {
+  draftAndPublish, canSave, saving, onSave, publish, children,
+}: {
+  draftAndPublish: boolean; canSave: boolean; saving: boolean; onSave: () => void;
+  publish?: PublishState; children?: ReactNode;
+}) {
+  const off = !publish || publish.disabled || publish.busy || saving;
   return (
     <section aria-label="Entry" className="rounded-md bg-neutral-0 p-4 shadow-sm">
       <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-neutral-600">Entry</h2>
       <div className="flex flex-col gap-2">
         {draftAndPublish && (
-          <Tip label="Publishing arrives with chunk 06">
+          <Tip label={(publish?.disabled && publish.reason) || `Publish (${MOD}⇧↵)`}>
             <span>
-              <button type="button" disabled className="w-full rounded bg-primary-600 px-4 py-2 font-semibold text-white opacity-50">
-                Publish
+              <button
+                type="button"
+                onClick={publish?.onPublish}
+                disabled={off}
+                className="w-full rounded bg-primary-600 px-4 py-2 font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {publish?.busy ? "Publishing…" : "Publish"}
               </button>
             </span>
           </Tip>
@@ -58,11 +70,11 @@ function When({ iso, by }: { iso: string | null | undefined; by?: string | null 
 
 /** Who created, changed and published the entry, and when; always visible (Q6). */
 export function InformationPanel({
-  createdAt, createdBy, updatedAt, updatedBy, publishedAt, documentId,
+  createdAt, createdBy, updatedAt, updatedBy, publishedAt, publishedBy, documentId,
 }: {
   createdAt?: string | null; createdBy?: string | null;
   updatedAt?: string | null; updatedBy?: string | null;
-  publishedAt?: string | null; documentId?: string | null;
+  publishedAt?: string | null; publishedBy?: string | null; documentId?: string | null;
 }) {
   const row = "flex items-baseline justify-between gap-3 py-1 [&>dt]:shrink-0 [&>dt]:whitespace-nowrap";
   return (
@@ -74,7 +86,7 @@ export function InformationPanel({
         <div className={row}><dt className="text-neutral-600">Created</dt><dd className="text-right"><When iso={createdAt} by={createdBy} /></dd></div>
         <div className={row}><dt className="text-neutral-600">Last update</dt><dd className="text-right"><When iso={updatedAt} by={updatedBy} /></dd></div>
         {publishedAt !== undefined && (
-          <div className={row}><dt className="text-neutral-600">Published</dt><dd className="text-right">{publishedAt ? <When iso={publishedAt} /> : <span className="text-neutral-500">Not yet</span>}</dd></div>
+          <div className={row}><dt className="text-neutral-600">Published</dt><dd className="text-right">{publishedAt ? <When iso={publishedAt} by={publishedBy} /> : <span className="text-neutral-500">Not yet</span>}</dd></div>
         )}
         {documentId && (
           <div className={row}>
@@ -196,7 +208,7 @@ export function UnsavedDialog({ open, onCancel, onConfirm }: { open: boolean; on
 
 export const SHORTCUTS: [string, string][] = [
   [`${MOD}S or ${MOD}↵`, "Save"],
-  [`${MOD}⇧↵`, "Publish (arrives with chunk 06)"],
+  [`${MOD}⇧↵`, "Publish"],
   [`J or ${MOD}${ALT}↓`, "Next entry"],
   [`K or ${MOD}${ALT}↑`, "Previous entry"],
   [`${MOD}K`, "Search types and entries"],

@@ -11,6 +11,28 @@ body:
       default_sort: { column: name, direction: asc }
       filter: [locale, status]
       row_actions:
+        # Draft & publish (chunk 06): the web's Publish, Unpublish and Discard changes, on the
+        # draft row of this locale. The desktop admin passes every lock (06 Q4).
+        - label: Publish
+          icon: Send
+          when: 'row.published_at == ()'
+          action: |
+            let r = actions.publish_entries(#{ type: "product", document_ids: [row.document_id], locale: row.locale });
+            toast(`Published (${r.components} components copied)`, "success");
+        - label: Unpublish
+          icon: EyeOff
+          when: 'row.published_at == () && row.status != "draft"'
+          action: |
+            if !actions.confirm_unpublish_entry(row) { return; }
+            let r = actions.unpublish_entries(#{ type: "product", document_ids: [row.document_id], locale: row.locale });
+            toast(`Unpublished ${r.unpublished} entry`, "success");
+        - label: Discard changes
+          icon: Undo2
+          when: 'row.published_at == () && row.status == "modified"'
+          action: |
+            if !actions.confirm_discard_draft(row) { return; }
+            actions.discard_draft(#{ type: "product", document_id: row.document_id, locale: row.locale });
+            toast("Changes discarded", "success");
         # The web's Duplicate (clone_entry): a new draft in this row's locale with a free slug.
         - label: Duplicate
           icon: Copy

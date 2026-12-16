@@ -12,6 +12,8 @@ columns:
   your_cart: { type: string, flags: [searchable], label: Your cart }
   buy_now: { type: string, flags: [searchable], label: Buy now }
   published_at: { type: timestamp, label: Published }
+  # True only inside publish_entries' transaction (notes/publish.md); never shown or written by clients.
+  publishing: { type: bool, label: Being published, default: false }
   created_at: { type: timestamp, label: Created }
   updated_at: { type: timestamp, label: Updated }
   created_by_id: { type: string, references: { table: admin_name, kind: has_one, name: created_by }, label: Created by }
@@ -19,11 +21,23 @@ columns:
   # Who created and last changed the row, for the edit view's Information box.
   created_by.name: { type: string, label: Created by name }
   updated_by.name: { type: string, label: Updated by name }
-  # Draft: no published row; Modified: the draft is newer than the published row.
+  # Draft: no published row. Modified: the draft's tree (the row and every component and block
+  # under it, entry_tree_row) is newer than the published one, or has a different number of
+  # rows (a removal). Else Published. Spec: agents/chunks/06-draft-publish/notes/status.md
   status:
     type: string
     enum: [draft, published, modified]
-    expr: 'sql::expr("CASE WHEN {} IS NULL THEN ''draft'' WHEN {} > {} THEN ''modified'' ELSE ''published'' END", [table.ref("translations").where(sql::expr("published_at IS NOT NULL AND locale IS NOT DISTINCT FROM \"global\".\"locale\"")).max("updated_at"), sql::ident("updated_at"), table.ref("translations").where(sql::expr("published_at IS NOT NULL AND locale IS NOT DISTINCT FROM \"global\".\"locale\"")).max("updated_at")])'
+    expr: 'sql::expr("COALESCE((SELECT CASE WHEN (SELECT count(*) FROM entry_tree_row t WHERE t.entry_type = ''global'' AND t.entry_id = \"global\".\"id\") <> (SELECT count(*) FROM entry_tree_row t WHERE t.entry_type = ''global'' AND t.entry_id = p.id) OR GREATEST(\"global\".\"updated_at\", (SELECT max(t.updated_at) FROM entry_tree_row t WHERE t.entry_type = ''global'' AND t.entry_id = \"global\".\"id\")) > GREATEST(p.updated_at, (SELECT max(t.updated_at) FROM entry_tree_row t WHERE t.entry_type = ''global'' AND t.entry_id = p.id)) THEN ''modified'' ELSE ''published'' END FROM global p WHERE p.document_id = \"global\".\"document_id\" AND p.locale IS NOT DISTINCT FROM \"global\".\"locale\" AND p.published_at IS NOT NULL), ''draft'')")'
+  # The latest change anywhere in this row's tree (the Information box's "Updated").
+  content_updated_at:
+    type: timestamp
+    label: Content updated
+    expr: 'sql::expr("GREATEST(\"global\".\"updated_at\", (SELECT max(t.updated_at) FROM entry_tree_row t WHERE t.entry_type = ''global'' AND t.entry_id = \"global\".\"id\"))")'
+  # Who published the current published version (its row's updated_by; Strapi records nobody).
+  published_by_name:
+    type: string
+    label: Published by
+    expr: 'sql::expr("(SELECT a.name FROM global p JOIN admin_user a ON a.id = p.updated_by_id WHERE p.document_id = \"global\".\"document_id\" AND p.locale IS NOT DISTINCT FROM \"global\".\"locale\" AND p.published_at IS NOT NULL)")'
   locales:
     type: string
     label: Available in
@@ -47,6 +61,22 @@ references:
   navbar: { table: navbar, kind: has_many, foreign_key: global_id }
   footer: { table: footer, kind: has_many, foreign_key: global_id }
   seo: { table: seo, kind: has_many, foreign_key: global_id }
+# Only publish_entries opens the published version: it sets `publishing` first and clears it
+# last inside one transaction. Any other write that changes the flag is refused; the desktop's
+# full access skips this rule (06 Q4). Spec: agents/chunks/06-draft-publish/notes/publish.md
+invariants:
+  publishing:
+    script: |
+      table.before_save(|record, stored| {
+        let was = if stored == () { false } else { stored.publishing == true };
+        if (record.publishing == true) != was { throw "Only publishing opens the published version"; }
+      });
+    exceptions:
+      # publish_entries opens the published row for its own transaction (notes/publish.md)
+      - { type: action, name: publish_entries, when: 'session.role == "super_admin" || session.role == "editor"' }
+# The status reads the tree tables: their changes re-read open lists and records (status.md).
+postgres:
+  listen: [global, seo, navbar, footer, link]
 # Every writer (web saves, actions, the desktop, scripts): ids, stamps and the field rules,
 # in lib/content.rhai (agents/chunks/02-edit-view/notes/save-and-create.md, validation.md).
 hook:

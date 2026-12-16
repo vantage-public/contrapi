@@ -1,15 +1,16 @@
 import { observer, useCount, useWindow } from "@vantage-ui/client/react";
-import { ArrowDown, ArrowUp, FileX, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, EyeOff, FileX, Plus, Search, Send, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { createPath, editPath, findType, type ContentType, type ListColumn } from "../contentTypes";
-import { entityOf, useDb, type ContentRow } from "../db";
+import { entityOf, mayPublish, useDb, type ContentRow } from "../db";
 import { listQuery, serializeFilters } from "../filters";
 import { formatValue, fullDate, relativeDate } from "../format";
 import { ColumnsMenu, LocaleChips, LocalePicker, PAGE_SIZES, PageSizeSelect, Pager, StatusBadge, Tip } from "../components/ui";
 import { FiltersPopover } from "../components/FiltersPopover";
 import { RowMenu } from "../components/RowMenu";
 import { DeleteDialog, type DeleteRequest } from "../components/DeleteDialog";
+import { BulkPublishDialog, BulkUnpublishDialog } from "../components/BulkPublish";
 import { showToast } from "../components/Toaster";
 
 type Col = ListColumn & { sortable: boolean; kind: "title" | "plain" | "locales" | "status" | "updated" };
@@ -86,6 +87,7 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
   // Ticked entries, by document id; ticks on rows that leave the list are dropped below.
   const [selected, setSelected] = useState<string[]>([]);
   const [deleting, setDeleting] = useState<DeleteRequest | null>(null);
+  const [bulk, setBulk] = useState<"publish" | "unpublish" | null>(null);
 
   function update(changes: Record<string, string | null>) {
     const next = new URLSearchParams(params);
@@ -111,6 +113,11 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
   const pageDocs = rows.flatMap((r) => (r ? [String(r.document_id)] : []));
   const ticked = selected.filter((d) => pageDocs.includes(d));
   const allTicked = pageDocs.length > 0 && pageDocs.every((d) => ticked.includes(d));
+  // Bulk Publish / Unpublish (chunk 06, bulk.md): on draft & publish types, for roles that may publish.
+  const tickedRows = rows.filter((r): r is ContentRow => Boolean(r) && ticked.includes(String(r!.document_id)));
+  const bulkPublish = t.draftAndPublish && mayPublish();
+  const canBulkPublish = bulkPublish && tickedRows.some((r) => r.status !== "published");
+  const canBulkUnpublish = bulkPublish && tickedRows.some((r) => r.status === "published" || r.status === "modified");
   const toggle = (doc: string) => setSelected((s) => (s.includes(doc) ? s.filter((x) => x !== doc) : [...s, doc]));
 
   // A new page, locale, search or filter starts with nothing ticked.
@@ -156,6 +163,24 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
             <span className="font-semibold text-neutral-800">
               {ticked.length} {ticked.length === 1 ? "entry" : "entries"} selected
             </span>
+            {canBulkPublish && (
+              <button
+                type="button"
+                onClick={() => setBulk("publish")}
+                className="flex items-center gap-2 rounded bg-primary-600 px-3 py-1.5 font-semibold text-white hover:bg-primary-700"
+              >
+                <Send size={14} /> Publish
+              </button>
+            )}
+            {canBulkUnpublish && (
+              <button
+                type="button"
+                onClick={() => setBulk("unpublish")}
+                className="flex items-center gap-2 rounded border border-neutral-200 bg-neutral-0 px-3 py-1.5 font-semibold text-neutral-800 hover:border-neutral-500"
+              >
+                <EyeOff size={14} /> Unpublish
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setDeleting({ documentIds: ticked, allLocales: false })}
@@ -346,6 +371,32 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
         </div>
       )}
 
+      {bulk === "publish" && (
+        <BulkPublishDialog
+          t={t}
+          locale={locale}
+          rows={tickedRows}
+          onClose={() => setBulk(null)}
+          onPublished={(docs) => {
+            setBulk(null);
+            // The entries that weren't published stay ticked.
+            setSelected((s) => s.filter((d) => !docs.includes(d)));
+            showToast(`Published ${docs.length} ${docs.length === 1 ? "entry" : "entries"}`);
+          }}
+        />
+      )}
+      {bulk === "unpublish" && (
+        <BulkUnpublishDialog
+          t={t}
+          locale={locale}
+          documentIds={tickedRows.filter((r) => r.status !== "draft").map((r) => String(r.document_id))}
+          onClose={() => setBulk(null)}
+          onUnpublished={(n) => {
+            setBulk(null);
+            showToast(`Unpublished ${n} ${n === 1 ? "entry" : "entries"}`);
+          }}
+        />
+      )}
       {deleting && (
         <DeleteDialog
           t={t}

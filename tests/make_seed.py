@@ -118,6 +118,12 @@ lines.append("DO $$ BEGIN")
 for table in ORDER:
     lines.append(f"  PERFORM setval(pg_get_serial_sequence('{table}', 'id'), (SELECT max(id) FROM {table}));")
 lines.append("END $$;")
+# Chunk 06: each component and block row's entry (entry_type, entry_id), filled from its parents
+# by the same statements tests/schema.sql runs on an existing database.
+schema = (ROOT / "tests" / "schema.sql").read_text()
+start = schema.index("-- BACKFILL BEGIN")
+end = schema.index("-- BACKFILL END")
+lines.append(schema[start:end].rstrip())
 lines.append("COMMIT;")
 OUT.write_text("\n".join(lines) + "\n")
 print(f"wrote {OUT}")

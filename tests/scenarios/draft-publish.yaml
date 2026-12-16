@@ -1,0 +1,460 @@
+# Draft & publish (chunk 06): publish copies the draft and its whole component tree over the
+# published row, which keeps its id; republishing updates it in place; unpublish removes the
+# published row and its trees; discard restores the draft (same id) from the published row;
+# required fields and published-slug uniqueness only on publish; authors can't publish; no
+# client can open the published row; bulk publish is all or nothing.
+# Spec: agents/chunks/06-draft-publish/notes/ (publish.md, unpublish-discard.md, bulk.md).
+#
+# Actions: publish_entries, unpublish_entries, discard_draft, check_publish (action/*.yaml).
+# The published row is writable only while its `publishing` flag is set, which only
+# publish_entries may do (a table rule with that action as its exception; the hooks read the
+# flag for the entry row and for every component under it).
+# Status (Draft / Published / Modified) is a computed read and is checked live, not here
+# (notes/status.md).
+#
+# Fixtures (see components.yaml and edit-entries.yaml for the full picture):
+# - two-articles: Ann (author, usr_author0001), Ed (editor, usr_editor0001); Orbit
+#   doc0aaaaaaaaaaaaaaaaaaaaa (Ann's): en draft 1 "Orbit (draft)" and published 2 "Orbit",
+#   fr draft 3 and published 4 "Orbite", slugs orbit / orbite, no description anywhere;
+#   Launch doc0bbbbbbbbbbbbbbbbbbbbb (Ed's): en draft 5, fr draft 6, never published.
+# - admin-users: usr_tester (editor).
+# - components: plan Starter doc0planstarter000000000 (Ed's): en draft 1 with CTA btn_t_01 and
+#   perks perk_t_01..03 (+ additional perk_t_04); en published 2 with CTA btn_t_02 and perk
+#   perk_t_05. Global doc0global00000000000000 (Ann's): en draft 1 with seo_t_01, navbar nav_t_01
+#   (left links link_t_01, link_t_02; right link_t_03), footer foot_t_01 (internal link
+#   link_t_05); en published 2 with seo_t_02, navbar nav_t_02 (left link link_t_04), no footer.
+#   blog_page 1 (no draft & publish).
+# Rows were last updated 2026-01-02 09:00; the scenarios run on 2026-02-01.
+fixtures: [two-articles, admin-users, components]
+vars:
+  starter_draft:      { record: plan, id: 1 }
+  starter_pub:        { record: plan, id: 2 }
+  starter_rows:       { vista: plan, where: { document_id: doc0planstarter000000000 } }
+  starter_perks:      { vista: perk, where: { plan_perks_id: 1 } }
+  starter_pub_perks:  { vista: perk, where: { plan_perks_id: 2 } }
+  starter_pub_extras: { vista: perk, where: { plan_additional_perks_id: 2 } }
+  starter_cta:        { vista: button, where: { plan_id: 1 } }
+  starter_pub_cta:    { vista: button, where: { plan_id: 2 } }
+  global_pub:         { record: global, id: 2 }
+  orbit_draft:        { record: article, id: 1 }
+  orbit_pub:          { record: article, id: 2 }
+  orbit_en_rows:      { vista: article, where: { document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en } }
+  launch_en_rows:     { vista: article, where: { document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en } }
+
+scenarios:
+  # ---------------------------------------------------------------- publish, republish
+  publish:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor renames Starter's draft and adds a perk; the published row doesn't change
+        do: |
+          table("plan").patch(1, #{ name: "Starter plus" });
+          table("perk").insert(#{ plan_perks_id: 1, text: "24/7 support" })
+        assert:
+          - starter_draft.name == "Starter plus"
+          - starter_draft.updated_at == date("2026-02-01T10:00:00Z")
+          - starter_pub.name == "Starter"
+          - starter_pub_perks.count() == 1
+      - step: Publishing Starter in English copies the draft and its whole tree over the published row, which keeps its id
+        do:
+          action: publish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: en }
+        assert:
+          - result.published == 1
+          # CTA 1 + perks 4 + additional perk 1
+          - result.components == 6
+          - starter_rows.count() == 2
+          # the same published row (id 2), updated in place
+          - starter_pub != ()
+          - starter_pub.name == "Starter plus"
+          - starter_pub.published_at == date("2026-02-01T10:00:00Z")
+          - starter_pub.updated_at == starter_draft.updated_at
+          - starter_pub.created_by_id == "usr_editor0001"
+          # the publisher (the edit view's "Published … by")
+          - starter_pub.updated_by_id == "usr_tester"
+          # the row is closed again
+          - starter_pub.publishing != true
+          # its old tree is gone, replaced by copies of the draft's, same order
+          - table("perk").get("perk_t_05") == ()
+          - table("button").get("btn_t_02") == ()
+          - starter_pub_perks.count() == 4
+          - table("perk").where("plan_perks_id", 2).where("position", 1).first().text == "Basic analytics"
+          - table("perk").where("plan_perks_id", 2).where("position", 4).first().text == "24/7 support"
+          - starter_pub_extras.count() == 1
+          - starter_pub_cta.count() == 1
+          - starter_pub_cta.first().text == "Buy now"
+          # copies keep the draft rows' stamps, so the status compares equal (status.md)
+          - table("perk").where("plan_perks_id", 2).where("position", 1).first().updated_at == date("2026-01-02T09:00:00Z")
+          # the draft and its tree are untouched
+          - starter_perks.count() == 4
+          - table("perk").get("perk_t_01").plan_perks_id == 1
+          - starter_cta.count() == 1
+          - starter_draft.publishing != true
+        what_if:
+          - author-may-not-publish
+          - publish-without-draft-and-publish
+          - publish-missing-entry
+      - step: An hour later the editor renames a perk on the draft; the plan row itself doesn't change
+        clock: +1h
+        do: |
+          table("perk").patch("perk_t_02", #{ text: "Priority delivery" })
+        assert:
+          - table("perk").get("perk_t_02").updated_at == date("2026-02-01T11:00:00Z")
+          - table("perk").where("plan_perks_id", 2).where("position", 2).first().text == "Standard delivery"
+      - step: Republishing updates the same published row in place, with the new tree
+        do:
+          action: publish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: en }
+        assert:
+          - starter_rows.count() == 2
+          - starter_pub != ()
+          - starter_pub.published_at == date("2026-02-01T11:00:00Z")
+          # the entry row's own stamp is the draft's (unchanged since 10:00)
+          - starter_pub.updated_at == date("2026-02-01T10:00:00Z")
+          - starter_pub_perks.count() == 4
+          - table("perk").where("plan_perks_id", 2).where("position", 2).first().text == "Priority delivery"
+          - table("perk").where("plan_perks_id", 2).where("position", 2).first().updated_at == date("2026-02-01T11:00:00Z")
+          - starter_pub_cta.count() == 1
+          - table("perk").count() == 10
+
+  author-may-not-publish:
+    steps:
+      - step: Ann, an author, can't publish, not even her own global
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+        do:
+          action: publish_entries
+          args: { type: global, document_ids: [doc0global00000000000000], locale: en }
+        fails: "You may not publish entries"
+
+  publish-without-draft-and-publish:
+    steps:
+      - step: A blog page has no draft & publish, so there is nothing to publish
+        do:
+          action: publish_entries
+          args: { type: blog_page, document_ids: [doc0blogpage000000000000], locale: en }
+        fails: "/blog has no draft & publish"
+
+  publish-missing-entry:
+    steps:
+      - step: Publishing an entry that doesn't exist is refused
+        do:
+          action: publish_entries
+          args: { type: plan, document_ids: [doc0nothere0000000000000], locale: en }
+        fails: "An entry to publish no longer exists"
+
+  desktop-publishes:
+    session: desktop
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The desktop admin publishes Starter
+        do:
+          action: publish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: en }
+        assert:
+          - result.published == 1
+          - starter_pub_perks.count() == 3
+          - starter_pub.publishing != true
+
+  # ---------------------------------------------------------------- nested trees
+  whole-tree:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Publishing the global replaces the published SEO, navbar with its links, and adds the footer with its link
+        do:
+          action: publish_entries
+          args: { type: global, document_ids: [doc0global00000000000000], locale: en }
+        assert:
+          # seo 1 + navbar 1 + links 3 + footer 1 + footer link 1
+          - result.components == 7
+          - global_pub != ()
+          - global_pub.published_at == date("2026-02-01T10:00:00Z")
+          - table("seo").get("seo_t_02") == ()
+          - table("navbar").get("nav_t_02") == ()
+          - table("link").get("link_t_04") == ()
+          - table("seo").where("global_id", 2).count() == 1
+          - table("navbar").where("global_id", 2).count() == 1
+          - table("link").where("navbar_left_navbar_items_id", table("navbar").where("global_id", 2).first().id).count() == 2
+          - table("link").where("navbar_left_navbar_items_id", table("navbar").where("global_id", 2).first().id).where("position", 2).first().text == "Blog"
+          - table("link").where("navbar_right_navbar_items_id", table("navbar").where("global_id", 2).first().id).count() == 1
+          - table("footer").where("global_id", 2).count() == 1
+          - table("link").where("footer_internal_links_id", table("footer").where("global_id", 2).first().id).first().text == "Products"
+          # the draft's tree stays where it was
+          - table("link").where("navbar_left_navbar_items_id", "nav_t_01").count() == 2
+          - table("footer").get("foot_t_01").global_id == 1
+
+  # ---------------------------------------------------------------- rules that wait for publishing
+  required-on-publish:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Publishing English Orbit, whose draft has no description, is refused
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locale: en }
+        fails: "Description is required"
+      - step: Nothing was written
+        assert:
+          - orbit_pub.title == "Orbit"
+          - orbit_pub.published_at == date("2026-01-02T09:00:00Z")
+          - orbit_pub.publishing != true
+      - step: The editor adds a description to the draft (a save, not a publish)
+        do: |
+          table("article").patch(1, #{ description: "To the stars" })
+        assert:
+          - orbit_pub.description == ()
+      - step: Now it publishes; the French version is left as it was
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locale: en }
+        assert:
+          - orbit_pub.title == "Orbit (draft)"
+          - orbit_pub.description == "To the stars"
+          - orbit_pub.published_at == date("2026-02-01T10:00:00Z")
+          - orbit_en_rows.count() == 2
+          - table("article").get(4).title == "Orbite"
+          - table("article").get(4).published_at == date("2026-01-02T09:00:00Z")
+
+  published-slug-taken:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Orbit's draft moves to orbit-2, so Launch's draft may take orbit (free among the drafts)
+        do: |
+          table("article").patch(1, #{ slug: "orbit-2" });
+          table("article").patch(5, #{ slug: "orbit", description: "Countdown" })
+        assert:
+          - table("article").get(5).slug == "orbit"
+      - step: Publishing Launch is refused while the published Orbit still uses orbit
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], locale: en }
+        fails: 'Slug "orbit" is already used by another published article in English'
+
+  # ---------------------------------------------------------------- nobody else opens the published row
+  client-cannot-open-published:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: An editor's own write that sets the publishing flag on the published Starter is refused
+        do: |
+          table("plan").patch(2, #{ publishing: true, name: "Sneaky" })
+        fails: "Only publishing opens the published version"
+      - step: Setting the flag on the draft is refused the same way
+        do: |
+          table("plan").patch(1, #{ publishing: true })
+        fails: "Only publishing opens the published version"
+      - step: A draft can't turn itself into the published row
+        do: |
+          table("plan").patch(1, #{ published_at: now() })
+        fails: "Only publishing changes what is published"
+      - step: A perk of the published Starter can't be edited
+        do: |
+          table("perk").patch("perk_t_05", #{ text: "Sneaky perk" })
+        fails: "The published version can't be edited; edit the draft and publish it"
+      - step: Ann, an author, can't set the flag on her own published global either
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+        do: |
+          table("global").patch(2, #{ publishing: true })
+        fails: "Only publishing opens the published version"
+      - step: Nothing changed
+        assert:
+          - starter_pub.name == "Starter"
+          - starter_pub.publishing != true
+          - starter_draft.published_at == ()
+          - table("perk").get("perk_t_05").text == "Basic analytics"
+
+  # ---------------------------------------------------------------- unpublish
+  unpublish:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Unpublishing Starter in English removes the published row and its whole tree; the draft stays
+        do:
+          action: unpublish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: en }
+        assert:
+          - result.unpublished == 1
+          - result.components == 2
+          - starter_pub == ()
+          - starter_rows.count() == 1
+          - starter_pub_perks.count() == 0
+          - starter_pub_cta.count() == 0
+          - table("perk").get("perk_t_05") == ()
+          - starter_draft.name == "Starter"
+          - starter_perks.count() == 3
+          - starter_cta.count() == 1
+        what_if: [unpublish-replace-draft, author-may-not-unpublish]
+      - step: Unpublishing it again is refused; nothing is published
+        do:
+          action: unpublish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: en }
+        fails: "These entries aren't published"
+      - step: Publishing again makes a new published row with copies of the draft's tree
+        do:
+          action: publish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: en }
+        assert:
+          - result.published == 1
+          - starter_rows.count() == 2
+          - table("plan").list().filter(|r| r.published_at != ()).len() == 1
+          - table("plan").list().filter(|r| r.published_at != ())[0].created_by_id == "usr_editor0001"
+          # 3 perks + 1 additional perk on the draft, and their copies
+          - table("perk").count() == 8
+          - table("button").count() == 2
+          - starter_perks.count() == 3
+
+  unpublish-replace-draft:
+    steps:
+      - step: Unpublishing with "Replace draft" first puts the published values and tree on the draft
+        before: |
+          table("plan").patch(1, #{ name: "Starter edited" })
+        do:
+          action: unpublish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: en, replace_draft: true }
+        assert:
+          - result.unpublished == 1
+          - starter_pub == ()
+          - starter_draft != ()
+          - starter_draft.name == "Starter"
+          # the published version had one perk, no additional perk, one CTA
+          - starter_perks.count() == 1
+          - table("perk").where("plan_perks_id", 1).first().text == "Basic analytics"
+          - table("perk").get("perk_t_01") == ()
+          - table("perk").where("plan_additional_perks_id", 1).count() == 0
+          - starter_cta.count() == 1
+          - table("button").get("btn_t_01") == ()
+
+  author-may-not-unpublish:
+    steps:
+      - step: Ann, an author, can't unpublish, not even her own global
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+        do:
+          action: unpublish_entries
+          args: { type: global, document_ids: [doc0global00000000000000], locale: en }
+        fails: "You may not unpublish entries"
+
+  # ---------------------------------------------------------------- discard changes
+  discard:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor renames Starter's draft, removes a perk and changes the CTA
+        do: |
+          table("plan").patch(1, #{ name: "Starter (new)" });
+          table("perk").delete("perk_t_02");
+          table("button").patch("btn_t_01", #{ text: "Go" })
+        assert:
+          - starter_perks.count() == 2
+      - step: Discarding the changes puts the published values and tree back on the same draft row
+        do:
+          action: discard_draft
+          args: { type: plan, document_id: doc0planstarter000000000, locale: en }
+        assert:
+          # the draft keeps its id
+          - starter_draft != ()
+          - starter_rows.count() == 2
+          - starter_draft.name == "Starter"
+          - starter_draft.published_at == ()
+          - starter_draft.updated_at == starter_pub.updated_at
+          - starter_draft.updated_by_id == "usr_tester"
+          # its tree is now a copy of the published one, stamps included
+          - starter_perks.count() == 1
+          - table("perk").where("plan_perks_id", 1).first().text == "Basic analytics"
+          - table("perk").where("plan_perks_id", 1).first().id != "perk_t_05"
+          - table("perk").where("plan_perks_id", 1).first().updated_at == date("2026-01-02T09:00:00Z")
+          - table("perk").where("plan_additional_perks_id", 1).count() == 0
+          - starter_cta.count() == 1
+          - starter_cta.first().text == "Buy now"
+          - table("button").get("btn_t_01") == ()
+          # the published row and its tree are untouched
+          - starter_pub.published_at == date("2026-01-02T09:00:00Z")
+          - table("perk").get("perk_t_05") != ()
+          - table("button").get("btn_t_02") != ()
+        what_if: [discard-never-published, author-discards-others]
+
+  discard-never-published:
+    steps:
+      - step: Launch was never published, so there is nothing to go back to
+        do:
+          action: discard_draft
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en }
+        fails: "Nothing to discard: this entry has never been published"
+
+  author-discards-others:
+    steps:
+      - step: Ann, an author, can't discard the changes of Ed's Starter
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+        do:
+          action: discard_draft
+          args: { type: plan, document_id: doc0planstarter000000000, locale: en }
+        fails: "You may only change your own entries"
+
+  author-discards-own:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ann changes the title of her published Orbit's English draft
+        do: |
+          table("article").patch(1, #{ title: "Orbit by Ann" })
+        assert:
+          - orbit_draft.title == "Orbit by Ann"
+      - step: Ann may discard changes on her own entry (an author may update, not publish)
+        do:
+          action: discard_draft
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en }
+        assert:
+          - orbit_draft.title == "Orbit"
+          - orbit_draft.updated_at == orbit_pub.updated_at
+          - orbit_pub.title == "Orbit"
+
+  # ---------------------------------------------------------------- bulk (the list's selection bar)
+  bulk:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Launch gets a description; Orbit still has none
+        do: |
+          table("article").patch(5, #{ description: "Countdown" })
+        assert:
+          - table("article").get(5).description == "Countdown"
+      - step: The validation table names Orbit's problem and shows Launch ready, writing nothing
+        do:
+          action: check_publish
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa, doc0bbbbbbbbbbbbbbbbbbbbb], locale: en }
+        assert:
+          - result.entries.len() == 2
+          - result.entries[0].document_id == "doc0aaaaaaaaaaaaaaaaaaaaa"
+          - result.entries[0].title == "Orbit (draft)"
+          - result.entries[0].problem == "Description is required"
+          - result.entries[1].document_id == "doc0bbbbbbbbbbbbbbbbbbbbb"
+          - result.entries[1].problem == ()
+          - orbit_pub.published_at == date("2026-01-02T09:00:00Z")
+          - launch_en_rows.count() == 1
+      - step: Publishing both at once is refused as a whole, naming Orbit
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa, doc0bbbbbbbbbbbbbbbbbbbbb], locale: en }
+        fails: "Orbit (draft): Description is required"
+      - step: Launch wasn't published either
+        assert:
+          - launch_en_rows.count() == 1
+          - orbit_pub.title == "Orbit"
+      - step: Publishing the ready one, as the table sends it, works
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], locale: en }
+        assert:
+          - result.published == 1
+          - launch_en_rows.count() == 2
+      - step: Unpublishing both removes both English published rows; the French Orbit stays published
+        do:
+          action: unpublish_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa, doc0bbbbbbbbbbbbbbbbbbbbb], locale: en }
+        assert:
+          - result.unpublished == 2
+          - orbit_pub == ()
+          - orbit_en_rows.count() == 1
+          - launch_en_rows.count() == 1
+          - table("article").get(4) != ()

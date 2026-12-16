@@ -744,3 +744,238 @@ CREATE INDEX IF NOT EXISTS button_hero_block_list ON button (hero_block_id, posi
 CREATE INDEX IF NOT EXISTS button_cta_block_list ON button (cta_block_id, position);
 CREATE INDEX IF NOT EXISTS person_section_list ON person (section_id, position);
 CREATE INDEX IF NOT EXISTS link_social_icon_link_list ON link (social_icon_link_id, position);
+
+-- ---------------------------------------------------------------- draft & publish (chunk 06)
+-- Spec: agents/chunks/06-draft-publish/notes/ (publish.md, status.md).
+
+-- The desktop's own session carries `desktop: true` (application.yaml session.desktop); signed-in
+-- sessions never set it. The hooks read it to let the desktop admin past the access and state
+-- locks (agents/chunks/06-draft-publish/questions.md Q4).
+ALTER TABLE admin_session ADD COLUMN IF NOT EXISTS desktop boolean;
+
+-- `publishing`: true only inside publish_entries' transaction, while it rewrites the published
+-- row and its trees (the hooks let writes under the row through while it is set; a table rule
+-- lets only that action set it). Committed rows always read false.
+ALTER TABLE article ADD COLUMN IF NOT EXISTS publishing boolean NOT NULL DEFAULT false;
+ALTER TABLE global ADD COLUMN IF NOT EXISTS publishing boolean NOT NULL DEFAULT false;
+ALTER TABLE page ADD COLUMN IF NOT EXISTS publishing boolean NOT NULL DEFAULT false;
+ALTER TABLE plan ADD COLUMN IF NOT EXISTS publishing boolean NOT NULL DEFAULT false;
+ALTER TABLE product ADD COLUMN IF NOT EXISTS publishing boolean NOT NULL DEFAULT false;
+ALTER TABLE redirection ADD COLUMN IF NOT EXISTS publishing boolean NOT NULL DEFAULT false;
+ALTER TABLE testimonial ADD COLUMN IF NOT EXISTS publishing boolean NOT NULL DEFAULT false;
+
+-- Slugs are unique among the published rows of a locale too (the hooks say it in words first).
+CREATE UNIQUE INDEX IF NOT EXISTS article_slug_published ON article (slug, coalesce(locale, '')) WHERE published_at IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS page_slug_published ON page (slug, coalesce(locale, '')) WHERE published_at IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS product_slug_published ON product (slug, coalesce(locale, '')) WHERE published_at IS NOT NULL;
+
+-- Every component and block row knows the entry row it belongs to (stamped on insert by the
+-- hooks, never changed), so the status can read a whole tree in one place.
+ALTER TABLE seo ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE seo ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS seo_entry ON seo (entry_type, entry_id);
+ALTER TABLE navbar ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE navbar ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS navbar_entry ON navbar (entry_type, entry_id);
+ALTER TABLE footer ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE footer ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS footer_entry ON footer (entry_type, entry_id);
+ALTER TABLE link ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE link ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS link_entry ON link (entry_type, entry_id);
+ALTER TABLE button ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE button ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS button_entry ON button (entry_type, entry_id);
+ALTER TABLE perk ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE perk ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS perk_entry ON perk (entry_type, entry_id);
+ALTER TABLE person ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE person ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS person_entry ON person (entry_type, entry_id);
+ALTER TABLE block ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE block ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS block_entry ON block (entry_type, entry_id);
+ALTER TABLE hero_block ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE hero_block ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS hero_block_entry ON hero_block (entry_type, entry_id);
+ALTER TABLE cta_block ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE cta_block ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS cta_block_entry ON cta_block (entry_type, entry_id);
+ALTER TABLE features_block ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE features_block ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS features_block_entry ON features_block (entry_type, entry_id);
+ALTER TABLE faq_block ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE faq_block ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS faq_block_entry ON faq_block (entry_type, entry_id);
+ALTER TABLE brands_block ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE brands_block ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS brands_block_entry ON brands_block (entry_type, entry_id);
+ALTER TABLE pricing_block ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE pricing_block ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS pricing_block_entry ON pricing_block (entry_type, entry_id);
+ALTER TABLE launches_block ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE launches_block ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS launches_block_entry ON launches_block (entry_type, entry_id);
+ALTER TABLE how_it_works_block ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE how_it_works_block ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS how_it_works_block_entry ON how_it_works_block (entry_type, entry_id);
+ALTER TABLE testimonials_block ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE testimonials_block ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS testimonials_block_entry ON testimonials_block (entry_type, entry_id);
+ALTER TABLE related_articles_block ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE related_articles_block ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS related_articles_block_entry ON related_articles_block (entry_type, entry_id);
+ALTER TABLE related_products_block ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE related_products_block ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS related_products_block_entry ON related_products_block (entry_type, entry_id);
+ALTER TABLE form_section_block ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE form_section_block ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS form_section_block_entry ON form_section_block (entry_type, entry_id);
+ALTER TABLE globe_card ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE globe_card ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS globe_card_entry ON globe_card (entry_type, entry_id);
+ALTER TABLE ray_card ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE ray_card ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS ray_card_entry ON ray_card (entry_type, entry_id);
+ALTER TABLE graph_card ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE graph_card ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS graph_card_entry ON graph_card (entry_type, entry_id);
+ALTER TABLE social_media_card ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE social_media_card ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS social_media_card_entry ON social_media_card (entry_type, entry_id);
+ALTER TABLE step ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE step ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS step_entry ON step (entry_type, entry_id);
+ALTER TABLE launch ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE launch ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS launch_entry ON launch (entry_type, entry_id);
+ALTER TABLE form ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE form ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS form_entry ON form (entry_type, entry_id);
+ALTER TABLE section ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE section ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS section_entry ON section (entry_type, entry_id);
+ALTER TABLE social_icon_link ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE social_icon_link ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS social_icon_link_entry ON social_icon_link (entry_type, entry_id);
+ALTER TABLE form_input ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE form_input ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS form_input_entry ON form_input (entry_type, entry_id);
+ALTER TABLE graph_top_item ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE graph_top_item ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS graph_top_item_entry ON graph_top_item (entry_type, entry_id);
+ALTER TABLE ray_items ADD COLUMN IF NOT EXISTS entry_type text;
+ALTER TABLE ray_items ADD COLUMN IF NOT EXISTS entry_id integer;
+CREATE INDEX IF NOT EXISTS ray_items_entry ON ray_items (entry_type, entry_id);
+
+-- BACKFILL BEGIN (tests/make_seed.py appends this section to tests/seed.sql)
+-- Rows written before chunk 06, and the seed's, get their entry from their parent, parents first.
+UPDATE seo SET entry_type = CASE WHEN article_id IS NOT NULL THEN 'article' WHEN blog_page_id IS NOT NULL THEN 'blog_page' WHEN global_id IS NOT NULL THEN 'global' WHEN page_id IS NOT NULL THEN 'page' WHEN product_page_id IS NOT NULL THEN 'product_page' END, entry_id = coalesce(article_id, blog_page_id, global_id, page_id, product_page_id) WHERE entry_id IS NULL AND coalesce(article_id, blog_page_id, global_id, page_id, product_page_id) IS NOT NULL;
+UPDATE navbar SET entry_type = CASE WHEN global_id IS NOT NULL THEN 'global' END, entry_id = coalesce(global_id) WHERE entry_id IS NULL AND coalesce(global_id) IS NOT NULL;
+UPDATE footer SET entry_type = CASE WHEN global_id IS NOT NULL THEN 'global' END, entry_id = coalesce(global_id) WHERE entry_id IS NULL AND coalesce(global_id) IS NOT NULL;
+UPDATE button SET entry_type = CASE WHEN plan_id IS NOT NULL THEN 'plan' END, entry_id = coalesce(plan_id) WHERE entry_id IS NULL AND coalesce(plan_id) IS NOT NULL;
+UPDATE perk SET entry_type = CASE WHEN plan_perks_id IS NOT NULL THEN 'plan' WHEN plan_additional_perks_id IS NOT NULL THEN 'plan' WHEN product_id IS NOT NULL THEN 'product' END, entry_id = coalesce(plan_perks_id, plan_additional_perks_id, product_id) WHERE entry_id IS NULL AND coalesce(plan_perks_id, plan_additional_perks_id, product_id) IS NOT NULL;
+UPDATE person SET entry_type = CASE WHEN testimonial_id IS NOT NULL THEN 'testimonial' END, entry_id = coalesce(testimonial_id) WHERE entry_id IS NULL AND coalesce(testimonial_id) IS NOT NULL;
+UPDATE block SET entry_type = CASE WHEN page_id IS NOT NULL THEN 'page' WHEN article_id IS NOT NULL THEN 'article' WHEN product_id IS NOT NULL THEN 'product' WHEN blog_page_id IS NOT NULL THEN 'blog_page' WHEN product_page_id IS NOT NULL THEN 'product_page' END, entry_id = coalesce(page_id, article_id, product_id, blog_page_id, product_page_id) WHERE entry_id IS NULL AND coalesce(page_id, article_id, product_id, blog_page_id, product_page_id) IS NOT NULL;
+UPDATE link c SET entry_type = p.entry_type, entry_id = p.entry_id FROM navbar p WHERE c.entry_id IS NULL AND p.id = coalesce(c.navbar_left_navbar_items_id, c.navbar_right_navbar_items_id);
+UPDATE link c SET entry_type = p.entry_type, entry_id = p.entry_id FROM footer p WHERE c.entry_id IS NULL AND p.id = coalesce(c.footer_internal_links_id, c.footer_policy_links_id, c.footer_social_media_links_id);
+UPDATE hero_block c SET entry_type = p.entry_type, entry_id = p.entry_id FROM block p WHERE c.entry_id IS NULL AND p.id = c.block_id;
+UPDATE cta_block c SET entry_type = p.entry_type, entry_id = p.entry_id FROM block p WHERE c.entry_id IS NULL AND p.id = c.block_id;
+UPDATE features_block c SET entry_type = p.entry_type, entry_id = p.entry_id FROM block p WHERE c.entry_id IS NULL AND p.id = c.block_id;
+UPDATE faq_block c SET entry_type = p.entry_type, entry_id = p.entry_id FROM block p WHERE c.entry_id IS NULL AND p.id = c.block_id;
+UPDATE brands_block c SET entry_type = p.entry_type, entry_id = p.entry_id FROM block p WHERE c.entry_id IS NULL AND p.id = c.block_id;
+UPDATE pricing_block c SET entry_type = p.entry_type, entry_id = p.entry_id FROM block p WHERE c.entry_id IS NULL AND p.id = c.block_id;
+UPDATE launches_block c SET entry_type = p.entry_type, entry_id = p.entry_id FROM block p WHERE c.entry_id IS NULL AND p.id = c.block_id;
+UPDATE how_it_works_block c SET entry_type = p.entry_type, entry_id = p.entry_id FROM block p WHERE c.entry_id IS NULL AND p.id = c.block_id;
+UPDATE testimonials_block c SET entry_type = p.entry_type, entry_id = p.entry_id FROM block p WHERE c.entry_id IS NULL AND p.id = c.block_id;
+UPDATE related_articles_block c SET entry_type = p.entry_type, entry_id = p.entry_id FROM block p WHERE c.entry_id IS NULL AND p.id = c.block_id;
+UPDATE related_products_block c SET entry_type = p.entry_type, entry_id = p.entry_id FROM block p WHERE c.entry_id IS NULL AND p.id = c.block_id;
+UPDATE form_section_block c SET entry_type = p.entry_type, entry_id = p.entry_id FROM block p WHERE c.entry_id IS NULL AND p.id = c.block_id;
+UPDATE globe_card c SET entry_type = p.entry_type, entry_id = p.entry_id FROM features_block p WHERE c.entry_id IS NULL AND p.id = c.features_block_id;
+UPDATE ray_card c SET entry_type = p.entry_type, entry_id = p.entry_id FROM features_block p WHERE c.entry_id IS NULL AND p.id = c.features_block_id;
+UPDATE graph_card c SET entry_type = p.entry_type, entry_id = p.entry_id FROM features_block p WHERE c.entry_id IS NULL AND p.id = c.features_block_id;
+UPDATE social_media_card c SET entry_type = p.entry_type, entry_id = p.entry_id FROM features_block p WHERE c.entry_id IS NULL AND p.id = c.features_block_id;
+UPDATE step c SET entry_type = p.entry_type, entry_id = p.entry_id FROM how_it_works_block p WHERE c.entry_id IS NULL AND p.id = c.how_it_works_block_id;
+UPDATE launch c SET entry_type = p.entry_type, entry_id = p.entry_id FROM launches_block p WHERE c.entry_id IS NULL AND p.id = c.launches_block_id;
+UPDATE form c SET entry_type = p.entry_type, entry_id = p.entry_id FROM form_section_block p WHERE c.entry_id IS NULL AND p.id = c.form_section_block_id;
+UPDATE section c SET entry_type = p.entry_type, entry_id = p.entry_id FROM form_section_block p WHERE c.entry_id IS NULL AND p.id = c.form_section_block_id;
+UPDATE social_icon_link c SET entry_type = p.entry_type, entry_id = p.entry_id FROM form_section_block p WHERE c.entry_id IS NULL AND p.id = c.form_section_block_id;
+UPDATE button c SET entry_type = p.entry_type, entry_id = p.entry_id FROM hero_block p WHERE c.entry_id IS NULL AND p.id = c.hero_block_id;
+UPDATE button c SET entry_type = p.entry_type, entry_id = p.entry_id FROM cta_block p WHERE c.entry_id IS NULL AND p.id = c.cta_block_id;
+UPDATE form_input c SET entry_type = p.entry_type, entry_id = p.entry_id FROM form p WHERE c.entry_id IS NULL AND p.id = c.form_id;
+UPDATE graph_top_item c SET entry_type = p.entry_type, entry_id = p.entry_id FROM graph_card p WHERE c.entry_id IS NULL AND p.id = c.graph_card_id;
+UPDATE ray_items c SET entry_type = p.entry_type, entry_id = p.entry_id FROM ray_card p WHERE c.entry_id IS NULL AND p.id = coalesce(c.ray_card_before_ray_items_id, c.ray_card_after_ray_items_id);
+UPDATE person c SET entry_type = p.entry_type, entry_id = p.entry_id FROM section p WHERE c.entry_id IS NULL AND p.id = c.section_id;
+UPDATE link c SET entry_type = p.entry_type, entry_id = p.entry_id FROM social_icon_link p WHERE c.entry_id IS NULL AND p.id = c.social_icon_link_id;
+-- Rows without a stamp (the seed's) take their entry row's: a published copy and its draft then
+-- compare equal in the status (status.md).
+UPDATE seo c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE navbar c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE footer c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE link c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE button c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE perk c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE person c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE block c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE hero_block c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE cta_block c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE features_block c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE faq_block c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE brands_block c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE pricing_block c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE launches_block c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE how_it_works_block c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE testimonials_block c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE related_articles_block c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE related_products_block c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE form_section_block c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE globe_card c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE ray_card c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE graph_card c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE social_media_card c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE step c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE launch c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE form c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE section c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE social_icon_link c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE form_input c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE graph_top_item c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+UPDATE ray_items c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+-- BACKFILL END
+
+-- Every component and block row in one read, for the entries' status (Vantage's SQL builder has
+-- no UNION: FEEDBACK.md). Plain schema: no logic but the union. Keep in step with
+-- lib/content.rhai component_types().
+CREATE OR REPLACE VIEW entry_tree_row AS
+  SELECT id, entry_type, entry_id, updated_at FROM seo
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM navbar
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM footer
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM link
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM button
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM perk
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM person
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM hero_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM cta_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM features_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM faq_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM brands_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM pricing_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM launches_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM how_it_works_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM testimonials_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM related_articles_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM related_products_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM form_section_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM globe_card
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM ray_card
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM graph_card
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM social_media_card
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM step
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM launch
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM form
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM section
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM social_icon_link
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM form_input
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM graph_top_item
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM ray_items;

@@ -9,6 +9,9 @@ columns:
   global_id: { type: int, label: Global, references: { table: global, kind: has_one, name: global } }
   position: { type: int, label: Position }
   updated_at: { type: timestamp, label: Updated }
+  # The entry row this belongs to, stamped on insert and never changed (chunk 06 status.md).
+  entry_type: { type: string, label: Entry type }
+  entry_id: { type: int, label: Entry }
 references:
   left_navbar_items: { table: link, kind: has_many, foreign_key: navbar_left_navbar_items_id }
   right_navbar_items: { table: link, kind: has_many, foreign_key: navbar_right_navbar_items_id }
@@ -20,7 +23,9 @@ hook:
     content::component_normalise("navbar", record, stored, op, now())
   before_insert: |
     import "content" as content;
-    content::with_position("navbar", table("navbar"), record)
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    content::component_before_insert("navbar", h, record)
   before_patch: |
     import "content" as content;
     let refusal = content::component_moved("navbar", patch, stored);

@@ -15,6 +15,9 @@ columns:
   component: { type: string, flags: [title], enum: [hero_block, cta_block, features_block, faq_block, brands_block, pricing_block, launches_block, how_it_works_block, testimonials_block, related_articles_block, related_products_block, form_section_block], label: Component }
   position: { type: int, label: Position }
   updated_at: { type: timestamp, label: Updated }
+  # The entry row this belongs to, stamped on insert and never changed (chunk 06 status.md).
+  entry_type: { type: string, label: Entry type }
+  entry_id: { type: int, label: Entry }
 references:
   hero_block: { table: hero_block, kind: has_many, foreign_key: block_id }
   cta_block: { table: cta_block, kind: has_many, foreign_key: block_id }
@@ -36,7 +39,9 @@ hook:
     content::component_normalise("block", record, stored, op, now())
   before_insert: |
     import "content" as content;
-    content::with_position("block", table("block"), record)
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    content::component_before_insert("block", h, record)
   before_patch: |
     import "content" as content;
     let refusal = content::component_moved("block", patch, stored);

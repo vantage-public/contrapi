@@ -11,6 +11,9 @@ columns:
   heading: { type: string, flags: [title, searchable], label: Heading }
   sub_heading: { type: string, flags: [searchable], label: Sub heading }
   updated_at: { type: timestamp, label: Updated }
+  # The entry row this belongs to, stamped on insert and never changed (chunk 06 status.md).
+  entry_type: { type: string, label: Entry type }
+  entry_id: { type: int, label: Entry }
 references:
   form: { table: form, kind: has_many, foreign_key: form_section_block_id }
   section: { table: section, kind: has_many, foreign_key: form_section_block_id }
@@ -23,7 +26,9 @@ hook:
     content::component_normalise("form_section_block", record, stored, op, now())
   before_insert: |
     import "content" as content;
-    content::with_position("form_section_block", table("form_section_block"), record)
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    content::component_before_insert("form_section_block", h, record)
   before_patch: |
     import "content" as content;
     let refusal = content::component_moved("form_section_block", patch, stored);

@@ -322,16 +322,31 @@ scenarios:
         do: |
           table("article").patch(1, #{ content: "not json" })
         fails: "Content isn't valid rich text (it isn't JSON)"
-      - step: Editing the published row without publishing is refused, on the desktop too
+      # The desktop admin may hotfix the published row in place (06 questions.md Q4); the
+      # published row's own rules still hold. Clients can't (save-published-row above and
+      # draft-publish#client-cannot-open-published).
+      - step: The desktop may edit the published row, but a published row still needs its description
         do: |
           table("article").patch(2, #{ title: "Orbit, edited in place" })
-        fails: "The published version can't be edited"
-      - step: Publishing (a new published_at) may write the published row once the entry is complete
+        fails: "Description is required"
+      - step: With a description the desktop's hotfix of the published row is accepted
         do: |
-          table("article").patch(2, #{ title: "Orbit", description: "To the stars", published_at: now() })
+          table("article").patch(2, #{ title: "Orbit, hotfixed", description: "To the stars" })
         assert:
+          - orbit_en_pub.title == "Orbit, hotfixed"
           - orbit_en_pub.description == "To the stars"
+          - orbit_en_pub.published_at != ()
+      - step: The desktop may open the published row with the publishing flag as publish does, and close it again
+        do: |
+          table("article").patch(2, #{ publishing: true, published_at: now() });
+          table("article").patch(2, #{ publishing: false })
+        assert:
           - orbit_en_pub.published_at == date("2026-02-01T10:00:00Z")
+          - orbit_en_pub.publishing != true
+      - step: Even the desktop can't turn the published row back into a draft
+        do: |
+          table("article").patch(2, #{ published_at: () })
+        fails: "Only publishing changes what is published"
       - step: A row written without a document id gets a 24-character one
         do: |
           table("article").record().set(#{ locale: "en", title: "Nova" }).flash()

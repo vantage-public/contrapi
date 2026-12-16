@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Every component and block row with the entry it belongs to: the Postgres view entry_tree_row
+# (tests/schema.sql), a UNION ALL over the 32 component tables, because a query table can't
+# UNION (FEEDBACK.md). The D&P tables' `status` reads the view in SQL; this table is for
+# checking it (run_data_script). Read-only; no page, no API entity.
+# Spec: agents/chunks/06-draft-publish/notes/status.md
+datasource: contrapi
+title: Entry tree row
+deny: { actions: [insert, update, delete] }
+columns:
+  id: { type: string, flags: [id] }
+  entry_type: { type: string, flags: [title], label: Entry type }
+  entry_id: { type: int, label: Entry }
+  updated_at: { type: timestamp, label: Updated }

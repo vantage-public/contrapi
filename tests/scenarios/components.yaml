@@ -252,12 +252,25 @@ scenarios:
           - table("link").where("navbar_left_navbar_items_id", "nav_t_02").count() == 1
 
   nested-under-published-row:
-    session: desktop
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
     steps:
-      - step: A link two levels under the published global is refused, for the desktop too
+      - step: A link two levels under the published global is refused for an editor
         do: |
           table("link").patch("link_t_04", #{ text: "Prices" })
         fails: "The published version can't be edited; edit the draft and publish it"
+      # The desktop admin isn't restricted (06 questions.md Q4): a break-glass hotfix of the
+      # published version; the data rules still hold.
+      - step: The desktop admin may fix the same link in place
+        as: desktop
+        do: |
+          table("link").patch("link_t_04", #{ text: "Prices" })
+        assert:
+          - table("link").get("link_t_04").text == "Prices"
+      - step: Even on the desktop a link can't move to another navbar
+        as: desktop
+        do: |
+          table("link").patch("link_t_04", #{ navbar_left_navbar_items_id: "nav_t_01" })
+        fails: "A component can't move; remove it and add a new one"
 
   # ---------------------------------------------------------------- who may change
   # A component belongs to its entry's owner: Ann (author) owns the global and the testimonial,
@@ -398,7 +411,6 @@ scenarios:
   # publish_entries is one action for one or several documents (agents/chunks/06-draft-publish/
   # notes/publish.md); more publish scenarios are in draft-publish.yaml.
   publish-carries-components:
-    skip: "chunk 06 builds publish_entries; remove this skip there (06 notes/publish.md)"
     session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
     clock: 2026-02-01T10:00:00Z
     steps:
@@ -414,7 +426,6 @@ scenarios:
           - starter_perks.count() == 3
 
   publish-requires-component-fields:
-    skip: "chunk 06 builds publish_entries; remove this skip there"
     session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
     steps:
       - step: The global draft's SEO has no meta title; publishing it is refused

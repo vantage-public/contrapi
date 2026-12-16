@@ -43,6 +43,16 @@ fn type_name(t) {
     else if t == "faq" { "FAQ" } else { t }
 }
 
+// The desktop admin's own session (application.yaml session.desktop sets `desktop: true`; a
+// signed-in or assumed session never has it). It passes every access and state lock: the
+// published-row lock, the `publishing` flag, the owner rule and the role checks (06 Q4). The
+// data-integrity rules (one parent, field rules, slugs, JSON) still apply to it. Hooks see
+// `session` as a map or (); action bodies ask `session.is_desktop()` instead.
+fn is_desktop(session) { session != () && session.desktop == true }
+
+// Who may publish and unpublish (Strapi's default roles: the Author has no publish permission).
+fn may_publish(role) { role == "super_admin" || role == "editor" }
+
 // Who may change (delete, edit) which entries, as Strapi's default roles do:
 // Super Admin and Editor any entry, Author only the entries they created.
 // `role` and `user_id` come from the caller's session; `rows` are the rows about to change.
@@ -513,36 +523,142 @@ fn normalise(type_key, record, stored, op, session, now) {
 // The `validate` hook of every content table: the refusal message, or (). `t` is the table
 // handle.
 fn validate(type_key, t, record, stored, op, session) {
+    let desktop = is_desktop(session);
     if op != "insert" {
         if record.document_id != stored.document_id || record.locale != stored.locale {
             return "An entry's document and locale can't change";
         }
-        if has_draft_and_publish(type_key) && stored.published_at != ()
-            && record.published_at == stored.published_at {
-            return "The published version can't be edited; edit the draft and publish it";
+        if has_draft_and_publish(type_key) {
+            // A draft never becomes the published row, nor the reverse (integrity: every
+            // document keeps its draft; publish writes the other row). Desktop included.
+            if (stored.published_at == ()) != (record.published_at == ()) {
+                return "Only publishing changes what is published";
+            }
+            // The published row is written only while publish_entries holds it open (the
+            // `publishing` flag, which only that action may set: the tables' own rule).
+            // The desktop admin may hotfix it (06 Q4).
+            if stored.published_at != () && !desktop
+                && record.publishing != true && stored.publishing != true {
+                return "The published version can't be edited; edit the draft and publish it";
+            }
         }
-        // Authors change only the entries they created (as delete_entries); the desktop's
-        // session is a super_admin, Vantage's own writes have no session.
-        if session != () && !may_change(session.role, session.user_id, [stored]) {
+        // Authors change only the entries they created (as delete_entries); Vantage's own
+        // writes have no session.
+        if session != () && !desktop && !may_change(session.role, session.user_id, [stored]) {
             return "You may only change your own entries";
         }
     }
     let p = check(type_key, record);
     if p != () { return p; }
-    // Slugs are unique among the drafts of a locale (the published rows' rule is chunk 06's).
+    uid_problem(t, type_key, record)
+}
+
+// Slugs are unique among the drafts of a locale, and among its published rows (other
+// documents). Rows of types without draft & publish count as drafts (their only row).
+fn uid_problem(t, type_key, record) {
     let draft = !has_draft_and_publish(type_key) || record.published_at == ();
-    if draft {
-        for f in fields(type_key) {
-            if f.kind != "uid" { continue; }
-            let v = record[f.name];
-            if v == () || v == "" { continue; }
+    let where_ = if is_localized(type_key) { " in " + locale_name(record.locale) } else { "" };
+    for f in fields(type_key) {
+        if f.kind != "uid" { continue; }
+        let v = record[f.name];
+        if v == () || v == "" { continue; }
+        if draft {
             if uid_taken(t, type_key, f.name, record.locale, v, record.document_id) {
-                let where_ = if is_localized(type_key) { " in " + locale_name(record.locale) } else { "" };
                 return `${f.label} "${v}" is already used by another ${type_name(type_key)}${where_}`;
             }
+        } else if published_uid_taken(t, type_key, f.name, record.locale, v, record.document_id) {
+            return `${f.label} "${v}" is already used by another published ${type_name(type_key)}${where_}`;
         }
     }
     ()
+}
+
+// The published rows of other documents in the locale that hold `value` in `field`.
+fn published_uid_taken(t, type_key, field_name, locale, value, document_id) {
+    let q = t.where(field_name, value).where("published_at", "is_not", null());
+    if is_localized(type_key) { q = q.where("locale", locale); } else { q = q.where("locale", "is", null()); }
+    if document_id != () && document_id != "" { q = q.where("document_id", "ne", document_id); }
+    q.count() > 0
+}
+
+// ---------------------------------------------------------------- draft & publish (chunk 06)
+// Spec: agents/chunks/06-draft-publish/notes/ (publish.md, unpublish-discard.md, bulk.md).
+
+// The field that names an entry in lists and messages (Strapi's mainField).
+fn title_field(t) {
+    let m = #{ article: "title", blog_page: "heading", category: "name", faq: "question",
+               global: "admin_title", logo: "company", page: "slug", plan: "name",
+               product_page: "heading", product: "name", redirection: "source",
+               testimonial: "text" };
+    m[t]
+}
+
+fn entry_label(t, row) {
+    let v = row[title_field(t)];
+    if v == () || v.to_string() == "" { "Untitled" } else { v.to_string() }
+}
+
+// The first rule `draft` breaks as a published row (its fields, the published slug rule, every
+// component and block of its trees), or (). `h`: table handles by key (walk_tables()). The
+// hooks run the same functions on the write; this says it before anything is written.
+fn publish_problem(h, t, draft) {
+    let rec = draft;
+    rec.published_at = "publishing";
+    let p = check(t, rec);
+    if p != () { return p; }
+    for f in fields(t) {
+        if f.kind != "uid" { continue; }
+        let v = draft[f.name];
+        if v == () || v == "" { continue; }
+        if published_uid_taken(h[t], t, f.name, draft.locale, v, draft.document_id) {
+            let where_ = if is_localized(t) { " in " + locale_name(draft.locale) } else { "" };
+            return `${f.label} "${v}" is already used by another published ${type_name(t)}${where_}`;
+        }
+    }
+    for c in component_tree(h, t, draft.id) {
+        let p = component_check(c.table, c.row, false);
+        if p != () { return p; }
+    }
+    ()
+}
+
+// The draft row (published_at NULL) or the published row of a document in a locale, or ().
+fn draft_row(table_handle, t, document_id, locale) {
+    version_query(table_handle, t, document_id, locale).where("published_at", "is", null()).first()
+}
+fn published_row(table_handle, t, document_id, locale) {
+    version_query(table_handle, t, document_id, locale).where("published_at", "is_not", null()).first()
+}
+fn version_query(table_handle, t, document_id, locale) {
+    let q = table_handle.where("document_id", document_id);
+    if is_localized(t) { q.where("locale", locale) } else { q.where("locale", "is", null()) }
+}
+
+// Deletes the rows of a collected component_tree, children first, each only if it is still
+// there (Postgres cascades may have removed it). Returns how many it deleted.
+fn delete_tree(h, tree) {
+    let n = 0;
+    let i = tree.len() - 1;
+    while i >= 0 {
+        let c = tree[i];
+        if h[c.table].get(c.id) != () { h[c.table].delete(c.id); n += 1; }
+        i -= 1;
+    }
+    n
+}
+
+// The draft (same row, same id) set back to the published version: its fields and updated_at,
+// and copies of the published trees with their stamps, so the status reads Published again.
+// `user_id` is who discards (the draft's updated_by), or () on the desktop.
+// Returns how many component rows it copied.
+fn restore_draft(h, t, draft, published, user_id) {
+    let rec = #{};
+    for f in fields(t) { rec[f.name] = published[f.name]; }
+    rec.updated_at = published.updated_at;
+    if user_id != () { rec.updated_by_id = user_id; }
+    h[t].patch(draft.id, rec);
+    delete_tree(h, component_tree(h, t, draft.id));
+    copy_tree(h, t, published.id, draft.id, true)
 }
 
 // ---------------------------------------------------------------- components (chunk 04)
@@ -896,6 +1012,12 @@ fn component_moved(k, changes, stored) {
             return "A component can't move; remove it and add a new one";
         }
     }
+    // The entry a row belongs to is fixed at insert, like its parent (chunk 06 status.md).
+    for col in ["entry_type", "entry_id"] {
+        if col in changes && stored[col] != () && changes[col] != stored[col] {
+            return "A component can't move; remove it and add a new one";
+        }
+    }
     if k == "block" && "component" in changes && changes.component != stored.component {
         return "A block's component can't change; remove it and add another";
     }
@@ -906,6 +1028,23 @@ fn component_moved(k, changes, stored) {
 // row would compare integer = text in Postgres).
 fn as_parent_id(parent, id) {
     if is_type(parent) && type_of(id) == "string" { parse_int(id) } else { id }
+}
+
+// The `before_insert` hook of every component table: the position, and the entry the row
+// belongs to (`entry_type`, `entry_id`: the status reads whole trees through them).
+fn component_before_insert(k, h, record) {
+    record = with_position(k, h[k], record);
+    let root = entry_root(h, k, record);
+    record.entry_type = root.entry_type;
+    record.entry_id = root.entry_id;
+    record
+}
+
+// #{ entry_type, entry_id } of the entry a component row belongs to (both () when a parent is
+// missing; validate refuses that row).
+fn entry_root(h, k, record) {
+    let e = entry_of(h, k, record);
+    if e == () { #{ entry_type: (), entry_id: () } } else { #{ entry_type: e.type, entry_id: as_parent_id(e.type, e.row.id) } }
 }
 
 // From a component row up to the entry it belongs to: #{ type, row }, or () when a parent is
@@ -926,11 +1065,15 @@ fn entry_of(h, k, record) {
 }
 
 // Rules 4 and 5 of storage.md: the published row is read-only; authors change their own.
+// The published row is open while publish_entries holds its `publishing` flag; the desktop
+// admin passes both locks (06 Q4).
 fn entry_refusal(entry, session) {
-    if has_draft_and_publish(entry.type) && entry.row.published_at != () {
+    let desktop = is_desktop(session);
+    if has_draft_and_publish(entry.type) && entry.row.published_at != ()
+        && entry.row.publishing != true && !desktop {
         return "The published version can't be edited; edit the draft and publish it";
     }
-    if session != () && !may_change(session.role, session.user_id, [entry.row]) {
+    if session != () && !desktop && !may_change(session.role, session.user_id, [entry.row]) {
         return "You may only change your own entries";
     }
     ()
@@ -1011,14 +1154,19 @@ fn component_tree(h, parent_type, parent_id) {
 
 // Copies the component tree under `from_id` onto `to_id` (same parent columns, same positions,
 // fields only; a block's component too), parents before children. Returns how many rows it
-// inserted. Used by clone_entry (and chunk 06's publish).
-fn copy_components(h, parent_type, from_id, to_id) {
+// inserted. Used by clone_entry.
+fn copy_components(h, parent_type, from_id, to_id) { copy_tree(h, parent_type, from_id, to_id, false) }
+
+// copy_components; with `keep_stamps` each copy also carries its source's updated_at (publish
+// and discard: the two trees then compare equal for the status).
+fn copy_tree(h, parent_type, from_id, to_id, keep_stamps) {
     let ids = #{};
     let n = 0;
     for c in component_tree(h, parent_type, from_id) {
         let rec = #{};
         for col in copy_columns(c.table) { rec[col] = c.row[col]; }
         rec.position = c.row.position;
+        if keep_stamps && c.row.updated_at != () { rec.updated_at = c.row.updated_at; }
         rec[c.column] = if c.root { to_id } else { ids[c.parent.to_string()] };
         let nid = h[c.table].insert(rec);
         ids[c.id.to_string()] = nid;
