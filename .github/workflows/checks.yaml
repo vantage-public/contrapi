@@ -161,8 +161,8 @@ jobs:
 
       - name: Start vantage-server (profile ci)
         run: |
-          export SECRET_DB_URL="postgres://postgres:${DB_PASSWORD}@127.0.0.1:5432/contrapi"
-          docker run -d --name vantage --network host -e PORT=8090 -e VANTAGE_PROFILE=ci -e SECRET_DB_URL contrapi:ci
+          export SECRET_POSTGRES_URL="postgres://postgres:${DB_PASSWORD}@127.0.0.1:5432/contrapi"
+          docker run -d --name vantage --network host -e PORT=8090 -e VANTAGE_PROFILE=ci -e SECRET_POSTGRES_URL contrapi:ci
           for _ in $(seq 60); do curl -fs "$API/v1/ready" > /dev/null && exit 0; sleep 1; done
           echo "vantage-server did not report ready in 60 s; its last lines:"; docker logs --tail 30 vantage 2>&1; exit 1
 
