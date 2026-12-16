@@ -1,0 +1,205 @@
+# Pull requests only: a merge to main has already passed them, and main only publishes the image
+# (publish.yaml). `summary` is the one required check.
+name: checks
+
+on:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+      workflows: ${{ steps.filter.outputs.workflows }}
+      stack: ${{ steps.filter.outputs.stack }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            web:
+              - 'web/**'
+              - 'api/**'
+              - 'table/**'
+            workflows:
+              - '.github/**'
+            stack:
+              - 'web/**'
+              - 'api/**'
+              - 'table/**'
+              - 'action/**'
+              - 'datasource/**'
+              - 'tests/**'
+              - 'application.yaml'
+              - 'Dockerfile'
+              - '.dockerignore'
+              - '.github/workflows/checks.yaml'
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: web/admin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/admin/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # tsc + vite build into dist; there is deliberately no vite.config.* (FEEDBACK.md).
+      - run: npm run build
+
+  workflows:
+    needs: changes
+    if: needs.changes.outputs.workflows == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          tarball="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$tarball"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+
+  stack:
+    needs: changes
+    if: needs.changes.outputs.stack == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      API: http://127.0.0.1:8090
+      CI_ADMIN_EMAIL: ci-admin@contrapi.invalid
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # 24.7+ for crypto.argon2Sync (tests/hash_password.mjs); the probes need 22+.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      # Per-run values, masked before anything uses them: the database password and the throwaway
+      # CI admin's password. Hex, so they sit in a URL as they are.
+      - name: Secrets for this job
+        run: |
+          for name in DB_PASSWORD CI_ADMIN_PASSWORD; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
+      # A step, not a service container, so it takes the password generated above.
+      - name: Start Postgres
+        env:
+          POSTGRES_PASSWORD: ${{ env.DB_PASSWORD }}
+        run: |
+          docker run -d --name postgres -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD -e POSTGRES_DB=contrapi postgres:17.10-alpine
+          for _ in $(seq 60); do
+            docker exec postgres pg_isready -U postgres -d contrapi -h 127.0.0.1 > /dev/null 2>&1 && exit 0
+            sleep 1
+          done
+          echo "Postgres did not get ready in 60 s; its last lines:"; docker logs --tail 30 postgres 2>&1; exit 1
+
+      # As ingress.sh loads them; any failed statement fails the step.
+      - name: Load the schema and the demo data
+        run: |
+          for f in schema seed; do
+            docker exec -i postgres psql -U postgres -d contrapi -q -v ON_ERROR_STOP=1 < "tests/$f.sql"
+          done
+
+      # The seed has no passwords (they are set from the desktop, which hashes them with argon2id
+      # through session.set_password). A throwaway admin gets the same kind of hash here.
+      - name: A CI admin with this run's password
+        run: |
+          hash="$(node tests/hash_password.mjs)"
+          docker exec -i postgres psql -U postgres -d contrapi -q -v ON_ERROR_STOP=1 \
+            -v email="$CI_ADMIN_EMAIL" -v hash="$hash" <<'SQL'
+          INSERT INTO admin_user (name, email, role, active, password_hash)
+          VALUES ('CI Admin', :'email', 'super_admin', true, :'hash');
+          SQL
+
+      # The project's Dockerfile: builds web/admin and puts it on vantage-server with the project,
+      # the same image publish.yaml pushes on merge.
+      - name: Build the image (frontend and server)
+        run: docker build -t contrapi:ci .
+
+      - name: Start vantage-server (profile ci)
+        run: |
+          export SECRET_DB_URL="postgres://postgres:${DB_PASSWORD}@127.0.0.1:5432/contrapi"
+          docker run -d --name vantage --network host -e PORT=8090 -e VANTAGE_PROFILE=ci -e SECRET_DB_URL contrapi:ci
+          for _ in $(seq 60); do curl -fs "$API/v1/ready" > /dev/null && exit 0; sleep 1; done
+          echo "vantage-server did not report ready in 60 s; its last lines:"; docker logs --tail 30 vantage 2>&1; exit 1
+
+      - name: The page is served
+        run: curl -fsS "$API/" | grep -q '<title>Contrapi admin</title>'
+
+      - name: Probes
+        run: node tests/admin_probe.mjs "$API"
+
+      - name: No env file in the image
+        run: |
+          found="$(docker run --rm --entrypoint sh contrapi:ci -c 'find / -xdev -name ".env*" 2>/dev/null; true')"
+          if [ -n "$found" ]; then echo "env files in the image:"; echo "$found"; exit 1; fi
+
+      - name: This job's secrets stayed out of the logs
+        if: always()
+        run: |
+          docker logs vantage > "$RUNNER_TEMP/vantage.log" 2>&1 || true
+          docker logs postgres > "$RUNNER_TEMP/postgres.log" 2>&1 || true
+          status=0
+          for name in DB_PASSWORD CI_ADMIN_PASSWORD; do
+            if grep -lF -- "${!name}" "$RUNNER_TEMP/vantage.log" "$RUNNER_TEMP/postgres.log"; then
+              echo "$name appears in the logs above"; status=1
+            fi
+          done
+          exit $status
+
+  summary:
+    needs: [changes, web, workflows, stack]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every needed job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1 ;; esac

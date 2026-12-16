@@ -13,6 +13,16 @@
 
 ## Answered
 
+- Q1 (List columns and labels, 2026-12-16): keep our improvements (id hidden, title linked,
+  readable headers, relative dates with the exact date on hover, search box always open).
+- Q2 (Prices, 2026-12-16): shown as dollars ("$1,300"), as built.
+- Look (2026-12-16): keep the current light Strapi-like look as is; no dark mode for now.
+- Menu dots (2026-12-16, the user asked why every menu item has a grey dot): they are plain
+  bullets copied from Strapi's menu, coloured like the text (indigo when current). They carry
+  no meaning today. Decision: give them meaning. Grey = nothing waiting; amber = the type has
+  draft or modified entries not yet published (live). Chunk 09 turns it into "waiting for you"
+  per role (reviewer: to review; translator: missing translations). → round 2 of 01, then 09.
+
 - Q3 (Entry ids for new entries, 2026-12-16): Strapi's 24-character lowercase style for new
   entries' `document_id`. → chunk 02.
 
