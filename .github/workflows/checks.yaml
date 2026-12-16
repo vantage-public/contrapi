@@ -174,7 +174,7 @@ jobs:
 
       - name: No env file in the image
         run: |
-          found="$(docker run --rm --entrypoint sh contrapi:ci -c 'find / -xdev -name ".env*" 2>/dev/null')"
+          found="$(docker run --rm --entrypoint sh contrapi:ci -c 'find / -xdev -name ".env*" 2>/dev/null; true')"
           if [ -n "$found" ]; then echo "env files in the image:"; echo "$found"; exit 1; fi
 
       - name: This job's secrets stayed out of the logs
