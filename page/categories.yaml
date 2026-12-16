@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every row of `category` (all locales, drafts and published).
+title: Categories
+body:
+  - kind: binder
+    name: categories
+    observe: category
+    params:
+      search: true
+      columns: [name, locale, locales, updated_at, document_id]
+      default_sort: { column: name, direction: asc }
+      filter: [locale]

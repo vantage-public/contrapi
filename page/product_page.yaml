@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every row of `product_page` (all locales, drafts and published).
+title: "/products"
+body:
+  - kind: binder
+    name: product_page
+    observe: product_page
+    params:
+      search: true
+      columns: [heading, sub_heading, featured_heading, featured_sub_heading, popular_heading, popular_sub_heading, locale, locales, updated_at, document_id]
+      default_sort: { column: heading, direction: asc }
+      filter: [locale]

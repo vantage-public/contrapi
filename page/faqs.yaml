@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every row of `faq` (all locales, drafts and published).
+title: FAQ
+body:
+  - kind: binder
+    name: faqs
+    observe: faq
+    params:
+      search: true
+      columns: [question, answer, locale, locales, updated_at, document_id]
+      default_sort: { column: question, direction: asc }
+      filter: [locale]

@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=./application-schema-1.json
+title: Contrapi
+session:
+  table: admin_session
+  identity: admin_user
+  desktop: '#{ user_name: user + "@desktop", role: "super_admin" }'
+  valid: >-
+    (identity == () || identity.active)
+    && (session.assumed || session.expires_at > now())
+  principal: |
+    if identity == () {
+      #{ name: session.user_name, role: session.role }
+    } else {
+      #{ name: identity.name, id: session.user_id, role: session.role }
+    }
+  signed_out: [sign_in]
+  fields:
+    user_id: {}
+    user_name: {}
+    role: {}

@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./menu-schema-1.json
+title: Contrapi
+items:
+  - section: Collection types
+    icon: Library
+    children:
+      - { page: articles, label: Articles, icon: Newspaper }
+      - { page: categories, label: Categories, icon: Tags }
+      - { page: faqs, label: FAQ, icon: CircleQuestionMark }
+      - { page: logos, label: Logos, icon: Image }
+      - { page: pages, label: Pages, icon: File }
+      - { page: plans, label: Plans, icon: CreditCard }
+      - { page: products, label: Products, icon: Package }
+      - { page: redirections, label: Redirection, icon: ArrowRight }
+      - { page: testimonials, label: Testimonials, icon: MessageSquare }
+  - section: Single types
+    icon: FileText
+    children:
+      - { page: blog_page, label: /blog, icon: FileText }
+      - { page: product_page, label: /products, icon: FileText }
+      - { page: global, label: Global, icon: Globe }
+  - section: Settings
+    icon: Settings
+    children:
+      - { page: admin_users, label: Admin users, icon: Users }

@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: contrapi
+title: Admin user
+columns:
+  id: { type: int, flags: [id, auto] }
+  name: { type: string, flags: [title, mandatory, searchable] }
+  email: { type: string, flags: [mandatory, searchable] }
+  password_hash: { type: string, flags: [hidden] }
+  role:
+    type: string
+    enum: [super_admin, editor, author]
+    default: author
+  active: { type: bool, default: true }
