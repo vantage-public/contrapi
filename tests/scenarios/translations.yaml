@@ -58,7 +58,7 @@ vars:
 scenarios:
   # ---------------------------------------------------------------- create a translation, empty; then fill it
   create-empty:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: The editor creates the French version of Starter, empty
@@ -164,7 +164,7 @@ scenarios:
 
   # ---------------------------------------------------------------- create a translation filled in, with its trees
   create-filled:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: The editor creates the Spanish version of Starter filled in from English (no form fields sent, as from the desktop), with its CTA and perks
@@ -224,7 +224,7 @@ scenarios:
 
   # ---------------------------------------------------------------- save a filled-in form over an existing translation
   fill-existing:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Launch's English slug becomes "orbite", which Orbit's French draft uses
@@ -290,15 +290,16 @@ scenarios:
   author-fills-others-entry:
     steps:
       - step: Ann, an author, can't save a filled form over Ed's Launch
-        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
         do:
           action: save_filled_translation
           args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: fr, from_locale: en, filled_at: 2026-02-01T10:00:00Z, values: { title: Launch } }
-        fails: "You may only change your own entries"
+        # Chunk 09: an author doesn't see another's entry (the editorial rule).
+        fails: "The entry to translate no longer exists"
 
   # ---------------------------------------------------------------- every field per locale (07 Q1)
   slug-per-locale:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: The French product gets its own slug; English keeps its own
@@ -332,7 +333,7 @@ scenarios:
 
   # ---------------------------------------------------------------- several locales at once
   multi-locale-publish:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Orbit's English draft gets a description; the French one still has none
@@ -417,7 +418,7 @@ scenarios:
   author-publishes-locales:
     steps:
       - step: Ann, an author, can't publish several locales either
-        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
         do:
           action: publish_entries
           args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locales: [en] }
@@ -425,7 +426,7 @@ scenarios:
 
   # ---------------------------------------------------------------- outdated, and what changed
   outdated:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: The editor marks Orbit's French version as translated from English
@@ -522,7 +523,7 @@ scenarios:
 
   # ---------------------------------------------------------------- delete one locale version
   delete-one-locale:
-    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Orbit's French version is marked as translated
@@ -600,7 +601,7 @@ scenarios:
         assert:
           - table("faq").where("question", "Pourquoi ?").first().locale == "fr"
       - step: Only the desktop manages locales
-        as: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+        as: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
         do:
           action: delete_locale
           args: { code: en }

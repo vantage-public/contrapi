@@ -4,14 +4,12 @@
       "id": "usr_author0001",
       "name": "Ann Author",
       "email": "ann@example.invalid",
-      "role": "author",
       "active": true
     },
     {
       "id": "usr_editor0001",
       "name": "Ed Editor",
       "email": "ed@example.invalid",
-      "role": "editor",
       "active": true
     }
   ],

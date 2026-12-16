@@ -1,0 +1,185 @@
+# tests/access/article.yaml Rules: contrapi.invariants.locale (the editorial
+# rule, own-entries.md), table/article.yaml invariants.publishing (06).
+# Expectations captured 2026-12-16 (access_test_run capture); each still goes to the user as a
+# question. "intended:" is the analyst's reading of the spec; every captured outcome matches it.
+# Records (the seed, agents/chunks/09-editorial-roles/seed/content_owner.json):
+#   id 1  "(Draft) 5 Reasons…" en draft, Arthur's
+#   id 4  "5 Raisons…" fr draft, Fran's (same document as id 1)
+#   id 2  "Not a Guide…" en draft, Edna's
+#   id 5  "Pas un guide…" fr draft, nobody's (import)
+#   id 9  "Case Study…" en published, nobody's
+app: admin
+table: article
+cases:
+  # ---------------------------------------------------------------- reads
+  - name: the super admin reads Edna's draft                 # intended: visible
+    as: staff.admin
+    record: { id: 2 }
+    read: { visible: true, columns: { id: shown, document_id: shown, locale: shown, title: shown, description: shown, slug: shown, content: shown, published_at: shown, publishing: shown, created_at: shown, updated_at: shown, created_by_id: shown, updated_by_id: shown, "created_by.name": shown, "updated_by.name": shown, status: shown, content_updated_at: shown, published_by_name: shown, locales: shown, published_version_at: shown, is_list_row: shown, search_text: shown } }
+  - name: the editor reads Edna's draft                      # intended: visible
+    as: staff.editor
+    record: { id: 2 }
+    read: { visible: true, columns: { id: shown, document_id: shown, locale: shown, title: shown, description: shown, slug: shown, content: shown, published_at: shown, publishing: shown, created_at: shown, updated_at: shown, created_by_id: shown, updated_by_id: shown, "created_by.name": shown, "updated_by.name": shown, status: shown, content_updated_at: shown, published_by_name: shown, locales: shown, published_version_at: shown, is_list_row: shown, search_text: shown } }
+  - name: the reviewer reads Edna's draft                    # intended: visible
+    as: staff.reviewer
+    record: { id: 2 }
+    read: { visible: true, columns: { id: shown, document_id: shown, locale: shown, title: shown, description: shown, slug: shown, content: shown, published_at: shown, publishing: shown, created_at: shown, updated_at: shown, created_by_id: shown, updated_by_id: shown, "created_by.name": shown, "updated_by.name": shown, status: shown, content_updated_at: shown, published_by_name: shown, locales: shown, published_version_at: shown, is_list_row: shown, search_text: shown } }
+  - name: Fran reads Edna's draft                            # intended: visible (translators read all, Q5)
+    as: staff.translator
+    record: { id: 2 }
+    read: { visible: true, columns: { id: shown, document_id: shown, locale: shown, title: shown, description: shown, slug: shown, content: shown, published_at: shown, publishing: shown, created_at: shown, updated_at: shown, created_by_id: shown, updated_by_id: shown, "created_by.name": shown, "updated_by.name": shown, status: shown, content_updated_at: shown, published_by_name: shown, locales: shown, published_version_at: shown, is_list_row: shown, search_text: shown } }
+  - name: Theo reads Edna's draft                            # intended: visible (author + translator reads all)
+    as: staff.writer
+    record: { id: 2 }
+    read: { visible: true, columns: { id: shown, document_id: shown, locale: shown, title: shown, description: shown, slug: shown, content: shown, published_at: shown, publishing: shown, created_at: shown, updated_at: shown, created_by_id: shown, updated_by_id: shown, "created_by.name": shown, "updated_by.name": shown, status: shown, content_updated_at: shown, published_by_name: shown, locales: shown, published_version_at: shown, is_list_row: shown, search_text: shown } }
+  - name: Arthur reads his own draft                          # intended: visible
+    as: staff.author
+    record: { id: 1 }
+    read: { visible: true, columns: { id: shown, document_id: shown, locale: shown, title: shown, description: shown, slug: shown, content: shown, published_at: shown, publishing: shown, created_at: shown, updated_at: shown, created_by_id: shown, updated_by_id: shown, "created_by.name": shown, "updated_by.name": shown, status: shown, content_updated_at: shown, published_by_name: shown, locales: shown, published_version_at: shown, is_list_row: shown, search_text: shown } }
+  - name: Arthur doesn't read Edna's draft                    # intended: not visible
+    as: staff.author
+    record: { id: 2 }
+    read: { visible: false }
+  - name: Arthur doesn't read the French version Fran made of his entry   # intended: not visible (is-creator per row)
+    as: staff.author
+    record: { id: 4 }
+    read: { visible: false }
+  - name: how many article rows Arthur lists                  # intended: 1
+    as: staff.author
+    list: { count: 1 }
+  - name: how many article rows everyone else lists           # intended: 11
+    as: staff.editor
+    list: { count: 11 }
+  - name: how many article rows the reviewer lists            # intended: 11
+    as: staff.reviewer
+    list: { count: 11 }
+  - name: how many article rows Fran lists                    # intended: 11
+    as: staff.translator
+    list: { count: 11 }
+  - name: how many article rows Theo lists                    # intended: 11
+    as: staff.writer
+    list: { count: 11 }
+  - name: no role lists nothing                               # intended: 0
+    as: odd.no_roles
+    list: { count: 0 }
+  - name: an unknown role lists nothing                       # intended: 0
+    as: odd.unknown
+    list: { count: 0 }
+  - name: a translator without languages still reads everything   # intended: 11
+    as: odd.translator_no_languages
+    list: { count: 11 }
+  - name: an editor limited to English reads every language   # intended: 11
+    as: odd.editor_en
+    list: { count: 11 }
+
+  # ---------------------------------------------------------------- edits of a draft
+  - name: the editor edits Edna's draft                       # intended: allowed
+    as: staff.editor
+    record: { id: 2 }
+    patch: { description: Changed by the access test }
+    expect: allowed
+  - name: the super admin edits Edna's draft                  # intended: allowed
+    as: staff.admin
+    record: { id: 2 }
+    patch: { description: Changed by the access test }
+    expect: allowed
+  - name: Arthur edits his own draft                          # intended: allowed
+    as: staff.author
+    record: { id: 1 }
+    patch: { description: Changed by the access test }
+    expect: allowed
+  - name: Arthur can't edit Edna's draft                      # intended: refused (outside his set)
+    as: staff.author
+    record: { id: 2 }
+    patch: { description: Changed by the access test }
+    expect: refused
+  - name: Arthur can't hand his draft to someone else         # intended: refused "You may only change your own entries"
+    as: staff.author
+    record: { id: 1 }
+    patch: { created_by_id: usr_editor }
+    expect: refused
+  - name: the reviewer edits nothing                          # intended: refused "Reviewers publish entries; they don't change them"
+    as: staff.reviewer
+    record: { id: 1 }
+    patch: { description: Changed by the access test }
+    expect: refused
+  - name: Fran edits a French draft                           # intended: allowed
+    as: staff.translator
+    record: { id: 5 }
+    patch: { title: Modifié par le test }
+    expect: allowed
+  - name: Fran can't edit an English draft                    # intended: refused "You may not change entries in en"
+    as: staff.translator
+    record: { id: 2 }
+    patch: { title: Changed by the access test }
+    expect: refused
+  - name: Theo edits a French draft that isn't his            # intended: allowed (translator fr)
+    as: staff.writer
+    record: { id: 5 }
+    patch: { title: Modifié par le test }
+    expect: allowed
+  - name: Theo can't edit Edna's English draft                # intended: refused "You may only change your own entries, or entries in your languages"
+    as: staff.writer
+    record: { id: 2 }
+    patch: { title: Changed by the access test }
+    expect: refused
+  - name: an editor limited to English edits English          # intended: allowed
+    as: odd.editor_en
+    record: { id: 2 }
+    patch: { description: Changed by the access test }
+    expect: allowed
+  - name: an editor limited to English can't edit French      # intended: refused
+    as: odd.editor_en
+    record: { id: 5 }
+    patch: { title: Modifié par le test }
+    expect: refused
+  - name: a translator without languages edits nothing        # intended: refused "You have no languages assigned; ask an administrator"
+    as: odd.translator_no_languages
+    record: { id: 5 }
+    patch: { title: Modifié par le test }
+    expect: refused
+  - name: no role, or an unknown one, edits nothing           # intended: refused
+    as: odd.no_roles
+    record: { id: 2 }
+    patch: { description: Changed by the access test }
+    expect: refused
+
+  # ---------------------------------------------------------------- the published row (06's lock, for every web person)
+  - name: nobody on the web edits the published row directly  # intended: refused "The published version can't be edited…"
+    as: staff.*
+    record: { id: 9 }
+    patch: { description: Changed by the access test }
+    expect: refused
+
+  # ---------------------------------------------------------------- inserts and deletes go through actions (API deny), but the rule holds for a direct write too
+  - name: the reviewer inserts nothing                        # intended: refused
+    as: staff.reviewer
+    insert: { document_id: acc0test0000000000000001, locale: en, title: Access test }
+    expect: refused
+  - name: Fran can't insert an English row                    # intended: refused
+    as: staff.translator
+    insert: { document_id: acc0test0000000000000002, locale: en, title: Access test }
+    expect: refused
+  - name: Arthur's insert is his                              # intended: allowed (stamped created_by_id)
+    as: staff.author
+    insert: { document_id: acc0test0000000000000003, locale: en, title: Access test }
+    expect: allowed
+  - name: Theo's English insert is his (as author)            # intended: allowed
+    as: staff.writer
+    insert: { document_id: acc0test0000000000000004, locale: en, title: Access test }
+    expect: allowed
+  - name: Arthur can't delete Edna's draft directly           # intended: refused (the all-languages delete with confirmation is delete_entries, a scenario)
+    as: staff.author
+    record: { id: 2 }
+    delete: true
+    expect: refused
+  - name: Fran deletes nothing, even French                   # intended: refused
+    as: staff.translator
+    record: { id: 5 }
+    delete: true
+    expect: refused
+  - name: the reviewer deletes nothing                        # intended: refused
+    as: staff.reviewer
+    record: { id: 1 }
+    delete: true
+    expect: refused

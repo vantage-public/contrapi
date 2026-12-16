@@ -1,0 +1,57 @@
+# tests/access/faq.yaml A localized type without draft & publish.
+# Rule: contrapi.invariants.locale (the editorial rule).
+# Records: id 1 "What is LaunchPad" en, Arthur's; id 2 "How do I get started…" en, nobody's;
+#          id 12 "Qu'est-ce que LaunchPad" fr, nobody's.
+# The other localized content tables (blog_page, category, global, page, plan, product,
+# product_page, testimonial) get a file of the same cases on their own seed rows: article.yaml
+# for the draft & publish ones, this file for the others. testimonial.yaml adds Theo on his own
+# English testimonial (ny2c7b5g5pa3i8h4b7vi79a0, draft id 3): allowed.
+app: admin
+table: faq
+cases:
+  - name: Arthur reads his FAQ, not the others                # intended: Arthur lists 1
+    as: staff.author
+    list: { count: 1 }
+  - name: Theo reads every FAQ (translator)                   # intended: 14
+    as: staff.writer
+    list: { count: 14 }
+  - name: Arthur edits his FAQ                                # intended: allowed
+    as: staff.author
+    record: { id: 1 }
+    patch: { answer: Changed by the access test }
+    expect: allowed
+  - name: Arthur can't edit an FAQ he didn't create           # intended: refused
+    as: staff.author
+    record: { id: 2 }
+    patch: { answer: Changed by the access test }
+    expect: refused
+  - name: Fran edits the French FAQ                           # intended: allowed
+    as: staff.translator
+    record: { id: 12 }
+    patch: { answer: Modifié par le test }
+    expect: allowed
+  - name: Theo edits the French FAQ                           # intended: allowed
+    as: staff.writer
+    record: { id: 12 }
+    patch: { answer: Modifié par le test }
+    expect: allowed
+  - name: Theo can't edit an English FAQ that isn't his       # intended: refused
+    as: staff.writer
+    record: { id: 2 }
+    patch: { answer: Changed by the access test }
+    expect: refused
+  - name: Fran can't edit the English FAQ                     # intended: refused
+    as: staff.translator
+    record: { id: 2 }
+    patch: { answer: Changed by the access test }
+    expect: refused
+  - name: the reviewer edits nothing, even without draft & publish   # intended: refused
+    as: staff.reviewer
+    record: { id: 2 }
+    patch: { answer: Changed by the access test }
+    expect: refused
+  - name: the editor edits any FAQ                            # intended: allowed
+    as: staff.editor
+    record: { id: 1 }
+    patch: { answer: Changed by the access test }
+    expect: allowed

@@ -1,0 +1,26 @@
+# tests/access/identities.yaml (chunk 09)
+# The seeded people (agents/chunks/09-editorial-roles/seed/admin_user*.json). `fields:` leaves,
+# so no password is needed and the `roles` and `locales` lists are explicit, exactly as the
+# sign-in copies them from admin_user_role and admin_user_locale (Q11: session.create takes the
+# lists as arrays). `valid:` reads session.expires_at, so each leaf carries one rather than
+# loosening `valid:` (sessions-and-audit.md, "Keep valid: failing closed").
+# A `fields:` leaf must name a person who exists (`user_id`), so the odd role sets below are
+# seeded people with another set: what that person's session would be if an administrator
+# gave them it.
+staff:
+  admin:      { fields: { user_id: usr_tester, user_name: Tester Testing, roles: [super_admin], locales: [], expires_at: "2099-01-01T00:00:00Z" } }
+  editor:     { fields: { user_id: usr_editor, user_name: Edna Editor, roles: [editor], locales: [], expires_at: "2099-01-01T00:00:00Z" } }
+  author:     { fields: { user_id: usr_author, user_name: Arthur Author, roles: [author], locales: [], expires_at: "2099-01-01T00:00:00Z" } }
+  reviewer:   { fields: { user_id: usr_reviewer, user_name: Rita Reviewer, roles: [reviewer], locales: [], expires_at: "2099-01-01T00:00:00Z" } }
+  translator: { fields: { user_id: usr_translator_fr, user_name: Fran Translator, roles: [translator], locales: [fr], expires_at: "2099-01-01T00:00:00Z" } }
+  # author + translator (fr): the union of both
+  writer:     { fields: { user_id: usr_writer_fr, user_name: Theo Writer, roles: [author, translator], locales: [fr], expires_at: "2099-01-01T00:00:00Z" } }
+odd:
+  # no role at all (Arthur with his role taken), and a role nobody named (Rita as an "intern"):
+  # deny by default
+  no_roles:   { fields: { user_id: usr_author, user_name: Arthur Author, roles: [], locales: [], expires_at: "2099-01-01T00:00:00Z" } }
+  unknown:    { fields: { user_id: usr_reviewer, user_name: Rita Reviewer, roles: [intern], locales: [], expires_at: "2099-01-01T00:00:00Z" } }
+  # a translator nobody gave languages (Fran without French)
+  translator_no_languages: { fields: { user_id: usr_translator_fr, user_name: Fran Translator, roles: [translator], locales: [], expires_at: "2099-01-01T00:00:00Z" } }
+  # an editor limited to English (Edna)
+  editor_en:  { fields: { user_id: usr_editor, user_name: Edna Editor, roles: [editor], locales: [en], expires_at: "2099-01-01T00:00:00Z" } }

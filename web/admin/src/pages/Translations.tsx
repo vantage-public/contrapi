@@ -6,6 +6,7 @@ import { CONTENT_TYPES, findType } from "../contentTypes";
 import { useDb } from "../db";
 import { fullDate, shortDate } from "../format";
 import { useLocales } from "../locales";
+import { has, translatorLocales, usePerson } from "../person";
 import { STATE_CLASS, STATE_LABEL, TODO_STATES, createLocalePath, translatePath, type TranslationState } from "../translations";
 import { Pager, PageSizeSelect, SimpleSelect, Tip } from "../components/ui";
 
@@ -30,12 +31,25 @@ export function TranslationBadge({ state }: { state: string | null | undefined }
   return <span className={`inline-block whitespace-nowrap rounded border px-2 py-0.5 text-xs font-semibold ${STATE_CLASS[s]}`}>{STATE_LABEL[s]}</span>;
 }
 
+/** The languages whose tabs this person gets (chunk 09): a translator's own (all their
+ *  languages but the default); everyone else every language but the default. Convenience, not
+ *  access: everyone reads every language. */
+function useTabLocales() {
+  const { locales, defaultCode } = useLocales();
+  const person = usePerson();
+  const mine = translatorLocales(person);
+  const all = !has(person, "translator") || has(person, "editor") || has(person, "super_admin");
+  return locales.filter((l) => l.code !== defaultCode && (all || mine.includes(l.code)));
+}
+
 export const TranslationsPage = observer(() => {
   const [params] = useSearchParams();
-  const { locales, defaultCode, name } = useLocales();
-  const others = locales.filter((l) => l.code !== defaultCode);
+  const { defaultCode, name } = useLocales();
+  const person = usePerson();
+  const others = useTabLocales();
   const asked = params.get("locale");
   const locale = others.find((l) => l.code === asked)?.code ?? others[0]?.code ?? null;
+  const limited = has(person, "translator") && !has(person, "editor") && !has(person, "super_admin");
 
   const header = (
     <>
@@ -43,8 +57,22 @@ export const TranslationsPage = observer(() => {
       <p className="mt-1 text-neutral-600">
         What is missing or behind its source, per language. Source: {name(defaultCode)} unless a translation was filled in from another language.
       </p>
+      {limited && person && person.locales.length > 0 && (
+        <p className="mt-1 text-neutral-600">Your languages: {person.locales.map((c) => name(c)).join(", ")}</p>
+      )}
     </>
   );
+
+  if (limited && person && person.locales.length === 0) {
+    return (
+      <div className="px-10 py-8">
+        {header}
+        <Empty title="You have no languages assigned">
+          You can read every entry, but change none. Ask an administrator to give you your languages.
+        </Empty>
+      </div>
+    );
+  }
 
   if (!locale) {
     return (
@@ -64,8 +92,8 @@ const Worklist = observer(({ locale, header }: { locale: string; header: ReactNo
   const db = useDb();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const { locales, defaultCode, name } = useLocales();
-  const others = locales.filter((l) => l.code !== defaultCode);
+  const { defaultCode, name } = useLocales();
+  const others = useTabLocales();
   const state = (params.get("state") as TranslationState | null) ?? null;
   const type = params.get("type") ?? "";
   const page = Math.max(1, Number(params.get("page")) || 1);

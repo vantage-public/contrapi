@@ -23,10 +23,10 @@ returns:
   source_changed: { type: bool }
 body: |
   import "content" as content;
+  // Who (chunk 09): anyone who may write in the target language (the check below); whose
+  // entry is the editorial rule's (an author doesn't see another's version, and the rule
+  // refuses the patch outside the person's rights).
   let desktop = session.is_desktop();
-  if !desktop && !["super_admin", "editor", "author"].contains(session.role) {
-    fail("You may only change your own entries");
-  }
   let t = args.type;
   if !content::is_type(t) { fail("Unknown content type"); }
   if !content::is_localized(t) { fail(content::type_name(t) + " isn't translated"); }
@@ -42,9 +42,6 @@ body: |
   if doc == () || table(t).where("document_id", doc).count() == 0 { fail("The entry to translate no longer exists"); }
   let target = content::version_row(h, t, doc, locale);
   if target == () { fail("This entry has no " + content::locale_name(h, locale) + " version yet"); }
-  if !desktop && !content::may_change(session.role, session.user_id, [target]) {
-    fail("You may only change your own entries");
-  }
   if !desktop && !content::may_write_locale(session, locale) {
     fail("You may not change entries in " + content::locale_name(h, locale));
   }

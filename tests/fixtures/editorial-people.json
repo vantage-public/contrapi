@@ -1,0 +1,31 @@
+{
+  "admin_user": [
+    { "id": "usr_reviewer0001", "name": "Rae Reviewer", "email": "rae@example.invalid", "active": true },
+    { "id": "usr_transl0001", "name": "Fran Translator", "email": "fran@example.invalid", "active": true },
+    { "id": "usr_transl0002", "name": "Tom Translator", "email": "tom@example.invalid", "active": true },
+    { "id": "usr_writer0001", "name": "Theo Writer", "email": "theo@example.invalid", "active": true }
+  ],
+  "admin_user_role": [
+    { "id": "usr_author0001:author", "user_id": "usr_author0001", "role": "author" },
+    { "id": "usr_editor0001:editor", "user_id": "usr_editor0001", "role": "editor" },
+    { "id": "usr_tester:editor", "user_id": "usr_tester", "role": "editor" },
+    { "id": "usr_reviewer0001:reviewer", "user_id": "usr_reviewer0001", "role": "reviewer" },
+    { "id": "usr_transl0001:translator", "user_id": "usr_transl0001", "role": "translator" },
+    { "id": "usr_transl0002:translator", "user_id": "usr_transl0002", "role": "translator" },
+    { "id": "usr_writer0001:author", "user_id": "usr_writer0001", "role": "author" },
+    { "id": "usr_writer0001:translator", "user_id": "usr_writer0001", "role": "translator" }
+  ],
+  "admin_name": [
+    { "id": "usr_author0001", "name": "Ann Author" },
+    { "id": "usr_editor0001", "name": "Ed Editor" },
+    { "id": "usr_tester", "name": "Tester Testing" },
+    { "id": "usr_reviewer0001", "name": "Rae Reviewer" },
+    { "id": "usr_transl0001", "name": "Fran Translator" },
+    { "id": "usr_transl0002", "name": "Tom Translator" },
+    { "id": "usr_writer0001", "name": "Theo Writer" }
+  ],
+  "admin_user_locale": [
+    { "id": "usr_transl0001:fr", "user_id": "usr_transl0001", "locale_code": "fr" },
+    { "id": "usr_writer0001:fr", "user_id": "usr_writer0001", "locale_code": "fr" }
+  ]
+}

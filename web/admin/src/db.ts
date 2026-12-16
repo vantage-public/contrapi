@@ -17,24 +17,10 @@ export function entityOf(db: ReturnType<typeof useDb>, name: string): any {
 }
 
 const TOKEN_KEY = "contrapi.token";
-const ROLE_KEY = "contrapi.role";
 export const getToken = () => localStorage.getItem(TOKEN_KEY) ?? undefined;
 export const setToken = (t: string | null) => {
   if (t) localStorage.setItem(TOKEN_KEY, t);
-  else { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(ROLE_KEY); }
-};
-
-/**
- * The signed-in person's role, as sign_in returned it. Only shapes the screens (Publish
- * disabled for authors); the actions check the session's role themselves.
- */
-export const setRole = (role: string | null) =>
-  role ? localStorage.setItem(ROLE_KEY, role) : localStorage.removeItem(ROLE_KEY);
-export const getRole = () => localStorage.getItem(ROLE_KEY);
-
-/** Publish and unpublish: Super Admin and Editor (Strapi's Author has no publish). An unknown
- * role (signed in before roles were kept) shows the buttons; the server decides. */
-export const mayPublish = () => {
-  const r = getRole();
-  return r === null || r === "super_admin" || r === "editor";
+  else localStorage.removeItem(TOKEN_KEY);
+  // Chunk 09: the role kept here before is gone; roles come from the server (person.tsx).
+  localStorage.removeItem("contrapi.role");
 };

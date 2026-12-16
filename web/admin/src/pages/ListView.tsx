@@ -3,7 +3,8 @@ import { ArrowDown, ArrowUp, EyeOff, FileX, Plus, Search, Send, Trash2, X } from
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { createPath, editPath, findType, type ContentType, type ListColumn } from "../contentTypes";
-import { entityOf, mayPublish, useDb, type ContentRow } from "../db";
+import { entityOf, useDb, type ContentRow } from "../db";
+import { mayCreate, usePerson, useRecordActions, type RecordAction } from "../person";
 import { listQuery, serializeFilters } from "../filters";
 import { useLocales } from "../locales";
 import { formatValue, fullDate, relativeDate } from "../format";
@@ -64,6 +65,7 @@ export function ListView() {
 
 const ListScreen = observer(({ t }: { t: ContentType }) => {
   const db = useDb();
+  const person = usePerson();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { locale, sortCol, sortDir, q, fields, filters, where } = listQuery(t, params, useLocales().defaultCode);
@@ -116,9 +118,15 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
   const allTicked = pageDocs.length > 0 && pageDocs.every((d) => ticked.includes(d));
   // Bulk Publish / Unpublish (chunk 06, bulk.md): on draft & publish types, for roles that may publish.
   const tickedRows = rows.filter((r): r is ContentRow => Boolean(r) && ticked.includes(String(r!.document_id)));
-  const bulkPublish = t.draftAndPublish && mayPublish();
+  // Chunk 09: what this person may do with each visible row comes from the server
+  // (record_actions); hidden when no role of theirs may, as Strapi hides them.
+  const rowActions = useRecordActions(t.key, rows.flatMap((r) => (r ? [String(r.id)] : [])));
+  const allow = (r: ContentRow, a: RecordAction) => Boolean(rowActions?.[String(r.id)]?.includes(a));
+  const bulkPublish = t.draftAndPublish && tickedRows.length > 0 && tickedRows.every((r) => allow(r, "publish_entries"));
   const canBulkPublish = bulkPublish && tickedRows.some((r) => r.status !== "published");
   const canBulkUnpublish = bulkPublish && tickedRows.some((r) => r.status === "published" || r.status === "modified");
+  const canBulkDelete = tickedRows.length > 0 && tickedRows.every((r) => allow(r, "delete_entries"));
+  const canCreate = mayCreate(person);
   const toggle = (doc: string) => setSelected((s) => (s.includes(doc) ? s.filter((x) => x !== doc) : [...s, doc]));
 
   // A new page, locale, search or filter starts with nothing ticked.
@@ -149,13 +157,15 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
             {total === null ? "…" : `${total} ${total === 1 ? "entry" : "entries"} found`}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate(createPath(t, locale, params.toString()))}
-          className="flex items-center gap-2 rounded bg-primary-600 px-4 py-2 font-semibold text-white hover:bg-primary-700"
-        >
-          <Plus size={16} /> Create new entry
-        </button>
+        {canCreate && (
+          <button
+            type="button"
+            onClick={() => navigate(createPath(t, locale, params.toString()))}
+            className="flex items-center gap-2 rounded bg-primary-600 px-4 py-2 font-semibold text-white hover:bg-primary-700"
+          >
+            <Plus size={16} /> Create new entry
+          </button>
+        )}
       </div>
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
@@ -182,13 +192,15 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
                 <EyeOff size={14} /> Unpublish
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setDeleting({ documentIds: ticked, allLocales: false })}
-              className="flex items-center gap-2 rounded border border-red-200 bg-red-50 px-3 py-1.5 font-semibold text-red-700 hover:border-red-400"
-            >
-              <Trash2 size={14} /> Delete
-            </button>
+            {canBulkDelete && (
+              <button
+                type="button"
+                onClick={() => setDeleting({ documentIds: ticked, allLocales: false })}
+                className="flex items-center gap-2 rounded border border-red-200 bg-red-50 px-3 py-1.5 font-semibold text-red-700 hover:border-red-400"
+              >
+                <Trash2 size={14} /> Delete
+              </button>
+            )}
           </>
         ) : (
           <>
@@ -315,8 +327,8 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
                       locale={locale}
                       editHref={editPath(t, String(row.document_id), locale, params.toString(), (page - 1) * pageSize + i)}
                       onEdit={() => navigate(editPath(t, String(row.document_id), locale, params.toString(), (page - 1) * pageSize + i))}
-                      onDuplicate={() => duplicate(row)}
-                      onDelete={(allLocales) =>
+                      onDuplicate={allow(row, "clone_entry") ? () => duplicate(row) : undefined}
+                      onDelete={!allow(row, "delete_entries") ? undefined : (allLocales) =>
                         setDeleting({ documentIds: [String(row.document_id)], allLocales, title: String(row[t.titleColumn] ?? "") || undefined })
                       }
                     />
@@ -347,13 +359,13 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
             ) : (
               <>
                 <p className="font-semibold text-neutral-800">No content found</p>
-                <button
+                {canCreate && <button
                   type="button"
                   onClick={() => navigate(createPath(t, locale, params.toString()))}
                   className="flex items-center gap-2 rounded border border-primary-200 bg-primary-100 px-4 py-2 font-semibold text-primary-600 hover:border-primary-500"
                 >
                   <Plus size={16} /> Create new entry
-                </button>
+                </button>}
               </>
             )}
           </div>

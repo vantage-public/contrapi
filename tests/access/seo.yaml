@@ -1,0 +1,43 @@
+# tests/access/seo.yaml (chunk 09). Component rows carry their entry's created_by_id and locale
+# (own-entries.md Q3), so the editorial rule guards them like entries. The seed has no SEO on
+# articles (the analyst's draft named article 1 and 2's), so these cases use the global's SEO
+# (nobody created the seed globals); an author's own component against another's is in
+# block.yaml (the blocks of Arthur's and Edna's articles).
+# Records: seo:0000000000000003 (the English global draft's), seo:0000000000000004 (French).
+app: admin
+table: seo
+cases:
+  - name: the author doesn't read the SEO of an entry he didn't create   # intended: not visible
+    as: staff.author
+    record: { id: "seo:0000000000000003" }
+    read: { visible: false }
+  - name: the editor edits the English SEO                     # intended: allowed
+    as: staff.editor
+    record: { id: "seo:0000000000000003" }
+    patch: { meta_title: Changed by the access test }
+    expect: allowed
+  - name: the author can't edit the SEO of an entry he didn't create     # intended: refused
+    as: staff.author
+    record: { id: "seo:0000000000000003" }
+    patch: { meta_title: Changed by the access test }
+    expect: refused
+  - name: the translator can't edit English SEO                # intended: refused
+    as: staff.translator
+    record: { id: "seo:0000000000000003" }
+    patch: { meta_title: Changed by the access test }
+    expect: refused
+  - name: the translator edits French SEO                      # intended: allowed
+    as: staff.translator
+    record: { id: "seo:0000000000000004" }
+    patch: { meta_title: Modifié par le test }
+    expect: allowed
+  - name: Theo can't edit English SEO that isn't his           # intended: refused (neither his nor French)
+    as: staff.writer
+    record: { id: "seo:0000000000000003" }
+    patch: { meta_title: Changed by the access test }
+    expect: refused
+  - name: the reviewer edits no SEO                            # intended: refused
+    as: staff.reviewer
+    record: { id: "seo:0000000000000003" }
+    patch: { meta_title: Changed by the access test }
+    expect: refused

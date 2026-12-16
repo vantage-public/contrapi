@@ -24,7 +24,8 @@ export function EntryPanel({
     <section aria-label="Entry" className="rounded-md bg-neutral-0 p-4 shadow-sm">
       <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-neutral-600">Entry</h2>
       <div className="flex flex-col gap-2">
-        {draftAndPublish && (
+        {/* Chunk 09: no Publish at all for someone whose roles don't publish this entry. */}
+        {draftAndPublish && publish && (
           <Tip label={(publish?.disabled && publish.reason) || `Publish (${MOD}⇧↵)`}>
             <span>
               <button

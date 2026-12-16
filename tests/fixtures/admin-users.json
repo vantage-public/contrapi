@@ -1,6 +1,6 @@
 {
   "admin_user": [
-    { "id": "usr_tester", "name": "Tester Testing", "email": "tester@example.com", "role": "editor", "active": true },
-    { "id": "usr_sam", "name": "Sam Second", "email": "sam@example.com", "role": "editor", "active": true }
+    { "id": "usr_tester", "name": "Tester Testing", "email": "tester@example.com", "active": true },
+    { "id": "usr_sam", "name": "Sam Second", "email": "sam@example.com", "active": true }
   ]
 }

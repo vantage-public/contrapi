@@ -1,0 +1,318 @@
+# Editorial roles (chunk 09): what the actions do for each role and combination of roles. Who
+# reads and patches which rows is in the access tests (scenarios/access/), not here.
+# Spec: agents/chunks/09-editorial-roles/notes/ (roles-and-rights.md, own-entries.md,
+# locale-rights.md).
+#
+# Sessions carry `roles` and `locales` lists (no `role` any more). Every other scenario file
+# changes `role: x` to `roles: [x], locales: []`.
+#
+# Fixtures:
+# - locales: en (default), fr, es.
+# - two-articles: Ann (author, usr_author0001), Ed (editor, usr_editor0001); Orbit
+#   doc0aaaaaaaaaaaaaaaaaaaaa (Ann's): en draft 1 / published 2, fr draft 3 / published 4.
+#   Launch doc0bbbbbbbbbbbbbbbbbbbbb (Ed's): en draft 5, fr draft 6, never published.
+#   (Its people lose their `role` column; their roles are editorial-people's admin_user_role.)
+# - admin-users: usr_tester (editor; same change).
+# - components: plan Starter doc0planstarter000000000 (Ed's), English only: draft 1 with CTA
+#   btn_t_01, perks perk_t_01..04; published 2 with btn_t_02, perk_t_05. Its component rows
+#   gain created_by_id = usr_editor0001 and locale = en (own-entries.md Q3).
+# - editorial-people (new): roles and languages for everyone; Rae (reviewer), Fran (translator,
+#   fr), Tom (translator, no languages), Theo (author + translator, fr).
+# Rows were last updated 2026-01-02; the scenarios run on 2026-02-01.
+fixtures: [locales, two-articles, admin-users, components, editorial-people]
+vars:
+  starter_en_rows:  { vista: plan, where: { document_id: doc0planstarter000000000, locale: en } }
+  starter_fr:       { vista: plan, where: { document_id: doc0planstarter000000000, locale: fr } }
+  starter_es:       { vista: plan, where: { document_id: doc0planstarter000000000, locale: es } }
+  orbit_rows:       { vista: article, where: { document_id: doc0aaaaaaaaaaaaaaaaaaaaa } }
+  launch_rows:      { vista: article, where: { document_id: doc0bbbbbbbbbbbbbbbbbbbbb } }
+
+scenarios:
+  # ---------------------------------------------------------------- reviewer: publishes, changes nothing (Q4)
+  reviewer-publishes:
+    session: { app: admin, user_id: usr_reviewer0001, user_name: Rae Reviewer, roles: [reviewer], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Rae publishes Ed's Starter plan in English
+        do:
+          action: publish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: en }
+        assert:
+          - result.published == 1
+          - starter_en_rows.count() == 2
+        what_if:
+          - reviewer-cant-save
+          - reviewer-cant-create
+          - reviewer-cant-discard
+          - reviewer-cant-delete
+      - step: Rae unpublishes it again
+        do:
+          action: unpublish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: en }
+        assert:
+          - starter_en_rows.count() == 1
+
+  reviewer-cant-save:
+    steps:
+      - step: Rae can't change the Starter draft's name
+        do: |
+          table("plan").patch(1, #{ name: "Beginner" })
+        fails: "Reviewers publish entries; they don't change them"
+
+  reviewer-cant-create:
+    steps:
+      - step: Rae can't create an article
+        do:
+          action: create_entry
+          args: { type: article, locale: en, values: { title: "Rae's note" } }
+        fails: "You may not create entries"
+
+  reviewer-cant-discard:
+    steps:
+      - step: Rae can't discard the draft changes of Starter
+        do:
+          action: discard_draft
+          args: { type: plan, document_id: doc0planstarter000000000, locale: en }
+        fails: "You may not change entries in English (en)"
+
+  reviewer-cant-delete:
+    steps:
+      - step: Rae can't delete Launch
+        do:
+          action: delete_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], all_locales: true }
+        fails: "You may not delete entries"
+
+  # ---------------------------------------------------------------- author
+  author-cant-publish:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ann can't publish her own Orbit
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locale: en }
+        fails: "You may not publish entries in English (en)"
+
+  # ---------------------------------------------------------------- author deletes in all languages, other people's versions too (Q9)
+  author-deletes-all-languages:
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ed, an editor, adds the Spanish version of Ann's Orbit
+        as: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+        do:
+          action: create_translation
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: es }
+        assert:
+          - orbit_rows.count() == 5
+      - step: Ann sees whose versions a delete in all languages would take
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+        do:
+          action: check_delete
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], all_locales: true }
+        assert:
+          - result.documents[0].others.len() == 1
+          - result.documents[0].others[0].locale == "es"
+          - result.documents[0].others[0].created_by_name == "Ed Editor"
+      - step: Without confirming, Ann's delete in all languages is refused and nothing goes
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+        do:
+          action: delete_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], all_locales: true }
+        fails: "This also deletes versions by other people: Spanish (es) by Ed Editor. Confirm to delete them too"
+        assert:
+          - orbit_rows.count() == 5
+      - step: Confirmed, every version goes, Ed's Spanish one included
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+        do:
+          action: delete_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], all_locales: true, confirm_others: true }
+        assert:
+          - result.deleted == 5
+          - orbit_rows.count() == 0
+        what_if:
+          - author-deletes-nothing-of-hers
+
+  author-deletes-nothing-of-hers:
+    steps:
+      - step: "Ann can't delete Launch in all languages: no version of it is hers"
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+        do:
+          action: delete_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], all_locales: true, confirm_others: true }
+        fails: "You may only delete your own entries"
+        assert:
+          - launch_rows.count() == 2
+
+  # ---------------------------------------------------------------- translator: translates and publishes their languages (Q6)
+  translator-creates-and-publishes-french:
+    session: { app: admin, user_id: usr_transl0001, user_name: Fran Translator, roles: [translator], locales: [fr] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Fran creates the French version of Ed's Starter plan; the row is hers
+        do:
+          action: create_translation
+          args: { type: plan, document_id: doc0planstarter000000000, locale: fr }
+        assert:
+          - starter_fr.count() == 1
+          - starter_fr.first().created_by_id == "usr_transl0001"
+          - starter_en_rows.count() == 2
+        what_if:
+          - translator-spanish-refused
+          - translator-cant-create-entry
+          - translator-cant-publish-english
+          - translator-cant-delete
+      - step: Fran fills in the name and marks it translated from English
+        do: |
+          let fr = table("plan").where("document_id", "doc0planstarter000000000").where("locale", "fr").first();
+          table("plan").patch(fr.id, #{ name: "Débutant", price: 100 });
+          actions.mark_translated(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "fr" })
+        assert:
+          - result.translated_at == date("2026-02-01T10:00:00Z")
+      - step: Fran publishes the French version
+        do:
+          action: publish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: fr }
+        assert:
+          - result.published == 1
+          - table("plan").where("document_id", "doc0planstarter000000000").where("locale", "fr").where("published_at", "is_not", null()).count() == 1
+      - step: and unpublishes it
+        do:
+          action: unpublish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: fr }
+        assert:
+          - table("plan").where("document_id", "doc0planstarter000000000").where("locale", "fr").where("published_at", "is_not", null()).count() == 0
+      - step: Fran's discard of the English draft is refused
+        do:
+          action: discard_draft
+          args: { type: plan, document_id: doc0planstarter000000000, locale: en }
+        fails: "You may not change entries in English (en)"
+
+  translator-spanish-refused:
+    steps:
+      - step: Fran can't create a Spanish version
+        do:
+          action: create_translation
+          args: { type: plan, document_id: doc0planstarter000000000, locale: es }
+        fails: "You may not create entries in Spanish (es)"
+        assert:
+          - starter_es.count() == 0
+
+  translator-cant-create-entry:
+    steps:
+      - step: Fran can't start a new article, even in French
+        do:
+          action: create_entry
+          args: { type: article, locale: fr, values: { title: "Nouvel article" } }
+        fails: "You may not create entries"
+
+  translator-cant-publish-english:
+    steps:
+      - step: Fran can't publish Starter in English and French at once; nothing is published
+        do:
+          action: publish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locales: [en, fr] }
+        fails: "You may not publish entries in English (en)"
+        assert:
+          - starter_en_rows.count() == 2
+
+  translator-cant-delete:
+    steps:
+      - step: Fran can't delete the French version she made
+        do:
+          action: delete_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: fr }
+        fails: "You may not delete entries"
+
+  translator-without-languages:
+    session: { app: admin, user_id: usr_transl0002, user_name: Tom Translator, roles: [translator], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Tom has no languages, so he can't create the French version
+        do:
+          action: create_translation
+          args: { type: plan, document_id: doc0planstarter000000000, locale: fr }
+        fails: "You may not create entries in French (fr)"
+
+  # ---------------------------------------------------------------- author + translator (fr): the union of both
+  author-translator:
+    session: { app: admin, user_id: usr_writer0001, user_name: Theo Writer, roles: [author, translator], locales: [fr] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: As an author, Theo creates an English article; it is his
+        do:
+          action: create_entry
+          args: { type: article, locale: en, values: { title: "Theo's launch notes" } }
+        assert:
+          - table("article").get(result.id).created_by_id == "usr_writer0001"
+      - step: He changes his English draft (author), though English isn't one of his languages
+        do: |
+          let a = table("article").where("title", "Theo's launch notes").first();
+          table("article").patch(a.id, #{ description: "Notes from the pad" })
+        assert:
+          - table("article").where("title", "Theo's launch notes").first().description == "Notes from the pad"
+      - step: As a translator, he changes Ed's French Launch draft
+        do: |
+          table("article").patch(6, #{ title: "Lancement (révisé)" })
+        assert:
+          - table("article").get(6).title == "Lancement (révisé)"
+        what_if:
+          - author-translator-not-others-english
+          - author-translator-cant-publish-english
+      - step: Publishing his French Launch passes the rights and stops at the field rules (Launch has no description)
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], locale: fr }
+        fails: "Description is required"
+
+  author-translator-not-others-english:
+    steps:
+      - step: Theo can't change Ed's English Launch draft (neither his nor French)
+        do: |
+          table("article").patch(5, #{ title: "Launch (revised)" })
+        fails: "You may only change your own entries, or entries in your languages"
+
+  author-translator-cant-publish-english:
+    steps:
+      - step: Theo can't publish his own English article (authors don't publish; English isn't his)
+        do: |
+          let a = table("article").where("title", "Theo's launch notes").first();
+          actions.publish_entries(#{ type: "article", document_ids: [a.document_id], locale: "en" })
+        fails: "You may not publish entries in English (en)"
+
+  # ---------------------------------------------------------------- an editor limited to one language
+  editor-limited-to-english:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [en] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ed, limited to English, can't publish Orbit in English and French at once; nothing is published
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locales: [en, fr] }
+        fails: "You may not publish entries in French (fr)"
+
+  # ---------------------------------------------------------------- component rows carry their entry's owner and locale (Q3)
+  component-stamps:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor adds a perk to Ed's Starter draft; the perk carries Ed (the entry's creator) and English
+        do: |
+          table("perk").insert(#{ plan_perks_id: 1, text: "Priority support" })
+        assert:
+          - table("perk").where("text", "Priority support").first().created_by_id == "usr_editor0001"
+          - table("perk").where("text", "Priority support").first().locale == "en"
+      - step: Neither can be changed afterwards
+        do: |
+          let p = table("perk").where("text", "Priority support").first();
+          table("perk").patch(p.id, #{ created_by_id: "usr_tester" })
+        fails: "A component can't move; remove it and add a new one"
+
+  component-of-others:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ann can't add a perk to Ed's Starter plan
+        do: |
+          table("perk").insert(#{ plan_perks_id: 1, text: "Sneaky perk" })
+        fails: "You may only change your own entries"

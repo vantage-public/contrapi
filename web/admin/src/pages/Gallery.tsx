@@ -15,6 +15,7 @@ import { EditSkeleton } from "./EditView";
 import { ComponentSections } from "./ComponentGallery";
 import { ZoneSections } from "./ZoneGallery";
 import { TranslationSections } from "./TranslationGallery";
+import { RolesSections } from "./RolesGallery";
 
 /*
  * /gallery: the edit view's components on sample data, in every state (empty, filled, error,
@@ -104,6 +105,7 @@ export function Gallery() {
         <ZoneSections Section={Section} Demo={Demo} />
 
         <TranslationSections Section={Section} Demo={Demo} />
+        <RolesSections Section={Section} Demo={Demo} />
 
         <Section title="Slug (uid)">
           <Demo label="follows the title (new entry)"><UidDemo init="hello-mars" linked available /></Demo>
@@ -142,7 +144,7 @@ export function Gallery() {
           <Demo label="D&P, changed"><EntryPanel draftAndPublish canSave saving={false} onSave={() => {}} publish={{ disabled: false, busy: false, onPublish: () => {} }} /></Demo>
           <Demo label="saving"><EntryPanel draftAndPublish canSave saving onSave={() => {}} publish={{ disabled: false, busy: false, onPublish: () => {} }} /></Demo>
           <Demo label="publishing"><EntryPanel draftAndPublish canSave={false} saving={false} onSave={() => {}} publish={{ disabled: false, busy: true, onPublish: () => {} }} /></Demo>
-          <Demo label="author (may not publish)"><EntryPanel draftAndPublish canSave saving={false} onSave={() => {}} publish={{ disabled: true, reason: "Only editors can publish", busy: false, onPublish: () => {} }} /></Demo>
+          <Demo label="author (may not publish: no Publish, chunk 09)"><EntryPanel draftAndPublish canSave saving={false} onSave={() => {}} /></Demo>
           <Demo label="information, published by">
             <InformationPanel createdAt={ago(60 * 24 * 40)} createdBy="Arthur Author" updatedAt={ago(3)} updatedBy="Arthur Author" publishedAt={ago(2)} publishedBy="Edna Editor" documentId="oqtq05m9iz4bryv5ryjf5wz2" />
           </Demo>

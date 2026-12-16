@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+# The admin people, their roles and languages, and their sign-in sessions: the same Postgres as
+# `contrapi`, on a datasource of its own because the session and identity tables can't sit on a
+# datasource with rules (contrapi's editorial rule, chunk 09). No rules here: the web reaches
+# these tables only through the `session` built-ins (admin_user, admin_session), and the API
+# serves no entity over admin_user_role or admin_user_locale; people are managed on the desktop.
+# Spec: agents/chunks/09-editorial-roles/notes/own-entries.md ("The identity tables move"),
+# user-admin.md.
+type: postgres
+description: Admin people, their roles, languages and sessions (same Postgres as contrapi).
+url: ${secret.postgres_url}
+notify: true

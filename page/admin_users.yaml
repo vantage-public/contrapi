@@ -1,4 +1,7 @@
 # yaml-language-server: $schema=./page-schema-1.json
+# The admin people (desktop only: the web serves nothing about people). Each person's roles and
+# languages show as tabs; "Roles and languages" sets both and signs the person out everywhere,
+# so the new set applies at once. Spec: agents/chunks/09-editorial-roles/notes/user-admin.md
 title: Admin users
 body:
   - kind: binder
@@ -6,12 +9,53 @@ body:
     observe: admin_user
     params:
       search: true
-      columns: [name, email, role, active]
+      columns:
+        name: { label: Name }
+        email: { label: Email }
+        role_names: { label: Roles }
+        locale_codes: { label: Languages }
+        active: { label: Active }
       default_sort: { column: name, direction: asc }
       row_actions:
+        - label: Roles and languages
+          icon: ShieldCheck
+          action: |
+            let f = actions.roles_form(row);
+            if f == () { return; }
+            // A checklist answers a list of ids or comma-joined text: send a list.
+            let ls = if f.locales == () { [] } else if type_of(f.locales) == "array" { f.locales } else { f.locales.split(",") };
+            let out = actions.set_roles(#{ person: row.id, roles: f.roles, locales: ls });
+            if out.changed { toast("Saved; they were signed out everywhere", "success"); } else { toast("Nothing changed", "info"); }
         - label: Set password
           icon: Key
           action: |
             let f = actions.set_password_form();
             if f == () { return; }
             actions.set_password(#{ person: row.id, password: f.password });
+        - label: Sign out everywhere
+          icon: LogOut
+          action: |
+            actions.end_sessions(#{ person: row.id });
+        - label: Switch off
+          icon: CircleOff
+          when: 'row.active == true'
+          action: |
+            actions.set_active(#{ person: row.id, active: false });
+            toast("Switched off and signed out", "success");
+        - label: Switch on
+          icon: Power
+          when: 'row.active != true'
+          action: |
+            actions.set_active(#{ person: row.id, active: true });
+            toast("Switched on", "success");
+      toolbar:
+        - label: Retire a role
+          icon: ShieldOff
+          action: |
+            let f = actions.retire_role_form();
+            if f == () { return; }
+            let names = #{ super_admin: "Super Admin", editor: "Editor", author: "Author", reviewer: "Reviewer", translator: "Translator" };
+            let n = table("admin_user_role").where("role", f.role).count();
+            if !actions.retire_role_confirm(#{ label: names[f.role], people: n }) { return; }
+            let out = actions.retire_role(#{ role: f.role });
+            toast(`${names[f.role]} removed from ${out.people} people (${out.sessions} live sessions)`, "success");

@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop: the confirmation before retire_role, naming how many people lose the role.
+# Called as actions.retire_role_confirm(#{ label: "Reviewer", people: 2 }).
+kind: confirm
+dialog:
+  title: "Remove the role ${row.label} from everyone?"
+  description: "${row.people} people lose it now. Their live sessions lose it at once; nobody is signed out."
+  confirm_label: Remove the role
+  confirm_style: danger

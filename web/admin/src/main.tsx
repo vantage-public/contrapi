@@ -14,6 +14,9 @@ import { ContentManagerHome } from "./pages/ContentManagerHome";
 import { TranslationsPage } from "./pages/Translations";
 import { SideBySide } from "./pages/SideBySide";
 import { Gallery } from "./pages/Gallery";
+import { Home } from "./pages/Home";
+import { ReviewQueue } from "./pages/ReviewQueue";
+import { PersonProvider } from "./person";
 // Built from src/tailwind.css by the Tailwind CLI (see README note in tailwind.css).
 import "./tailwind.gen.css";
 
@@ -24,12 +27,15 @@ const router = createBrowserRouter([
   {
     element: <AppShell />,
     children: [
-      { path: "/", element: <Navigate to="/content-manager" replace /> },
+      // Home (chunk 09): the landing page after sign-in, with the Content Manager's menu beside it.
+      { path: "/", element: <ContentManagerLayout />, children: [{ index: true, element: <Home /> }] },
       {
         path: "/content-manager",
         element: <ContentManagerLayout />,
         children: [
           { index: true, element: <ContentManagerHome /> },
+          // To publish (chunk 09): the review queue.
+          { path: "review", element: <ReviewQueue /> },
           { path: "collection-types/:type", element: <ListView /> },
           { path: "collection-types/:type/create", element: <CreateView /> },
           { path: "collection-types/:type/:documentId", element: <EditView /> },
@@ -42,7 +48,7 @@ const router = createBrowserRouter([
       },
       // The edit view's components with sample data, every state (no server rows).
       { path: "/gallery", element: <Gallery /> },
-      { path: "*", element: <Navigate to="/content-manager" replace /> },
+      { path: "*", element: <Navigate to="/" replace /> },
     ],
   },
 ]);
@@ -51,7 +57,9 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <VantageProvider db={db} fallback={<ConnectionGate />}>
       <ConnectionGate>
-        <RouterProvider router={router} />
+        <PersonProvider>
+          <RouterProvider router={router} />
+        </PersonProvider>
       </ConnectionGate>
     </VantageProvider>
   </StrictMode>,

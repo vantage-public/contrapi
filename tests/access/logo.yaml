@@ -1,0 +1,39 @@
+# tests/access/logo.yaml A non-localized type (locale NULL): languages don't
+# apply; ownership and roles do. redirection.yaml repeats these cases on its own rows.
+# Records: id 1 "Facebook", Arthur's; id 2 "YouTube", nobody's.
+app: admin
+table: logo
+cases:
+  - name: Arthur lists only his logo                          # intended: 1
+    as: staff.author
+    list: { count: 1 }
+  - name: Arthur edits his logo                               # intended: allowed
+    as: staff.author
+    record: { id: 1 }
+    patch: { company: Facebook (test) }
+    expect: allowed
+  - name: Arthur can't edit YouTube                           # intended: refused
+    as: staff.author
+    record: { id: 2 }
+    patch: { company: YouTube (test) }
+    expect: refused
+  - name: Fran and logos (no language to translate)           # intended: refused, read only (Q14 open)
+    as: staff.translator
+    record: { id: 2 }
+    patch: { company: YouTube (test) }
+    expect: refused
+  - name: Theo and a logo that isn't his                      # intended: refused (author: not his; translator: no language)
+    as: staff.writer
+    record: { id: 2 }
+    patch: { company: YouTube (test) }
+    expect: refused
+  - name: the reviewer edits no logo                          # intended: refused
+    as: staff.reviewer
+    record: { id: 2 }
+    patch: { company: YouTube (test) }
+    expect: refused
+  - name: an editor limited to English edits logos            # intended: allowed (no language on the row)
+    as: odd.editor_en
+    record: { id: 2 }
+    patch: { company: YouTube (test) }
+    expect: allowed

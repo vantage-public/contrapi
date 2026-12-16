@@ -13,6 +13,8 @@
 kind: script
 label: Duplicate
 icon: Copy
+# Who may duplicate (chunk 09, the API's `$actions`): Super Admin, Editor, Author; the copy is theirs.
+when: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("author")'
 atomic: true
 params:
   type: { type: string, label: Content type }
@@ -26,10 +28,10 @@ returns:
   components: { type: int }
 body: |
   import "content" as content;
+  // Who: Super Admin, Editor, Author; the duplicate is theirs (chunk 09). An author reads only
+  // their own entries, so another's is "no longer exists".
   let desktop = session.is_desktop();
-  if !desktop && !["super_admin", "editor", "author"].contains(session.role) {
-    fail("You may not create entries");
-  }
+  if !desktop && !content::may_create(session) { fail("You may not create entries"); }
   let t = args.type;
   if !content::is_type(t) { fail("Unknown content type"); }
   let values = if args.values == () { #{} } else { args.values };

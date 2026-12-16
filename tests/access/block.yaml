@@ -1,0 +1,64 @@
+# tests/access/block.yaml (chunk 09, generated from the patterns of article.yaml, faq.yaml, logo.yaml and
+# seo.yaml on this table's own seed rows: one English row and one French
+# row of entries nobody created, as the stamps on the row say (Q3)). Rule: contrapi.invariants.locale (the editorial rule).
+# Expectations captured 2026-12-16 (access_test_run capture), to be reviewed with the user (notes/access-tests.md).
+app: admin
+table: block
+cases:
+  - name: Arthur doesn't read a component of an entry he didn't create
+    as: staff.author
+    record: { id: "block:0000000000000001" }
+    read: { visible: false }
+  - name: the editor edits it
+    as: staff.editor
+    record: { id: "block:0000000000000001" }
+    patch: { position: 1 }
+    expect: allowed
+  - name: the reviewer edits no component
+    as: staff.reviewer
+    record: { id: "block:0000000000000001" }
+    patch: { position: 1 }
+    expect: refused
+  - name: Fran can't edit an English component
+    as: staff.translator
+    record: { id: "block:0000000000000001" }
+    patch: { position: 1 }
+    expect: refused
+  - name: Theo can't edit an English component that isn't his
+    as: staff.writer
+    record: { id: "block:0000000000000001" }
+    patch: { position: 1 }
+    expect: refused
+  - name: Fran edits a French component
+    as: staff.translator
+    record: { id: "block:0000000000000015" }
+    patch: { position: 1 }
+    expect: allowed
+  - name: Theo edits a French component (translator)
+    as: staff.writer
+    record: { id: "block:0000000000000015" }
+    patch: { position: 1 }
+    expect: allowed
+  # The blocks of Arthur's article (block:…55, his) and of Edna's (block:…56).
+  - name: Arthur reads the block of his own article
+    as: staff.author
+    record: { id: "block:0000000000000055" }
+    read: { visible: true, columns: { id: shown, page_id: shown, article_id: shown, product_id: shown, blog_page_id: shown, product_page_id: shown, component: shown, position: shown, updated_at: shown, entry_type: shown, entry_id: shown, created_by_id: shown, locale: shown } }
+  - name: Arthur edits the block of his own article
+    as: staff.author
+    record: { id: "block:0000000000000055" }
+    patch: { position: 1 }
+    expect: allowed
+  - name: Arthur doesn't read the block of Edna's article
+    as: staff.author
+    record: { id: "block:0000000000000056" }
+    read: { visible: false }
+  - name: Arthur can't edit the block of Edna's article
+    as: staff.author
+    record: { id: "block:0000000000000056" }
+    patch: { position: 1 }
+    expect: refused
+  - name: Arthur can't add a block to Edna's article
+    as: staff.author
+    insert: { article_id: 2, component: related_articles_block, position: 2 }
+    expect: refused

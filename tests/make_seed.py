@@ -14,6 +14,7 @@ SEED = ROOT / "agents" / "chunks" / "01-content-lists" / "seed"
 SEED_04 = ROOT / "agents" / "chunks" / "04-components" / "seed"
 SEED_05 = ROOT / "agents" / "chunks" / "05-dynamic-zones" / "seed"
 SEED_07 = ROOT / "agents" / "chunks" / "07-translations" / "seed"
+SEED_09 = ROOT / "agents" / "chunks" / "09-editorial-roles" / "seed"
 OUT = ROOT / "tests" / "seed.sql"
 
 ORDER = [
@@ -87,6 +88,8 @@ lines = [
     "DELETE FROM translation;",
     "DELETE FROM locale_settings;",
     "DELETE FROM locale;",
+    "DELETE FROM admin_user_locale;",
+    "DELETE FROM admin_user_role;",
     "DELETE FROM admin_user;",
     "-- Locales (chunk 07): before the content rows, whose hooks read them.",
     *[f"INSERT INTO locale (code, name, created_at, updated_at) VALUES "
@@ -94,11 +97,16 @@ lines = [
       for r in json.loads((SEED_07 / "locale.json").read_text())],
     *[f"INSERT INTO locale_settings (id, default_locale) VALUES ({r['id']}, {lit(r['default_locale'])});"
       for r in json.loads((SEED_07 / "locale_settings.json").read_text())],
-    "-- Admin people. Passwords are set from the desktop (Admin users > Set password).",
-    "INSERT INTO admin_user (name, email, role, active) VALUES",
-    "  ('Tester Testing', 'admin@contrapi.local', 'super_admin', true),",
-    "  ('Edna Editor', 'editor@contrapi.local', 'editor', true),",
-    "  ('Arthur Author', 'author@contrapi.local', 'author', true);",
+    "-- Admin people (chunk 09: fixed ids, roles and languages in their own tables).",
+    "-- Passwords are set from the desktop (Admin users > Set password).",
+    *[f"INSERT INTO admin_user (id, name, email, active) VALUES "
+      f"({lit(r['id'])}, {lit(r['name'])}, {lit(r['email'])}, {lit(r['active'])});"
+      for r in json.loads((SEED_09 / "admin_user.json").read_text())],
+    *[f"INSERT INTO admin_user_role (user_id, role) VALUES ({lit(r['user_id'])}, {lit(r['role'])});"
+      for r in json.loads((SEED_09 / "admin_user_role.json").read_text())],
+    *[f"INSERT INTO admin_user_locale (user_id, locale_code) VALUES "
+      f"({lit(r['user_id'])}, {lit(r['locale_code'])});"
+      for r in json.loads((SEED_09 / "admin_user_locale.json").read_text())],
 ]
 for table in ORDER:
     rows = json.loads((SEED / f"{table}.json").read_text())
@@ -133,6 +141,16 @@ lines.append("END $$;")
 schema = (ROOT / "tests" / "schema.sql").read_text()
 start = schema.index("-- BACKFILL BEGIN")
 end = schema.index("-- BACKFILL END")
+lines.append(schema[start:end].rstrip())
+# Chunk 09: who created which seed entries (the import has nobody), then each component and block
+# row takes its entry row's owner and locale, by the statements tests/schema.sql runs.
+lines.append("-- owners: who created which seed entries (chunk 09, seed/content_owner.json)")
+for o in json.loads((SEED_09 / "content_owner.json").read_text())["owners"]:
+    loc = "locale IS NULL" if o["locale"] is None else f"locale = {lit(o['locale'])}"
+    lines.append(f"UPDATE {o['type']} SET created_by_id = {lit(o['created_by_id'])}, updated_by_id = {lit(o['updated_by_id'])} "
+                 f"WHERE document_id = {lit(o['document_id'])} AND {loc};")
+start = schema.index("-- STAMPS BEGIN")
+end = schema.index("-- STAMPS END")
 lines.append(schema[start:end].rstrip())
 # Chunk 07: a translation record for every seeded non-default draft (or only) row, translated
 # from en. Its stamp is the en tree's when the target was edited after it, else the target's own

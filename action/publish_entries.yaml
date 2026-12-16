@@ -14,6 +14,10 @@
 kind: script
 label: Publish
 icon: Send
+# Who may publish this record (chunk 09, the API's `$actions`; the body's check is what holds):
+# Super Admin; Editor or Reviewer within their languages; a Translator in theirs.
+# Spec: agents/chunks/09-editorial-roles/notes/hiding-actions-and-403.md
+when: 'session.roles.contains("super_admin") || ((session.roles.contains("editor") || session.roles.contains("reviewer")) && (row.locale == () || session.locales.len() == 0 || session.locales.contains(row.locale))) || (session.roles.contains("translator") && row.locale != () && session.locales.contains(row.locale))'
 atomic: true
 params:
   type: { type: string, label: Content type }
@@ -25,9 +29,11 @@ returns:
   components: { type: int }
 body: |
   import "content" as content;
-  // Who: Super Admin and Editor (Strapi's Author has no publish), and the desktop admin.
+  // Who (chunk 09): Super Admin; Editor and Reviewer (within their languages when they have
+  // any); a Translator in theirs; the desktop admin. Authors don't publish (Strapi's Author has
+  // no publish). Checked per language below, all or nothing. Reviewers run this under the
+  // editorial rule's exception (they write nothing else), so the check here is what holds.
   let desktop = session.is_desktop();
-  if !desktop && !content::may_publish(session.role) { fail("You may not publish entries"); }
   let t = args.type;
   if !content::is_type(t) { fail("Unknown content type"); }
   if !content::has_draft_and_publish(t) { fail(content::type_name(t) + " has no draft & publish"); }
@@ -42,7 +48,9 @@ body: |
   if sel.pairs.len() > 100 { fail("Publish at most 100 entries at once"); }
   if !desktop {
     for l in sel.locales {
-      if !content::may_publish_locale(session, l) { fail("You may not publish entries in " + content::locale_name(h, l)); }
+      if !content::may_publish_locale(session, l) {
+        fail(if l == () { "You may not publish entries" } else { "You may not publish entries in " + content::locale_name(h, l) });
+      }
     }
   }
   // Check every draft first: nothing is written while one of them breaks a rule.

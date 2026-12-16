@@ -1,5 +1,8 @@
 # yaml-language-server: $schema=./table-schema-1.json
-datasource: contrapi
+# The admin people (the session identity). Roles and languages are link tables (chunk 09: a
+# person holds several roles, rights add up); the sign-in copies both into the session.
+# Spec: agents/chunks/09-editorial-roles/notes/user-admin.md
+datasource: people
 title: Admin user
 columns:
   # Text ids (UUIDs): the session built-ins bind identity ids as text, and Postgres won't compare
@@ -9,8 +12,28 @@ columns:
   name: { type: string, flags: [title, mandatory, searchable] }
   email: { type: string, flags: [mandatory, searchable] }
   password_hash: { type: string, flags: [hidden] }
-  role:
-    type: string
-    enum: [super_admin, editor, author]
-    default: author
   active: { type: bool, default: true }
+  # "Author, Translator": the person's roles for the people page (display only).
+  role_names:
+    type: string
+    label: Roles
+    expr: 'sql::expr("(SELECT string_agg(CASE r.role WHEN ''super_admin'' THEN ''Super Admin'' ELSE initcap(r.role) END, '', '' ORDER BY array_position(ARRAY[''super_admin'',''editor'',''author'',''reviewer'',''translator''], r.role)) FROM admin_user_role r WHERE r.user_id = \"admin_user\".\"id\")")'
+  # "fr, es": the languages a translator (always) or an editor or reviewer (when set) works in.
+  locale_codes:
+    type: string
+    label: Languages
+    expr: 'sql::expr("(SELECT string_agg(l.locale_code, '', '' ORDER BY l.locale_code) FROM admin_user_locale l WHERE l.user_id = \"admin_user\".\"id\")")'
+  # The same as comma lists of codes, to prefill the Roles and languages dialog.
+  role_list:
+    type: string
+    label: Role codes
+    expr: 'sql::expr("(SELECT string_agg(r.role, '','' ORDER BY r.role) FROM admin_user_role r WHERE r.user_id = \"admin_user\".\"id\")")'
+  locale_list:
+    type: string
+    label: Language codes
+    expr: 'sql::expr("(SELECT string_agg(l.locale_code, '','' ORDER BY l.locale_code) FROM admin_user_locale l WHERE l.user_id = \"admin_user\".\"id\")")'
+references:
+  roles: { table: admin_user_role, kind: has_many, foreign_key: user_id }
+  languages: { table: admin_user_locale, kind: has_many, foreign_key: user_id }
+postgres:
+  listen: [admin_user, admin_user_role, admin_user_locale]

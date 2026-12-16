@@ -17,10 +17,10 @@ returns:
   id: { type: int }
 body: |
   import "content" as content;
+  // Who: Super Admin, Editor, Author (chunk 09: reviewers and translators start no new entries;
+  // the editorial rule checks the row too).
   let desktop = session.is_desktop();
-  if !desktop && !["super_admin", "editor", "author"].contains(session.role) {
-    fail("You may not create entries");
-  }
+  if !desktop && !content::may_create(session) { fail("You may not create entries"); }
   let t = args.type;
   if !content::is_type(t) { fail("Unknown content type"); }
   let values = if args.values == () { #{} } else { args.values };
