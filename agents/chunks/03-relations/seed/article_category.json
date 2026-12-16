@@ -1,0 +1,326 @@
+[
+  {
+    "id": "lnk_ac_001",
+    "article_id": 1,
+    "category_document_id": "f0hsc82gdj5yax2ukpvx394s",
+    "category_position": 1,
+    "article_position": 1,
+    "category_key": "f0hsc82gdj5yax2ukpvx394s:en:published",
+    "category_list_key": "f0hsc82gdj5yax2ukpvx394s:en:draft"
+  },
+  {
+    "id": "lnk_ac_013",
+    "article_id": 1,
+    "category_document_id": "z4u6wlz57c4oehmjenqmrl01",
+    "category_position": 2,
+    "article_position": 1,
+    "category_key": "z4u6wlz57c4oehmjenqmrl01:en:published",
+    "category_list_key": "z4u6wlz57c4oehmjenqmrl01:en:draft"
+  },
+  {
+    "id": "lnk_ac_003",
+    "article_id": 2,
+    "category_document_id": "f0hsc82gdj5yax2ukpvx394s",
+    "category_position": 1,
+    "article_position": 2,
+    "category_key": "f0hsc82gdj5yax2ukpvx394s:en:published",
+    "category_list_key": "f0hsc82gdj5yax2ukpvx394s:en:draft"
+  },
+  {
+    "id": "lnk_ac_004",
+    "article_id": 2,
+    "category_document_id": "fi5rtzu2jzqnmzvjg27w45pl",
+    "category_position": 2,
+    "article_position": 1,
+    "category_key": "fi5rtzu2jzqnmzvjg27w45pl:en:published",
+    "category_list_key": "fi5rtzu2jzqnmzvjg27w45pl:en:draft"
+  },
+  {
+    "id": "lnk_ac_016",
+    "article_id": 2,
+    "category_document_id": "c2kr9hc89hd4rzfunvih66ct",
+    "category_position": 3,
+    "article_position": 1,
+    "category_key": "c2kr9hc89hd4rzfunvih66ct:en:published",
+    "category_list_key": "c2kr9hc89hd4rzfunvih66ct:en:draft"
+  },
+  {
+    "id": "lnk_ac_005",
+    "article_id": 3,
+    "category_document_id": "q7b27x3sjh78ax8j0kpd165s",
+    "category_position": 1,
+    "article_position": 1,
+    "category_key": "q7b27x3sjh78ax8j0kpd165s:en:published",
+    "category_list_key": "q7b27x3sjh78ax8j0kpd165s:en:draft"
+  },
+  {
+    "id": "lnk_ac_006",
+    "article_id": 3,
+    "category_document_id": "f0hsc82gdj5yax2ukpvx394s",
+    "category_position": 2,
+    "article_position": 3,
+    "category_key": "f0hsc82gdj5yax2ukpvx394s:en:published",
+    "category_list_key": "f0hsc82gdj5yax2ukpvx394s:en:draft"
+  },
+  {
+    "id": "lnk_ac_014",
+    "article_id": 3,
+    "category_document_id": "z4u6wlz57c4oehmjenqmrl01",
+    "category_position": 3,
+    "article_position": 2,
+    "category_key": "z4u6wlz57c4oehmjenqmrl01:en:published",
+    "category_list_key": "z4u6wlz57c4oehmjenqmrl01:en:draft"
+  },
+  {
+    "id": "lnk_ac_022",
+    "article_id": 4,
+    "category_document_id": "f0hsc82gdj5yax2ukpvx394s",
+    "category_position": 1,
+    "article_position": 1,
+    "category_key": "f0hsc82gdj5yax2ukpvx394s:fr:published",
+    "category_list_key": "f0hsc82gdj5yax2ukpvx394s:fr:draft"
+  },
+  {
+    "id": "lnk_ac_028",
+    "article_id": 4,
+    "category_document_id": "uz0mtwi6x41374llbsdpf5x9",
+    "category_position": 2,
+    "article_position": 1,
+    "category_key": "uz0mtwi6x41374llbsdpf5x9:fr:published",
+    "category_list_key": "uz0mtwi6x41374llbsdpf5x9:fr:draft"
+  },
+  {
+    "id": "lnk_ac_034",
+    "article_id": 4,
+    "category_document_id": "z4u6wlz57c4oehmjenqmrl01",
+    "category_position": 3,
+    "article_position": 1,
+    "category_key": "z4u6wlz57c4oehmjenqmrl01:fr:published",
+    "category_list_key": "z4u6wlz57c4oehmjenqmrl01:fr:draft"
+  },
+  {
+    "id": "lnk_ac_026",
+    "article_id": 5,
+    "category_document_id": "f0hsc82gdj5yax2ukpvx394s",
+    "category_position": 1,
+    "article_position": 3,
+    "category_key": "f0hsc82gdj5yax2ukpvx394s:fr:published",
+    "category_list_key": "f0hsc82gdj5yax2ukpvx394s:fr:draft"
+  },
+  {
+    "id": "lnk_ac_032",
+    "article_id": 5,
+    "category_document_id": "c2kr9hc89hd4rzfunvih66ct",
+    "category_position": 2,
+    "article_position": 1,
+    "category_key": "c2kr9hc89hd4rzfunvih66ct:fr:published",
+    "category_list_key": "c2kr9hc89hd4rzfunvih66ct:fr:draft"
+  },
+  {
+    "id": "lnk_ac_038",
+    "article_id": 5,
+    "category_document_id": "z4u6wlz57c4oehmjenqmrl01",
+    "category_position": 3,
+    "article_position": 3,
+    "category_key": "z4u6wlz57c4oehmjenqmrl01:fr:published",
+    "category_list_key": "z4u6wlz57c4oehmjenqmrl01:fr:draft"
+  },
+  {
+    "id": "lnk_ac_040",
+    "article_id": 5,
+    "category_document_id": "fi5rtzu2jzqnmzvjg27w45pl",
+    "category_position": 4,
+    "article_position": 1,
+    "category_key": "fi5rtzu2jzqnmzvjg27w45pl:fr:published",
+    "category_list_key": "fi5rtzu2jzqnmzvjg27w45pl:fr:draft"
+  },
+  {
+    "id": "lnk_ac_020",
+    "article_id": 6,
+    "category_document_id": "q7b27x3sjh78ax8j0kpd165s",
+    "category_position": 1,
+    "article_position": 1,
+    "category_key": "q7b27x3sjh78ax8j0kpd165s:fr:published",
+    "category_list_key": "q7b27x3sjh78ax8j0kpd165s:fr:draft"
+  },
+  {
+    "id": "lnk_ac_024",
+    "article_id": 6,
+    "category_document_id": "f0hsc82gdj5yax2ukpvx394s",
+    "category_position": 2,
+    "article_position": 2,
+    "category_key": "f0hsc82gdj5yax2ukpvx394s:fr:published",
+    "category_list_key": "f0hsc82gdj5yax2ukpvx394s:fr:draft"
+  },
+  {
+    "id": "lnk_ac_030",
+    "article_id": 6,
+    "category_document_id": "uz0mtwi6x41374llbsdpf5x9",
+    "category_position": 3,
+    "article_position": 2,
+    "category_key": "uz0mtwi6x41374llbsdpf5x9:fr:published",
+    "category_list_key": "uz0mtwi6x41374llbsdpf5x9:fr:draft"
+  },
+  {
+    "id": "lnk_ac_036",
+    "article_id": 6,
+    "category_document_id": "z4u6wlz57c4oehmjenqmrl01",
+    "category_position": 4,
+    "article_position": 2,
+    "category_key": "z4u6wlz57c4oehmjenqmrl01:fr:published",
+    "category_list_key": "z4u6wlz57c4oehmjenqmrl01:fr:draft"
+  },
+  {
+    "id": "lnk_ac_021",
+    "article_id": 7,
+    "category_document_id": "q7b27x3sjh78ax8j0kpd165s",
+    "category_position": 1,
+    "article_position": 1,
+    "category_key": "q7b27x3sjh78ax8j0kpd165s:fr:published",
+    "category_list_key": "q7b27x3sjh78ax8j0kpd165s:fr:published"
+  },
+  {
+    "id": "lnk_ac_025",
+    "article_id": 7,
+    "category_document_id": "f0hsc82gdj5yax2ukpvx394s",
+    "category_position": 2,
+    "article_position": 2,
+    "category_key": "f0hsc82gdj5yax2ukpvx394s:fr:published",
+    "category_list_key": "f0hsc82gdj5yax2ukpvx394s:fr:published"
+  },
+  {
+    "id": "lnk_ac_031",
+    "article_id": 7,
+    "category_document_id": "uz0mtwi6x41374llbsdpf5x9",
+    "category_position": 3,
+    "article_position": 2,
+    "category_key": "uz0mtwi6x41374llbsdpf5x9:fr:published",
+    "category_list_key": "uz0mtwi6x41374llbsdpf5x9:fr:published"
+  },
+  {
+    "id": "lnk_ac_037",
+    "article_id": 7,
+    "category_document_id": "z4u6wlz57c4oehmjenqmrl01",
+    "category_position": 4,
+    "article_position": 2,
+    "category_key": "z4u6wlz57c4oehmjenqmrl01:fr:published",
+    "category_list_key": "z4u6wlz57c4oehmjenqmrl01:fr:published"
+  },
+  {
+    "id": "lnk_ac_023",
+    "article_id": 8,
+    "category_document_id": "f0hsc82gdj5yax2ukpvx394s",
+    "category_position": 1,
+    "article_position": 1,
+    "category_key": "f0hsc82gdj5yax2ukpvx394s:fr:published",
+    "category_list_key": "f0hsc82gdj5yax2ukpvx394s:fr:published"
+  },
+  {
+    "id": "lnk_ac_029",
+    "article_id": 8,
+    "category_document_id": "uz0mtwi6x41374llbsdpf5x9",
+    "category_position": 2,
+    "article_position": 1,
+    "category_key": "uz0mtwi6x41374llbsdpf5x9:fr:published",
+    "category_list_key": "uz0mtwi6x41374llbsdpf5x9:fr:published"
+  },
+  {
+    "id": "lnk_ac_035",
+    "article_id": 8,
+    "category_document_id": "z4u6wlz57c4oehmjenqmrl01",
+    "category_position": 3,
+    "article_position": 1,
+    "category_key": "z4u6wlz57c4oehmjenqmrl01:fr:published",
+    "category_list_key": "z4u6wlz57c4oehmjenqmrl01:fr:published"
+  },
+  {
+    "id": "lnk_ac_017",
+    "article_id": 9,
+    "category_document_id": "q7b27x3sjh78ax8j0kpd165s",
+    "category_position": 1,
+    "article_position": 1,
+    "category_key": "q7b27x3sjh78ax8j0kpd165s:en:published",
+    "category_list_key": "q7b27x3sjh78ax8j0kpd165s:en:published"
+  },
+  {
+    "id": "lnk_ac_018",
+    "article_id": 9,
+    "category_document_id": "f0hsc82gdj5yax2ukpvx394s",
+    "category_position": 2,
+    "article_position": 2,
+    "category_key": "f0hsc82gdj5yax2ukpvx394s:en:published",
+    "category_list_key": "f0hsc82gdj5yax2ukpvx394s:en:published"
+  },
+  {
+    "id": "lnk_ac_019",
+    "article_id": 9,
+    "category_document_id": "z4u6wlz57c4oehmjenqmrl01",
+    "category_position": 3,
+    "article_position": 1,
+    "category_key": "z4u6wlz57c4oehmjenqmrl01:en:published",
+    "category_list_key": "z4u6wlz57c4oehmjenqmrl01:en:published"
+  },
+  {
+    "id": "lnk_ac_027",
+    "article_id": 10,
+    "category_document_id": "f0hsc82gdj5yax2ukpvx394s",
+    "category_position": 1,
+    "article_position": 3,
+    "category_key": "f0hsc82gdj5yax2ukpvx394s:fr:published",
+    "category_list_key": "f0hsc82gdj5yax2ukpvx394s:fr:published"
+  },
+  {
+    "id": "lnk_ac_033",
+    "article_id": 10,
+    "category_document_id": "c2kr9hc89hd4rzfunvih66ct",
+    "category_position": 2,
+    "article_position": 1,
+    "category_key": "c2kr9hc89hd4rzfunvih66ct:fr:published",
+    "category_list_key": "c2kr9hc89hd4rzfunvih66ct:fr:published"
+  },
+  {
+    "id": "lnk_ac_039",
+    "article_id": 10,
+    "category_document_id": "z4u6wlz57c4oehmjenqmrl01",
+    "category_position": 3,
+    "article_position": 3,
+    "category_key": "z4u6wlz57c4oehmjenqmrl01:fr:published",
+    "category_list_key": "z4u6wlz57c4oehmjenqmrl01:fr:published"
+  },
+  {
+    "id": "lnk_ac_041",
+    "article_id": 10,
+    "category_document_id": "fi5rtzu2jzqnmzvjg27w45pl",
+    "category_position": 4,
+    "article_position": 1,
+    "category_key": "fi5rtzu2jzqnmzvjg27w45pl:fr:published",
+    "category_list_key": "fi5rtzu2jzqnmzvjg27w45pl:fr:published"
+  },
+  {
+    "id": "lnk_ac_042",
+    "article_id": 11,
+    "category_document_id": "f0hsc82gdj5yax2ukpvx394s",
+    "category_position": 1,
+    "article_position": 1,
+    "category_key": "f0hsc82gdj5yax2ukpvx394s:en:published",
+    "category_list_key": "f0hsc82gdj5yax2ukpvx394s:en:published"
+  },
+  {
+    "id": "lnk_ac_043",
+    "article_id": 11,
+    "category_document_id": "fi5rtzu2jzqnmzvjg27w45pl",
+    "category_position": 2,
+    "article_position": 1,
+    "category_key": "fi5rtzu2jzqnmzvjg27w45pl:en:published",
+    "category_list_key": "fi5rtzu2jzqnmzvjg27w45pl:en:published"
+  },
+  {
+    "id": "lnk_ac_044",
+    "article_id": 11,
+    "category_document_id": "c2kr9hc89hd4rzfunvih66ct",
+    "category_position": 3,
+    "article_position": 1,
+    "category_key": "c2kr9hc89hd4rzfunvih66ct:en:published",
+    "category_list_key": "c2kr9hc89hd4rzfunvih66ct:en:published"
+  }
+]
