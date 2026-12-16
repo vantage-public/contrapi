@@ -16,7 +16,7 @@ and is not endorsed by it.
 ## Run it
 
 1. Open this folder in Vantage. It starts the local Postgres from `composer.yaml` and asks for
-   the `local` profile's `SECRET_DB_URL` (see `.env.example`).
+   the `local` profile's `SECRET_POSTGRES_URL` (see `.env.example`).
 2. Build the database: `./ingress.sh <compose project> seed` loads `tests/schema.sql` and
    `tests/seed.sql` (generated from `agents/chunks/*/seed/*.json` by `tests/make_seed.py`).
    The schema includes change-notification triggers, so open lists update live.

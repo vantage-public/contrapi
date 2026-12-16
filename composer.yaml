@@ -1,4 +1,4 @@
-# Local development database for the `local` profile. ci and prod point SECRET_DB_URL elsewhere
+# Local development database for the `local` profile. ci and prod point SECRET_POSTGRES_URL elsewhere
 # (Kubernetes Postgres in production). Loopback-only port; the stock dev password never leaves
 # this machine. The app rewrites postgres:5432 to the published port while the stack runs.
 services:

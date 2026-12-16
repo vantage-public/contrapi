@@ -1,8 +1,8 @@
 # yaml-language-server: $schema=./datasource-schema-1.json
-# Contrapi content and admin people. The URL comes from the active profile's SECRET_DB_URL:
+# Contrapi content and admin people. The URL comes from the active profile's SECRET_POSTGRES_URL:
 # local = the composer Postgres (host `postgres:5432`, rewritten to the published port),
 # ci and prod = their own servers. Schema: tests/schema.sql, loaded by ingress.sh.
 type: postgres
 description: Contrapi content and admin people, on Postgres.
-url: ${secret.db_url}
+url: ${secret.postgres_url}
 notify: true

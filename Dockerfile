@@ -2,7 +2,7 @@
 # The `admin` API (api/admin.yaml) with its web frontend (web/admin/) on vantage-server.
 #   docker build --platform linux/amd64 -t contrapi .
 # Run it with VANTAGE_PROFILE (prod, ci) and the profile's keys as environment variables
-# (SECRET_DB_URL); no .env file goes into the image. Health: GET /v1/ready.
+# (SECRET_POSTGRES_URL); no .env file goes into the image. Health: GET /v1/ready.
 # The server matches the desktop app (1.20: sign_in's session.check_password, returns:); the web
 # builder matches the dev container that keeps web/admin/dist built (web_dev_status).
 ARG WEB_DEV=romaninsh/vantage-web-dev:1.16.6
