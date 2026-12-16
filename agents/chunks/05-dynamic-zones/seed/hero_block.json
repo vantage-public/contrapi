@@ -1,0 +1,30 @@
+[
+ {
+  "id": "hero_block:0000000000000001",
+  "block_id": "block:0000000000000001",
+  "position": 1,
+  "heading": "(Draft) Launch your content into orbit",
+  "sub_heading": "Deliver your web content at warp speed with LaunchPad."
+ },
+ {
+  "id": "hero_block:0000000000000002",
+  "block_id": "block:0000000000000021",
+  "position": 1,
+  "heading": "Lancez votre contenu en orbite",
+  "sub_heading": "Diffusez votre contenu Web à une vitesse fulgurante avec LaunchPad."
+ },
+ {
+  "id": "hero_block:0000000000000003",
+  "block_id": "block:0000000000000040",
+  "position": 1,
+  "heading": "Lancez votre contenu en orbite",
+  "sub_heading": "Diffusez votre contenu Web à une vitesse fulgurante avec LaunchPad."
+ },
+ {
+  "id": "hero_block:0000000000000004",
+  "block_id": "block:0000000000000047",
+  "position": 1,
+  "heading": "(Draft) Launch your content into orbit",
+  "sub_heading": "Deliver your web content at warp speed with LaunchPad."
+ }
+]

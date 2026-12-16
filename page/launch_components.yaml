@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every `launch` row (chunk 05), whichever entry it belongs to. The parent column is
+# a dropdown in Details; the hooks refuse a row that moves, has no parent or breaks a rule.
+title: Launches
+body:
+  - kind: binder
+    name: launch
+    observe: launch
+    params:
+      search: true
+      columns: [mission_number, title, description, launches_block_id, position, updated_at]
+      default_sort: { column: mission_number, direction: asc }

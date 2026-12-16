@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every `graph_top_item` row (chunk 05), whichever entry it belongs to. The parent column is
+# a dropdown in Details; the hooks refuse a row that moves, has no parent or breaks a rule.
+title: Top items
+body:
+  - kind: binder
+    name: graph_top_item
+    observe: graph_top_item
+    params:
+      search: true
+      columns: [number, text, graph_card_id, position, updated_at]
+      default_sort: { column: number, direction: asc }

@@ -1,5 +1,5 @@
 import { fieldErrorsOf, refusalText } from "./form";
-import type { FieldRule } from "./fields";
+import type { FieldRule, ZoneComponent } from "./fields";
 
 /*
  * The edit form's components (agents/chunks/04-components/notes/web-form.md, "Form state"):
@@ -23,6 +23,27 @@ export type ComponentRule = FieldRule & {
 };
 export const isComponentRule = (r: FieldRule): r is ComponentRule => r.kind === "component";
 
+/**
+ * A dynamic zone as describe_fields sends it (chunk 05): a list of `block` rows (`entity`,
+ * `column` = the owner column), each block's content one row of its component's entity
+ * (`block_id`). In the draft a zone is a list like a repeatable component's, whose rows are
+ * blocks; under each block hangs one single "component" list, the block's content.
+ */
+export type ZoneRule = FieldRule & {
+  kind: "dynamic_zone";
+  entity: string;
+  column: string;
+  components: ZoneComponent[];
+};
+export const isZoneRule = (r: FieldRule): r is ZoneRule => r.kind === "dynamic_zone";
+
+/** The block's content as a component field of the block (one row, `block_id`). */
+export const contentRule = (c: ZoneComponent): ComponentRule => ({
+  name: c.key, kind: "component", label: c.label, required: false, max_length: null, min_length: null,
+  target: null, default: null, hint: null, component: c.key, single: true, entity: c.entity,
+  column: "block_id", main_field: c.main_field,
+});
+
 /** What the draft needs of a row model: its id, its values, and the client's writes. */
 export type RowModel = {
   id: string;
@@ -37,6 +58,8 @@ export type Writer = {
   remove(model: RowModel): Promise<Result>;
   /** The rows of a child list, read fresh (for deleting a removed row's subtree). */
   children(entity: string, column: string, parentId: string): Promise<RowModel[]>;
+  /** A component table's rules when the form never loaded them (a collapsed block's content). */
+  rules?(table: string): Promise<FieldRule[] | null>;
 };
 
 export type NewRow = {
@@ -49,6 +72,11 @@ export type NewRow = {
   values: Record<string, unknown>;
   /** Set once Save created it, until the row arrives from the server. */
   savedId?: string;
+  /**
+   * Stands in for a block's missing content row (chunk 05): shown with empty fields, not a
+   * change by itself, written only once a field is set.
+   */
+  implicit?: boolean;
 };
 
 type LiveList = { table: string; entity: string; rows: RowModel[] };
@@ -121,8 +149,13 @@ export class ComponentDraft {
     if (changed) this.bump();
   }
 
+  /** Keys Save replaced with the server's ids (new:3 → block:…), for state kept by key. */
+  private adoptedAs = new Map<string, string>();
+  currentKey(key: string): string { return this.adoptedAs.get(key) ?? key; }
+
   private adopt(n: NewRow) {
     const id = n.savedId!;
+    this.adoptedAs.set(n.key, id);
     this.added.delete(n.key);
     for (const [k, keys] of this.order) this.order.set(k, keys.map((x) => (x === n.key ? id : x)));
     for (const c of this.added.values()) if (c.parentKey === n.key) c.parentKey = id;
@@ -153,7 +186,7 @@ export class ComponentDraft {
 
   isNew(key: string) { return this.added.has(key); }
   /** A new row Save hasn't written yet. */
-  isUnsaved(key: string) { const n = this.added.get(key); return Boolean(n && !n.savedId); }
+  isUnsaved(key: string) { const n = this.added.get(key); return Boolean(n && !n.savedId && !n.implicit); }
   /** Whether a list has loaded from the server (or was given rows). */
   isLoaded(lk: string) { return this.live.has(lk); }
 
@@ -171,7 +204,7 @@ export class ComponentDraft {
   open(lk: string) { return this.openItem.get(lk) ?? null; }
 
   get isDirty(): boolean {
-    if (this.added.size > 0 && [...this.added.values()].some((n) => !n.savedId)) return true;
+    if ([...this.added.values()].some((n) => !n.savedId && !n.implicit)) return true;
     if (this.edits.size > 0 || this.removed.size > 0) return true;
     for (const lk of this.touched) if (this.positionChanges(lk).length > 0) return true;
     return false;
@@ -197,7 +230,7 @@ export class ComponentDraft {
 
   set(key: string, field: string, v: unknown) {
     const n = this.added.get(key);
-    if (n) n.values = { ...n.values, [field]: v };
+    if (n) { n.values = { ...n.values, [field]: v }; n.implicit = false; }
     else {
       const m = this.model(key);
       const e = { ...(this.edits.get(key) ?? {}) };
@@ -276,6 +309,97 @@ export class ComponentDraft {
     this.errors.clear();
     this.listErrors.clear();
     this.bump();
+  }
+
+  /* ---------------------------------------------------------------- dynamic zones (chunk 05) */
+
+  /** The components the zones on screen allow, by key (for a block's content rule). */
+  private zoneComponents = new Map<string, ZoneComponent>();
+
+  /** Makes a zone's components known (the zone field does this as it renders). */
+  registerZone(rule: ZoneRule) {
+    for (const c of rule.components) this.zoneComponents.set(c.key, c);
+  }
+
+  /** What a block (its key) holds: its component's key, or null. */
+  blockComponent(key: string): string | null {
+    const v = this.value(key, "component");
+    return typeof v === "string" ? v : null;
+  }
+
+  /** The content rule of a block's component, once its zone is known. */
+  blockContentRule(component: string | null): ComponentRule | null {
+    const c = component ? this.zoneComponents.get(component) : undefined;
+    return c ? contentRule(c) : null;
+  }
+
+  /**
+   * A new block of `component` in the zone, at screen position `at` (the end by default), with
+   * its content row (defaults set). The zone is numbered again at Save, so the blocks below it
+   * move down. Returns the block's key.
+   */
+  addBlock(parentKey: string, zone: ZoneRule, component: string, at?: number): string {
+    this.registerZone(zone);
+    const key = `new:${++this.seq}`;
+    const lk = listKey(parentKey, zone.name);
+    const before = this.keys(lk);
+    this.added.set(key, { key, table: "block", entity: zone.entity, column: zone.column, field: zone.name, parentKey, values: { component } });
+    const order = [...before];
+    order.splice(at === undefined ? order.length : Math.max(0, Math.min(at, order.length)), 0, key);
+    this.order.set(lk, order);
+    this.touched.add(lk);
+    this.listErrors.delete(lk);
+    const content = this.blockContentRule(component);
+    if (content) this.add(key, content);
+    else this.bump();
+    return key;
+  }
+
+  /**
+   * A saved block whose content row isn't there (an insert that failed): its fields show empty
+   * and the row is inserted once one is set (`implicit`).
+   */
+  ensureContent(blockKey: string) {
+    const content = this.blockContentRule(this.blockComponent(blockKey));
+    if (!content) return;
+    const lk = listKey(blockKey, content.name);
+    if (!this.isLoaded(lk) || this.keys(lk).length > 0) return;
+    const key = `new:${++this.seq}`;
+    const values: Record<string, unknown> = {};
+    for (const r of this.rulesOf(content.component) ?? []) {
+      if (r.kind !== "component" && r.default !== null && r.default !== undefined) values[r.name] = r.default;
+    }
+    this.added.set(key, { key, table: content.component, entity: content.entity, column: content.column, field: content.name, parentKey: blockKey, values, implicit: true });
+    this.bump();
+  }
+
+  /** The key of a block's content row on screen, or null. */
+  blockContentKey(blockKey: string): string | null {
+    const content = this.blockContentRule(this.blockComponent(blockKey));
+    return content ? this.keys(listKey(blockKey, content.name))[0] ?? null : null;
+  }
+
+  /** Whether a row or anything under it has an error (a block opens on a refused save). */
+  hasErrorUnder(key: string): boolean {
+    if (this.hasError(key)) return true;
+    const parentOf = (lk: string) => lk.slice(0, lk.lastIndexOf("::"));
+    for (const [lk, l] of this.live) {
+      if (parentOf(lk) !== key) continue;
+      for (const r of l.rows) if (this.hasErrorUnder(r.id)) return true;
+      if (this.listErrors.has(lk)) return true;
+    }
+    for (const n of this.added.values()) if (n.parentKey === key && this.hasErrorUnder(n.key)) return true;
+    return false;
+  }
+
+  /** The component fields of a row: a block has one, its content; others from their rules. */
+  private async childRules(table: string, row: RowModel, w: Writer): Promise<ComponentRule[]> {
+    if (table === "block") {
+      const c = this.blockContentRule(typeof row.component === "string" ? row.component : null);
+      return c ? [c] : [];
+    }
+    const rules = this.rulesOf(table) ?? (await w.rules?.(table)) ?? [];
+    return rules.filter(isComponentRule);
   }
 
   /* ---------------------------------------------------------------- checking and saving */
@@ -358,7 +482,7 @@ export class ComponentDraft {
       if (n) return n.savedId;
       return this.removed.has(pk) ? undefined : pk;
     };
-    let pending = [...this.added.values()].filter((n) => !n.savedId);
+    let pending = [...this.added.values()].filter((n) => !n.savedId && !n.implicit);
     for (;;) {
       const ready = pending.filter((n) => parentId(n.parentKey) !== undefined);
       if (ready.length === 0) break;
@@ -409,7 +533,7 @@ export class ComponentDraft {
     const levels: { row: RowModel; key: string; lk: string }[][] = [];
     const collect = async (row: RowModel, table: string, depth: number, key: string, lk: string) => {
       (levels[depth] ??= []).push({ row, key, lk });
-      for (const cr of (this.rulesOf(table) ?? []).filter(isComponentRule)) {
+      for (const cr of await this.childRules(table, row, w)) {
         for (const child of await w.children(cr.entity, cr.column, row.id)) await collect(child, cr.component, depth + 1, key, lk);
       }
     };
@@ -434,7 +558,7 @@ export class ComponentDraft {
 
     // A list is numbered again only while something in it is still unsaved.
     for (const lk of [...this.touched]) {
-      const unsaved = this.keys(lk).some((k) => this.added.get(k) && !this.added.get(k)!.savedId)
+      const unsaved = this.keys(lk).some((k) => this.isUnsaved(k))
         || [...this.removed.values()].some((r) => r.lk === lk);
       if (!unsaved) this.touched.delete(lk);
     }

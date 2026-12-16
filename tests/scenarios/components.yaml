@@ -395,15 +395,17 @@ scenarios:
           - table("person").where("testimonial_id", result.id).first().firstname == "Jane"
 
   # ---------------------------------------------------------------- publish (chunk 06)
+  # publish_entries is one action for one or several documents (agents/chunks/06-draft-publish/
+  # notes/publish.md); more publish scenarios are in draft-publish.yaml.
   publish-carries-components:
-    skip: "chunk 06 builds publish_entry; remove this skip there (entries.md, 'Publish')"
+    skip: "chunk 06 builds publish_entries; remove this skip there (06 notes/publish.md)"
     session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
     clock: 2026-02-01T10:00:00Z
     steps:
       - step: Publishing Starter replaces the published row's CTA and perks with copies of the draft's
         do:
-          action: publish_entry
-          args: { type: plan, document_id: doc0planstarter000000000, locale: en }
+          action: publish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: en }
         assert:
           - starter_pub_perks.count() == 3
           - table("perk").where("plan_perks_id", 2).where("position", 3).first().text == "Mission control"
@@ -412,17 +414,17 @@ scenarios:
           - starter_perks.count() == 3
 
   publish-requires-component-fields:
-    skip: "chunk 06 builds publish_entry; remove this skip there"
+    skip: "chunk 06 builds publish_entries; remove this skip there"
     session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
     steps:
       - step: The global draft's SEO has no meta title; publishing it is refused
         do: |
           table("seo").patch("seo_t_01", #{ meta_title: () });
-          actions.publish_entry(#{ type: "global", document_id: "doc0global00000000000000", locale: "en" })
+          actions.publish_entries(#{ type: "global", document_ids: ["doc0global00000000000000"], locale: "en" })
         fails: "Meta title is required"
 
   modified-by-components:
-    skip: "Q3: whether a component-only change makes the entry Modified; chunk 06 builds the status"
+    skip: "Answered (04 Q3): status reads the entry and its trees; it is a computed read, checked live, not in scenario tests (agents/chunks/06-draft-publish/notes/status.md)"
     steps:
       - step: placeholder
         assert:

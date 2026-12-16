@@ -11,6 +11,7 @@ columns:
   footer_internal_links_id: { type: string, label: Footer (internal links), references: { table: footer, kind: has_one, name: footer_internal_links } }
   footer_policy_links_id: { type: string, label: Footer (policy links), references: { table: footer, kind: has_one, name: footer_policy_links } }
   footer_social_media_links_id: { type: string, label: Footer (social media links), references: { table: footer, kind: has_one, name: footer_social_media_links } }
+  social_icon_link_id: { type: string, label: Social icon link, references: { table: social_icon_link, kind: has_one, name: social_icon_link } }
   position: { type: int, label: Position }
   text: { type: string, flags: [title, searchable], label: Text }
   url: { type: string, flags: [searchable], label: URL }

@@ -36,6 +36,8 @@ references:
   translations: { table: product_page, kind: has_many, keys: { document_id: document_id } }
   # Component fields (chunk 04): the component rows whose parent column is this row's id.
   seo: { table: seo, kind: has_many, foreign_key: product_page_id }
+  # Dynamic zone (chunk 05): its blocks, ordered by `position` (the block table, storage.md).
+  dynamic_zone: { table: block, kind: has_many, foreign_key: product_page_id }
 # Every writer (web saves, actions, the desktop, scripts): ids, stamps and the field rules,
 # in lib/content.rhai (agents/chunks/02-edit-view/notes/save-and-create.md, validation.md).
 hook:

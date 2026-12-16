@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ComponentDraft, ROOT, listKey, type ComponentRule, type RowModel, type Writer } from "../src/components/edit/componentDraft";
+import { ComponentDraft, ROOT, listKey, type ComponentRule, type RowModel, type Writer, type ZoneRule } from "../src/components/edit/componentDraft";
 import type { FieldRule } from "../src/components/edit/fields";
 
 /* The component form state and its Save (agents/chunks/04-components/notes/web-form.md). */
@@ -170,6 +170,97 @@ describe("component draft", () => {
     d.revert();
     expect(d.keys(listKey(ROOT, "cta"))).toEqual([]);
     expect(d.isDirty).toBe(false);
+  });
+
+  /* ---------------------------------------------------------------- dynamic zones (chunk 05, web-zone.md) */
+
+  const zc = (key: string, label: string) => ({ key, label, icon: "List", category: "Dynamic zone", entity: `${key}s`, main_field: "heading" });
+  const ZONE: ZoneRule = {
+    ...f("dynamic_zone", "dynamic_zone", "Dynamic zone", { max_length: null }), kind: "dynamic_zone", entity: "blocks", column: "page_id",
+    components: [zc("hero_block", "Hero"), zc("features_block", "Features"), zc("cta_block", "CTA"), zc("faq_block", "FAQ")],
+  };
+  const zlk = listKey(ROOT, "dynamic_zone");
+  const home = () => {
+    const d = draft();
+    d.registerZone(ZONE);
+    d.setLive(zlk, "block", "blocks", [
+      { id: "b1", position: 1, component: "hero_block" }, { id: "b2", position: 2, component: "features_block" }, { id: "b3", position: 3, component: "cta_block" },
+    ]);
+    d.setLive(listKey("b1", "hero_block"), "hero_block", "hero_blocks", [{ id: "h1", block_id: "b1", position: 1, heading: "Launch" }]);
+    d.setLive(listKey("b2", "features_block"), "features_block", "features_blocks", [{ id: "f1", block_id: "b2", position: 1, heading: "Features" }]);
+    d.setLive(listKey("b3", "cta_block"), "cta_block", "cta_blocks", [{ id: "c1", block_id: "b3", position: 1, heading: "Go" }]);
+    return d;
+  };
+
+  it("adding a block writes the block with its final position, then its content under the new block", async () => {
+    const d = home();
+    const k = d.addBlock(ROOT, ZONE, "faq_block");
+    expect(d.keys(zlk)).toEqual(["b1", "b2", "b3", k]);
+    expect(d.blockContentKey(k)).not.toBeNull();
+    d.set(d.blockContentKey(k)!, "heading", "Questions");
+    const { w, log } = recorder();
+    expect(await d.save("1", w)).toMatchObject({ ok: true, wrote: 2 });
+    expect(log).toEqual([
+      `create blocks {"component":"faq_block","page_id":1,"position":4}`,
+      `create faq_blocks {"heading":"Questions","block_id":"blocks:1","position":1}`,
+    ]);
+  });
+
+  it("add component above: the new block takes the place, the blocks below are renumbered", async () => {
+    const d = home();
+    d.addBlock(ROOT, ZONE, "faq_block", 1);
+    const { w, log } = recorder();
+    await d.save("1", w);
+    expect(log.sort()).toEqual([
+      `create blocks {"component":"faq_block","page_id":1,"position":2}`,
+      `create faq_blocks {"block_id":"blocks:1","position":1}`,
+      `patch b2 {"position":3}`,
+      `patch b3 {"position":4}`,
+    ].sort());
+  });
+
+  it("a reorder across types patches only the blocks, not their contents", async () => {
+    const d = home();
+    d.move(zlk, 2, 0);
+    expect(d.isDirty).toBe(true);
+    const { w, log } = recorder();
+    await d.save("1", w);
+    expect(log.sort()).toEqual([`patch b1 {"position":2}`, `patch b2 {"position":3}`, `patch b3 {"position":1}`]);
+  });
+
+  it("deleting a block deletes its content's children, its content, then the block", async () => {
+    const d = home();
+    d.remove("b2");
+    expect(d.keys(zlk)).toEqual(["b1", "b3"]);
+    const { w, log } = recorder(() => null, { "block_id=b2": [{ id: "f1", position: 1 }] });
+    await d.save("1", w);
+    // Patches go before deletes (web-zone.md, "Save"); the deletes go children first.
+    expect(log).toEqual([`patch b3 {"position":2}`, "delete f1", "delete b2"]);
+  });
+
+  it("a block whose content row is missing shows empty fields, is no change, and is written once edited", async () => {
+    const d = home();
+    d.setLive(listKey("b3", "cta_block"), "cta_block", "cta_blocks", []);
+    d.ensureContent("b3");
+    const ck = d.blockContentKey("b3");
+    expect(ck).not.toBeNull();
+    expect(d.isDirty).toBe(false);
+    d.set(ck!, "heading", "Ready?");
+    expect(d.isDirty).toBe(true);
+    const { w, log } = recorder();
+    await d.save("1", w);
+    expect(log).toEqual([`create cta_blocks {"heading":"Ready?","block_id":"b3","position":1}`]);
+  });
+
+  it("a refused block insert marks the block (it opens) and keeps it unsaved", async () => {
+    const d = home();
+    const k = d.addBlock(ROOT, ZONE, "hero_block");
+    const { w } = recorder((v) => (v.component === "hero_block" ? "Hero isn't one of this dynamic zone's components (hook_refused: block, hook: validate)" : null));
+    const out = await d.save("1", w);
+    expect(out.ok).toBe(false);
+    expect(d.errorsOf(k)).toEqual({ "": "Hero isn't one of this dynamic zone's components" });
+    expect(d.hasErrorUnder(k)).toBe(true);
+    expect(d.isDirty).toBe(true);
   });
 
   it("a saved row is adopted when the server sends it back", async () => {

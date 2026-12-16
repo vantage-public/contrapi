@@ -28,7 +28,7 @@ export function ComponentsProvider({ draft, readOnly = false, live = true, child
   return <DraftContext.Provider value={{ draft, readOnly, live }}>{children}</DraftContext.Provider>;
 }
 
-function useCtx(): Ctx {
+export function useCtx(): Ctx {
   const c = useContext(DraftContext);
   if (!c) throw new Error("component fields need a ComponentsProvider");
   // Re-render on every change of the draft.
@@ -45,6 +45,15 @@ const WAITING: Record<string, { name: string; label: string; kind: "relation" | 
   footer: [{ name: "logo", label: "Logo", kind: "relation", after: null }],
   seo: [{ name: "meta_image", label: "Meta image", kind: "media", after: "meta_description" }],
   person: [{ name: "image", label: "Image", kind: "media", after: "job" }],
+  // Inside dynamic-zone blocks (chunk 05): relations wait for 03, media for 08.
+  brands_block: [{ name: "logos", label: "Logos", kind: "relation", after: "sub_heading" }],
+  social_media_card: [{ name: "logos", label: "Logos", kind: "relation", after: "span" }],
+  faq_block: [{ name: "faqs", label: "FAQs", kind: "relation", after: "sub_heading" }],
+  pricing_block: [{ name: "plans", label: "Plans", kind: "relation", after: "sub_heading" }],
+  related_articles_block: [{ name: "articles", label: "Articles", kind: "relation", after: "sub_heading" }],
+  related_products_block: [{ name: "products", label: "Products", kind: "relation", after: "sub_heading" }],
+  testimonials_block: [{ name: "testimonials", label: "Testimonials", kind: "relation", after: "sub_heading" }],
+  social_icon_link: [{ name: "image", label: "Image", kind: "media", after: null }],
 };
 
 const span = (n: number) => ({ "--span": `span ${n} / span ${n}` }) as CSSProperties;
@@ -164,19 +173,18 @@ const headerOf = (draft: ComponentDraft, rule: ComponentRule, key: string) => {
  * Delete and a drag handle per row (pointer and keyboard), Move up / Move down below `md`,
  * "Add an entry" under the list.
  */
-export const RepeatableField = observer(({ rule, parentKey, loadable = false }: { rule: ComponentRule; parentKey: string; loadable?: boolean }) => {
-  const { draft, readOnly } = useCtx();
-  const lk = listKey(parentKey, rule.name);
-  const keys = draft.keys(lk);
-  const open = draft.open(lk);
+/**
+ * Reordering a list: pointer drag (the handle starts it, a row takes the drop) and the keyboard
+ * on the handle (Space or Enter grabs and drops, arrows move, Escape cancels), announced to
+ * screen readers. Shared by repeatable components and dynamic zones.
+ */
+export function useReorder(draft: ComponentDraft, lk: string, keys: string[], name: (key: string) => string,
+  readOnly: boolean, onGrab: () => void) {
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
   const [grab, setGrab] = useState<{ key: string; from: number } | null>(null);
   const [announce, setAnnounce] = useState("");
   const handles = useRef(new Map<string, HTMLButtonElement | null>());
-  const loading = loadable && !draft.isLoaded(lk) && keys.length === 0;
-  const listError = draft.listError(lk);
-  const name = (k: string) => headerOf(draft, rule, k) || "Item";
 
   // Keep the grabbed handle focused as it moves.
   useEffect(() => { if (grab) handles.current.get(grab.key)?.focus(); }, [grab, keys.join()]);
@@ -186,7 +194,7 @@ export const RepeatableField = observer(({ rule, parentKey, loadable = false }: 
     if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
       if (!grab) {
-        draft.setOpen(lk, null);
+        onGrab();
         setGrab({ key, from: index });
         setAnnounce(`${name(key)}, grabbed. Current position in list: ${index + 1}. Press up and down arrow to change position, Spacebar to drop, Escape to cancel.`);
       } else {
@@ -206,6 +214,19 @@ export const RepeatableField = observer(({ rule, parentKey, loadable = false }: 
       setAnnounce(`${name(key)}, dropped. Re-order cancelled.`);
     }
   };
+  return { dragFrom, setDragFrom, over, setOver, grab, setGrab, announce, handles, onHandleKey };
+}
+
+export const RepeatableField = observer(({ rule, parentKey, loadable = false }: { rule: ComponentRule; parentKey: string; loadable?: boolean }) => {
+  const { draft, readOnly } = useCtx();
+  const lk = listKey(parentKey, rule.name);
+  const keys = draft.keys(lk);
+  const open = draft.open(lk);
+  const loading = loadable && !draft.isLoaded(lk) && keys.length === 0;
+  const listError = draft.listError(lk);
+  const name = (k: string) => headerOf(draft, rule, k) || "Item";
+  const { dragFrom, setDragFrom, over, setOver, grab, setGrab, announce, handles, onHandleKey } =
+    useReorder(draft, lk, keys, name, readOnly, () => draft.setOpen(lk, null));
 
   return (
     <section className="flex flex-col gap-1" aria-label={rule.label}>

@@ -551,16 +551,76 @@ fn validate(type_key, t, record, stored, op, session) {
 // Helpers can't call table(): hooks and actions pass a map of table handles `h`
 // (`walk_tables()` → table(k)).
 
-// The component tables chunk 04 builds (05 appends its 24).
-fn component_types() { ["seo", "navbar", "footer", "link", "button", "perk", "person"] }
+// The component tables: chunk 04's seven, then chunk 05's `block` and the 24 tables that live
+// only inside dynamic zones (the 12 block components and the 12 nested under them).
+fn component_types() {
+    ["seo", "navbar", "footer", "link", "button", "perk", "person", "block"]
+        + block_components() + zone_nested_components()
+}
 fn is_component(k) { component_types().contains(k) }
 
 // Every table a walk from a component row to its entry may read.
 fn walk_tables() { types() + component_types() }
 
+// ---------------------------------------------------------------- dynamic zones (chunk 05)
+// Spec: agents/chunks/05-dynamic-zones/notes/storage.md. A zone is the `block` rows of its
+// owner (one owner column per zone type), ordered by `position` across component types; each
+// block's content is one row of its component's table, whose `block_id` is the block.
+
+// The 12 block components (LaunchPad's dynamic-zone category).
+fn block_components() {
+    ["hero_block", "cta_block", "features_block", "faq_block", "brands_block", "pricing_block",
+     "launches_block", "how_it_works_block", "testimonials_block", "related_articles_block",
+     "related_products_block", "form_section_block"]
+}
+fn is_block_component(k) { block_components().contains(k) }
+
+// The components nested under blocks only.
+fn zone_nested_components() {
+    ["globe_card", "ray_card", "graph_card", "social_media_card", "step", "launch", "form",
+     "section", "social_icon_link", "form_input", "graph_top_item", "ray_items"]
+}
+
+// The allowed components of a type's zone, in Strapi's order (the picker keeps it); [] when the
+// type has no zone.
+fn zone_components(t) {
+    if t == "page" {
+        ["hero_block", "features_block", "testimonials_block", "how_it_works_block", "brands_block",
+         "pricing_block", "launches_block", "cta_block", "form_section_block", "faq_block"]
+    } else if t == "blog_page" || t == "product_page" {
+        ["testimonials_block", "related_products_block", "related_articles_block", "pricing_block",
+         "launches_block", "how_it_works_block", "hero_block", "form_section_block", "features_block",
+         "faq_block", "cta_block", "brands_block"]
+    } else if t == "article" {
+        ["related_articles_block", "cta_block"]
+    } else if t == "product" {
+        ["related_products_block", "cta_block"]
+    } else { [] }
+}
+fn has_zone(t) { zone_components(t).len() > 0 }
+
+// Lucide icon of a block component (the picker's cards and the block headers).
+fn component_icon(k) {
+    let m = #{ hero_block: "LayoutTemplate", cta_block: "MousePointerClick", features_block: "List",
+               faq_block: "CircleHelp", brands_block: "List", pricing_block: "ShoppingCart",
+               launches_block: "Rocket", how_it_works_block: "CircleHelp", testimonials_block: "Smile",
+               related_articles_block: "List", related_products_block: "Layers",
+               form_section_block: "BookOpen" };
+    m[k]
+}
+
 fn component_label(k) {
     let m = #{ seo: "SEO", navbar: "Navbar", footer: "Footer", link: "Link", button: "Button",
-               perk: "Perk", person: "Person" };
+               perk: "Perk", person: "Person", block: "Block",
+               hero_block: "Hero", cta_block: "CTA", features_block: "Features", faq_block: "FAQ",
+               brands_block: "Brands", pricing_block: "Pricing", launches_block: "Launches",
+               how_it_works_block: "How it works", testimonials_block: "Testimonials",
+               related_articles_block: "Related articles", related_products_block: "Related products",
+               form_section_block: "Form next to section",
+               globe_card: "Globe card", ray_card: "Ray card", graph_card: "Graph card",
+               social_media_card: "Social media card", step: "Step", launch: "Launch", form: "Form",
+               section: "Section", social_icon_link: "Social icon link", form_input: "Input",
+               graph_top_item: "Top item", ray_items: "Ray items" };
     let l = m[k];
     if l == () { k } else { l }
 }
@@ -568,8 +628,13 @@ fn component_label(k) {
 // The API entity a component table is served as (api/admin.yaml).
 fn component_entity(k) {
     let m = #{ seo: "seos", navbar: "navbars", footer: "footers", link: "links", button: "buttons",
-               perk: "perks", person: "people" };
-    m[k]
+               perk: "perks", person: "people", block: "blocks",
+               globe_card: "globe_cards", ray_card: "ray_cards", graph_card: "graph_cards",
+               social_media_card: "social_media_cards", step: "steps", launch: "launches",
+               form: "forms", section: "sections", social_icon_link: "social_icon_links",
+               form_input: "form_inputs", graph_top_item: "graph_top_items", ray_items: "ray_items" };
+    let e = m[k];
+    if e == () && is_block_component(k) { k + "s" } else { e }
 }
 
 fn enum_field(name, label, values) {
@@ -620,42 +685,119 @@ fn component_fields(k) {
         list.push(field("firstname", "string", "First name"));
         list.push(field("lastname", "string", "Last name"));
         list.push(field("job", "string", "Job"));
+    } else if is_block_component(k) || k == "section" {
+        list.push(field("heading", "string", "Heading"));
+        list.push(field("sub_heading", "string", "Sub heading"));
+    } else if ["globe_card", "ray_card", "graph_card", "social_media_card"].contains(k) {
+        list.push(field("title", "string", "Title"));
+        list.push(field("description", "string", "Description"));
+        if k == "graph_card" { list.push(field("highlighted_text", "string", "Highlighted text")); }
+        list.push(enum_field("span", "Span", ["one", "two", "three"]));
+    } else if k == "step" {
+        list.push(field("title", "string", "Title"));
+        list.push(field("description", "string", "Description"));
+    } else if k == "launch" {
+        list.push(field("mission_number", "string", "Mission number"));
+        list.push(field("title", "string", "Title"));
+        list.push(field("description", "string", "Description"));
+    } else if k == "form_input" {
+        let t = enum_field("type", "Type", ["text", "email", "password", "submit", "textarea", "button",
+            "checkbox", "color", "date", "datetime-local", "file", "hidden", "image", "month", "number",
+            "radio", "range", "reset", "search", "tel", "time", "url", "week"]);
+        t["default"] = "text";
+        list.push(t);
+        list.push(field("name", "string", "Name"));
+        list.push(field("placeholder", "string", "Placeholder"));
+    } else if k == "graph_top_item" {
+        list.push(field("number", "string", "Number"));
+        list.push(field("text", "string", "Text"));
+    } else if k == "ray_items" {
+        list.push(field("item_1", "string", "Item 1"));
+        list.push(field("item_2", "string", "Item 2"));
+        list.push(field("item_3", "string", "Item 3"));
     }
     list
 }
 
 // The field a collapsed item shows as its header (Strapi's mainField), or ().
 fn main_field(k) {
+    if is_block_component(k) { return "heading"; }
     let m = #{ seo: "meta_title", footer: "description", link: "text", button: "text",
-               perk: "text", person: "firstname" };
+               perk: "text", person: "firstname", globe_card: "title", ray_card: "title",
+               graph_card: "title", social_media_card: "title", step: "title",
+               launch: "mission_number", form_input: "name", graph_top_item: "number",
+               ray_items: "item_1", section: "heading" };
     m[k]
 }
+
+// The columns copy_components copies: the fields, and a block's component.
+fn copy_columns(k) {
+    let cols = component_fields(k).map(|f| f.name);
+    if k == "block" { cols.push("component"); }
+    cols
+}
+
+// Blocks whose edit layout shows their nested components before their own fields.
+fn children_first(k) { ["hero_block", "form_section_block"].contains(k) }
 
 fn place(table, column, parent, field_name, label, single) {
     #{ table: table, column: column, parent: parent, field: field_name, label: label, single: single }
 }
 
 // Every place a component can live in, grouped by parent in its edit layout's order.
+// A zone is a place of `block` rows (one place per type with a zone).
+fn zone_place(t) { place("block", t + "_id", t, "dynamic_zone", "Dynamic zone", false) }
+
 fn all_places() {
-    [
+    let list = [
+        zone_place("article"),
         place("seo", "article_id", "article", "seo", "SEO", true),
+        zone_place("blog_page"),
         place("seo", "blog_page_id", "blog_page", "seo", "SEO", true),
         place("navbar", "global_id", "global", "navbar", "Navbar", true),
         place("footer", "global_id", "global", "footer", "Footer", true),
         place("seo", "global_id", "global", "seo", "SEO", true),
+        zone_place("page"),
         place("seo", "page_id", "page", "seo", "SEO", true),
         place("button", "plan_id", "plan", "cta", "CTA", true),
         place("perk", "plan_perks_id", "plan", "perks", "Perks", false),
         place("perk", "plan_additional_perks_id", "plan", "additional_perks", "Additional perks", false),
+        zone_place("product_page"),
         place("seo", "product_page_id", "product_page", "seo", "SEO", true),
         place("perk", "product_id", "product", "perks", "Perks", false),
+        zone_place("product"),
         place("person", "testimonial_id", "testimonial", "user", "User", true),
         place("link", "navbar_left_navbar_items_id", "navbar", "left_navbar_items", "Left navbar items", false),
         place("link", "navbar_right_navbar_items_id", "navbar", "right_navbar_items", "Right navbar items", false),
         place("link", "footer_internal_links_id", "footer", "internal_links", "Internal links", false),
         place("link", "footer_policy_links_id", "footer", "policy_links", "Policy links", false),
         place("link", "footer_social_media_links_id", "footer", "social_media_links", "Social media links", false)
-    ]
+    ];
+    // Each block's content: one row of its component's table.
+    for k in block_components() {
+        list.push(place(k, "block_id", "block", k, component_label(k), true));
+    }
+    // Inside blocks (chunk 05), in each parent's edit-layout order.
+    list += [
+        place("button", "hero_block_id", "hero_block", "ctas", "CTAs", false),
+        place("button", "cta_block_id", "cta_block", "ctas", "CTAs", false),
+        place("globe_card", "features_block_id", "features_block", "globe_card", "Globe card", true),
+        place("ray_card", "features_block_id", "features_block", "ray_card", "Ray card", true),
+        place("graph_card", "features_block_id", "features_block", "graph_card", "Graph card", true),
+        place("social_media_card", "features_block_id", "features_block", "social_media_card", "Social media card", true),
+        place("step", "how_it_works_block_id", "how_it_works_block", "steps", "Steps", false),
+        place("launch", "launches_block_id", "launches_block", "launches", "Launches", false),
+        place("form", "form_section_block_id", "form_section_block", "form", "Form", true),
+        place("section", "form_section_block_id", "form_section_block", "section", "Section", true),
+        place("social_icon_link", "form_section_block_id", "form_section_block", "social_media_icon_links", "Social media icon links", false),
+        place("form_input", "form_id", "form", "inputs", "Inputs", false),
+        place("person", "section_id", "section", "users", "Users", false),
+        place("link", "social_icon_link_id", "social_icon_link", "link", "Link", false),
+        place("graph_top_item", "graph_card_id", "graph_card", "top_items", "Top items", false),
+        place("ray_items", "ray_card_before_ray_items_id", "ray_card", "before_ray_items", "Before ray items", true),
+        place("ray_items", "ray_card_after_ray_items_id", "ray_card", "after_ray_items", "After ray items", true)
+    ];
+    list
 }
 
 // The places of a component table.
@@ -664,14 +806,42 @@ fn places(k) { all_places().filter(|p| p.table == k) }
 // The component fields of a content type or a component, in layout order.
 fn child_places(parent) { all_places().filter(|p| p.parent == parent) }
 
+// The child places a row can have rows in: all of child_places(k), except for a block, which
+// has rows only in its own component's table (one read instead of twelve).
+fn child_places_of(k, row) {
+    if k == "block" {
+        let c = if row == () { () } else { row.component };
+        return child_places("block").filter(|p| p.table == c);
+    }
+    child_places(k)
+}
+
 // The places a row fills (exactly one when it is valid).
 fn set_places(k, record) { places(k).filter(|p| record[p.column] != ()) }
 
 // The editable fields a form shows: the scalar fields, then one entry per component field
 // (for describe_fields; `fields(t)` itself stays the scalar fields the hooks and actions copy).
+// Chunk 05: a zone gives one field of kind `dynamic_zone` with its allowed components; a block
+// component whose layout starts with its nested components (children_first) lists them first.
 fn form_fields(t) {
     let list = if is_component(t) { component_fields(t) } else { fields(t) };
+    let nested = [];
     for p in child_places(t) {
+        if p.table == "block" {
+            let z = field(p.field, "dynamic_zone", p.label);
+            z.max_length = ();
+            z.entity = component_entity("block");
+            z.column = p.column;
+            let comps = [];
+            for k in zone_components(t) {
+                comps.push(#{ key: k, label: component_label(k), icon: component_icon(k),
+                              category: "Dynamic zone", entity: component_entity(k),
+                              main_field: main_field(k) });
+            }
+            z.components = comps;
+            nested.push(z);
+            continue;
+        }
         let f = field(p.field, "component", p.label);
         f.max_length = ();
         f.component = p.table;
@@ -679,9 +849,9 @@ fn form_fields(t) {
         f.entity = component_entity(p.table);
         f.column = p.column;
         f.main_field = main_field(p.table);
-        list.push(f);
+        nested.push(f);
     }
-    list
+    if children_first(t) { nested + list } else { list + nested }
 }
 
 // The first broken field rule of a component row, or (). `draft`: the entry is the draft of a
@@ -725,6 +895,9 @@ fn component_moved(k, changes, stored) {
         if p.column in changes && changes[p.column] != stored[p.column] {
             return "A component can't move; remove it and add a new one";
         }
+    }
+    if k == "block" && "component" in changes && changes.component != stored.component {
+        return "A block's component can't change; remove it and add another";
     }
     ()
 }
@@ -774,6 +947,21 @@ fn component_validate(k, h, record, stored, op, session) {
         return `A ${component_label(k)} must belong to exactly one entry or component`;
     }
     let p = set[0];
+    // A block names its component, one of its zone's (chunk 05).
+    if k == "block" {
+        let c = record.component;
+        if c == () || c == "" { return "Pick one component"; }
+        if !zone_components(p.parent).contains(c) {
+            return `${component_label(c)} isn't one of this dynamic zone's components`;
+        }
+    }
+    // A block's content row is of the block's own component.
+    if p.parent == "block" {
+        let b = h.block.get(record[p.column]);
+        if b != () && b.component != k {
+            return `This block holds a ${component_label(b.component)}, not a ${component_label(k)}`;
+        }
+    }
     if op == "insert" && p.single {
         let taken = h[k].where(p.column, as_parent_id(p.parent, record[p.column]));
         if record.id != () { taken = taken.where("id", "ne", record.id); }
@@ -790,7 +978,7 @@ fn component_validate(k, h, record, stored, op, session) {
 // The `before_delete` hook: children go first; a row whose entry is gone may always go
 // (cleanup after the entry was deleted); otherwise the entry's rules.
 fn component_delete_refusal(k, h, id, row, session) {
-    for cp in child_places(k) {
+    for cp in child_places_of(k, row) {
         if h[cp.table].where(cp.column, id).count() > 0 {
             return `Remove its ${cp.label.to_lower()} first`;
         }
@@ -804,16 +992,17 @@ fn component_delete_refusal(k, h, id, row, session) {
 // children. Each item: #{ table, id, column, parent, root, row }.
 fn component_tree(h, parent_type, parent_id) {
     let out = [];
-    let queue = [#{ table: parent_type, id: as_parent_id(parent_type, parent_id) }];
+    let queue = [#{ table: parent_type, id: as_parent_id(parent_type, parent_id), row: () }];
     let i = 0;
     while i < queue.len() {
         let node = queue[i];
         i += 1;
-        for cp in child_places(node.table) {
+        // A block reads only its own component's table (child_places_of).
+        for cp in child_places_of(node.table, node.row) {
             for r in h[cp.table].where(cp.column, node.id).sort("position").list() {
                 out.push(#{ table: cp.table, id: r.id, column: cp.column, parent: node.id,
                             root: i == 1, row: r });
-                queue.push(#{ table: cp.table, id: r.id });
+                queue.push(#{ table: cp.table, id: r.id, row: r });
             }
         }
     }
@@ -821,14 +1010,14 @@ fn component_tree(h, parent_type, parent_id) {
 }
 
 // Copies the component tree under `from_id` onto `to_id` (same parent columns, same positions,
-// fields only), parents before children. Returns how many rows it inserted. Used by
-// clone_entry (and chunk 06's publish).
+// fields only; a block's component too), parents before children. Returns how many rows it
+// inserted. Used by clone_entry (and chunk 06's publish).
 fn copy_components(h, parent_type, from_id, to_id) {
     let ids = #{};
     let n = 0;
     for c in component_tree(h, parent_type, from_id) {
         let rec = #{};
-        for f in component_fields(c.table) { rec[f.name] = c.row[f.name]; }
+        for col in copy_columns(c.table) { rec[col] = c.row[col]; }
         rec.position = c.row.position;
         rec[c.column] = if c.root { to_id } else { ids[c.parent.to_string()] };
         let nid = h[c.table].insert(rec);

@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One block of a dynamic zone: its owner (one column per zone, exactly one set), its place in
+# the zone across component types (`position`) and its component (the table holding its content,
+# one row whose block_id is this block). Only the has_many its `component` names has a row.
+# Spec: agents/chunks/05-dynamic-zones/notes/storage.md; fields: agents/chunks/04-components/notes/storage.md
+datasource: contrapi
+title: Block
+columns:
+  id: { type: string, flags: [id, auto] }
+  page_id: { type: int, label: Page, references: { table: page, kind: has_one, name: page } }
+  article_id: { type: int, label: Article, references: { table: article, kind: has_one, name: article } }
+  product_id: { type: int, label: Product, references: { table: product, kind: has_one, name: product } }
+  blog_page_id: { type: int, label: Blog page, references: { table: blog_page, kind: has_one, name: blog_page } }
+  product_page_id: { type: int, label: Product page, references: { table: product_page, kind: has_one, name: product_page } }
+  component: { type: string, flags: [title], enum: [hero_block, cta_block, features_block, faq_block, brands_block, pricing_block, launches_block, how_it_works_block, testimonials_block, related_articles_block, related_products_block, form_section_block], label: Component }
+  position: { type: int, label: Position }
+  updated_at: { type: timestamp, label: Updated }
+references:
+  hero_block: { table: hero_block, kind: has_many, foreign_key: block_id }
+  cta_block: { table: cta_block, kind: has_many, foreign_key: block_id }
+  features_block: { table: features_block, kind: has_many, foreign_key: block_id }
+  faq_block: { table: faq_block, kind: has_many, foreign_key: block_id }
+  brands_block: { table: brands_block, kind: has_many, foreign_key: block_id }
+  pricing_block: { table: pricing_block, kind: has_many, foreign_key: block_id }
+  launches_block: { table: launches_block, kind: has_many, foreign_key: block_id }
+  how_it_works_block: { table: how_it_works_block, kind: has_many, foreign_key: block_id }
+  testimonials_block: { table: testimonials_block, kind: has_many, foreign_key: block_id }
+  related_articles_block: { table: related_articles_block, kind: has_many, foreign_key: block_id }
+  related_products_block: { table: related_products_block, kind: has_many, foreign_key: block_id }
+  form_section_block: { table: form_section_block, kind: has_many, foreign_key: block_id }
+# Every writer (web saves, actions, the desktop, scripts) passes these rules, in
+# lib/content.rhai (agents/chunks/05-dynamic-zones/notes/storage.md, "Hooks").
+hook:
+  normalise: |
+    import "content" as content;
+    content::component_normalise("block", record, stored, op, now())
+  before_insert: |
+    import "content" as content;
+    content::with_position("block", table("block"), record)
+  before_patch: |
+    import "content" as content;
+    let refusal = content::component_moved("block", patch, stored);
+    if refusal != () { throw refusal; }
+    patch
+  validate: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_validate("block", h, record, stored, op, session);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_delete_refusal("block", h, id, row, session);
+    if refusal != () { throw refusal; }
