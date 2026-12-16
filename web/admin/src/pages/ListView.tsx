@@ -1,13 +1,12 @@
 import { observer, useCount, useWindow } from "@vantage-ui/client/react";
 import { ArrowDown, ArrowUp, FileX, Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Navigate, useParams, useSearchParams } from "react-router";
-import { findType, type ContentType, type ListColumn } from "../contentTypes";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
+import { createPath, editPath, findType, type ContentType, type ListColumn } from "../contentTypes";
 import { entityOf, useDb, type ContentRow } from "../db";
-import { applyFilters, filterFields, parseFilters, serializeFilters } from "../filters";
+import { listQuery, serializeFilters } from "../filters";
 import { formatValue, fullDate, relativeDate } from "../format";
 import { ColumnsMenu, LocaleChips, LocalePicker, PAGE_SIZES, PageSizeSelect, Pager, StatusBadge, Tip } from "../components/ui";
-import { EntryPreview } from "../components/EntryPreview";
 import { FiltersPopover } from "../components/FiltersPopover";
 import { RowMenu } from "../components/RowMenu";
 import { DeleteDialog, type DeleteRequest } from "../components/DeleteDialog";
@@ -64,15 +63,11 @@ export function ListView() {
 const ListScreen = observer(({ t }: { t: ContentType }) => {
   const db = useDb();
   const [params, setParams] = useSearchParams();
-  const locale = params.get("locale") ?? "en";
+  const navigate = useNavigate();
+  const { locale, sortCol, sortDir, q, fields, filters, where } = listQuery(t, params);
   const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
   const pageSizeParam = Number(params.get("pageSize") ?? 10);
   const pageSize = PAGE_SIZES.includes(pageSizeParam) ? pageSizeParam : 10;
-  const [sortCol, sortDirRaw] = (params.get("sort") ?? `${t.defaultSort.column}:${t.defaultSort.direction}`).split(":");
-  const sortDir: "asc" | "desc" = sortDirRaw === "desc" ? "desc" : "asc";
-  const q = params.get("q") ?? "";
-  const fields = filterFields(t);
-  const filters = parseFilters(params.get("filters"), fields);
 
   // Search box: typed text goes to the URL after a short pause.
   const [qInput, setQInput] = useState(q);
@@ -87,7 +82,7 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
   const [hidden, setHidden] = useState<string[]>(() => JSON.parse(localStorage.getItem(hiddenKey(t)) ?? "[]"));
   useEffect(() => localStorage.setItem(hiddenKey(t), JSON.stringify(hidden)), [hidden, t]);
 
-  const [preview, setPreview] = useState<ContentRow | null>(null);
+  const [duplicating, setDuplicating] = useState(false);
   // Ticked entries, by document id; ticks on rows that leave the list are dropped below.
   const [selected, setSelected] = useState<string[]>([]);
   const [deleting, setDeleting] = useState<DeleteRequest | null>(null);
@@ -102,10 +97,6 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
   }
 
   // The server filters, sorts and pages: one where + sort + window.
-  const where: Record<string, unknown> = { is_list_row: true };
-  if (t.localized) where.locale = locale;
-  if (q) where.search_text = { like: q };
-  applyFilters(where, filters, fields);
   const collection = entityOf(db, t.entity).where(where).sort(sortCol, sortDir);
   const win = useWindow<ContentRow>(collection, (page - 1) * pageSize, pageSize);
   const { count } = useCount(collection);
@@ -128,6 +119,19 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
 
   const filtered = Boolean(q) || filters.length > 0;
 
+  // Duplicate (Q5): one click makes the copy and opens it.
+  async function duplicate(row: ContentRow) {
+    const documentId = String(row.document_id);
+    if (duplicating) return;
+    setDuplicating(true);
+    const outcome = await db.run.clone_entry.start({ type: t.key, document_id: documentId, ...(t.localized ? { locale } : {}) }).done;
+    setDuplicating(false);
+    if (!outcome.ok) { showToast(outcome.error.message, "error"); return; }
+    const r = outcome.value as { document_id: string; renamed?: Record<string, string> };
+    showToast("Duplicated");
+    navigate(editPath(t, r.document_id, locale, params.toString()), { state: { renamed: r.renamed ?? {}, from: Object.fromEntries(Object.keys(r.renamed ?? {}).map((k) => [k, String(row[k] ?? "")])) } });
+  }
+
   return (
     <div className="px-10 py-8">
       <div className="flex items-start justify-between gap-4">
@@ -137,17 +141,13 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
             {total === null ? "…" : `${total} ${total === 1 ? "entry" : "entries"} found`}
           </p>
         </div>
-        <Tip label="Coming next">
-          <span>
-            <button
-              type="button"
-              disabled
-              className="flex items-center gap-2 rounded bg-primary-600 px-4 py-2 font-semibold text-white opacity-50"
-            >
-              <Plus size={16} /> Create new entry
-            </button>
-          </span>
-        </Tip>
+        <button
+          type="button"
+          onClick={() => navigate(createPath(t, locale, params.toString()))}
+          className="flex items-center gap-2 rounded bg-primary-600 px-4 py-2 font-semibold text-white hover:bg-primary-700"
+        >
+          <Plus size={16} /> Create new entry
+        </button>
       </div>
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
@@ -264,7 +264,7 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
               row ? (
                 <tr
                   key={row.id}
-                  onClick={() => setPreview(row)}
+                  onClick={() => navigate(editPath(t, String(row.document_id), locale, params.toString(), (page - 1) * pageSize + i))}
                   className="h-10 cursor-pointer border-b border-neutral-150 last:border-b-0 hover:bg-neutral-100"
                 >
                   <td className="pl-4" onClick={(e) => e.stopPropagation()}>
@@ -287,6 +287,9 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
                     <RowMenu
                       t={t}
                       locale={locale}
+                      editHref={editPath(t, String(row.document_id), locale, params.toString(), (page - 1) * pageSize + i)}
+                      onEdit={() => navigate(editPath(t, String(row.document_id), locale, params.toString(), (page - 1) * pageSize + i))}
+                      onDuplicate={() => duplicate(row)}
                       onDelete={(allLocales) =>
                         setDeleting({ documentIds: [String(row.document_id)], allLocales, title: String(row[t.titleColumn] ?? "") || undefined })
                       }
@@ -318,13 +321,13 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
             ) : (
               <>
                 <p className="font-semibold text-neutral-800">No content found</p>
-                <Tip label="Coming next">
-                  <span>
-                    <button type="button" disabled className="flex items-center gap-2 rounded border border-primary-200 bg-primary-100 px-4 py-2 font-semibold text-primary-600 opacity-60">
-                      <Plus size={16} /> Create new entry
-                    </button>
-                  </span>
-                </Tip>
+                <button
+                  type="button"
+                  onClick={() => navigate(createPath(t, locale, params.toString()))}
+                  className="flex items-center gap-2 rounded border border-primary-200 bg-primary-100 px-4 py-2 font-semibold text-primary-600 hover:border-primary-500"
+                >
+                  <Plus size={16} /> Create new entry
+                </button>
               </>
             )}
           </div>
@@ -343,7 +346,6 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
         </div>
       )}
 
-      {preview && <EntryPreview t={t} row={preview} onClose={() => setPreview(null)} />}
       {deleting && (
         <DeleteDialog
           t={t}

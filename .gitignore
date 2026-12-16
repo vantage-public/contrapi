@@ -32,3 +32,4 @@ agents/**/shots/
 /.claude/skills/
 /.claude/settings.local.json
 /.mcp.json
+/scripts/.gcs-hmac-last.log

@@ -33,3 +33,13 @@ body,
 body {
   @apply bg-neutral-100 text-neutral-800 font-sans text-sm antialiased;
 }
+
+/* Code blocks in the Blocks editor: Prism token colours on a dark background. */
+.token.comment, .token.prolog, .token.doctype, .token.cdata { color: #8e8ea9; }
+.token.punctuation { color: #c0c0cf; }
+.token.property, .token.tag, .token.boolean, .token.number, .token.constant, .token.symbol { color: #f29d9d; }
+.token.selector, .token.attr-name, .token.string, .token.char, .token.builtin { color: #9be3a8; }
+.token.operator, .token.entity, .token.url { color: #f5d08a; }
+.token.atrule, .token.attr-value, .token.keyword { color: #a9a6ff; }
+.token.function, .token.class-name { color: #7fd3f5; }
+.token.regex, .token.important, .token.variable { color: #f5b97f; }

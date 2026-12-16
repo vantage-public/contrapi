@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Create an entry of a content type: one new row, a draft on draft & publish types.
+# Why an action and not a client insert: the content tables have integer identity ids, which a
+# client insert can't fill, and a single type reuses the document id it already has.
+# The hooks (lib/content.rhai) stamp the row, give non-D&P types their published_at and refuse
+# a broken field rule; their messages pass through whole.
+# Spec: agents/chunks/02-edit-view/notes/save-and-create.md
+kind: script
+label: Create entry
+icon: Plus
+params:
+  type: { type: string, label: Content type }
+  locale: { type: string, required: false, label: Locale }
+  values: { type: object, required: false, label: Values }
+returns:
+  document_id: { type: string }
+  id: { type: int }
+body: |
+  import "content" as content;
+  let desktop = session.is_desktop();
+  if !desktop && !["super_admin", "editor", "author"].contains(session.role) {
+    fail("You may not create entries");
+  }
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  let values = if args.values == () { #{} } else { args.values };
+  let bad = content::unknown_field(t, values);
+  if bad != () { fail(bad); }
+  let locale = ();
+  if content::is_localized(t) {
+    locale = if args.locale == () || args.locale == "" { content::default_locale() } else { args.locale };
+    if !content::locales().contains(locale) { fail("Unknown locale `" + locale + "`"); }
+  }
+  let doc = content::new_document_id();
+  if content::is_single(t) {
+    let any = table(t).first();
+    if any != () { doc = any.document_id; }
+    if table(t).where("locale", locale).count() > 0 {
+      fail(`This ${content::type_name(t)} already exists in ${content::locale_name(locale)}; open it instead`);
+    }
+  }
+  let rec = #{};
+  for f in content::fields(t) {
+    if f["default"] != () && f.kind == "bool" { rec[f.name] = f["default"]; }
+  }
+  for k in values.keys() { rec[k] = values[k]; }
+  rec.document_id = doc;
+  rec.locale = locale;
+  let id = table(t).insert(rec);
+  #{ document_id: doc, id: id }

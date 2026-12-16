@@ -11,6 +11,20 @@ body:
       default_sort: { column: title, direction: asc }
       filter: [locale, status]
       row_actions:
+        # The web's Duplicate (clone_entry): a new draft in this row's locale with a free slug.
+        - label: Duplicate
+          icon: Copy
+          action: |
+            let r = actions.clone_entry(#{ type: "article", document_id: row.document_id, locale: row.locale });
+            toast(`Duplicated as ${r.document_id}`, "success");
+        # The slug field's Regenerate (generate_uid) on the draft row.
+        - label: Regenerate slug
+          icon: RefreshCw
+          action: |
+            let r = actions.generate_uid(#{ type: "article", field: "slug", locale: row.locale, values: #{ title: row.title }, document_id: row.document_id });
+            row.slug = r.value;
+            row.flash();
+            toast(`Slug set to ${r.value}`, "success");
         - label: Delete entry (this locale)
           icon: Trash2
           action: |

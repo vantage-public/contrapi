@@ -10,6 +10,12 @@ body:
       columns: [company, updated_at, document_id]
       default_sort: { column: company, direction: asc }
       row_actions:
+        # The web's Duplicate (clone_entry): a new draft in this row's locale with a free slug.
+        - label: Duplicate
+          icon: Copy
+          action: |
+            let r = actions.clone_entry(#{ type: "logo", document_id: row.document_id, locale: row.locale });
+            toast(`Duplicated as ${r.document_id}`, "success");
         - label: Delete entry (this locale)
           icon: Trash2
           action: |

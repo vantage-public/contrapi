@@ -4,9 +4,8 @@ import { observer, useWindow } from "@vantage-ui/client/react";
 import { FileText, Layers, Search } from "lucide-react";
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { CONTENT_TYPES, typePath, type ContentType } from "../contentTypes";
+import { CONTENT_TYPES, editPath, typePath, type ContentType } from "../contentTypes";
 import { entityOf, useDb, type ContentRow } from "../db";
-import { EntryPreview } from "./EntryPreview";
 
 const OPEN_EVENT = "contrapi:palette";
 export const openPalette = () => window.dispatchEvent(new Event(OPEN_EVENT));
@@ -27,7 +26,6 @@ export function CommandPalette() {
   const [debounced, setDebounced] = useState("");
   const [active, setActive] = useState(0);
   const [hits, setHits] = useState<Record<string, ContentRow[]>>({});
-  const [entry, setEntry] = useState<{ t: ContentType; row: ContentRow } | null>(null);
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const locale = params.get("locale") ?? "en";
@@ -74,8 +72,7 @@ export function CommandPalette() {
   function go(i: number) {
     const item = items[i];
     if (!item) return;
-    navigate(typePath(item.t, locale));
-    if (item.kind === "entry") setEntry({ t: item.t, row: item.row });
+    navigate(item.kind === "entry" ? editPath(item.t, String(item.row.document_id), locale) : typePath(item.t, locale));
     close();
   }
 
@@ -158,7 +155,6 @@ export function CommandPalette() {
           </Dialog.Positioner>
         </Portal>
       </Dialog.Root>
-      {entry && <EntryPreview t={entry.t} row={entry.row} onClose={() => setEntry(null)} />}
     </>
   );
 }
