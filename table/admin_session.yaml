@@ -7,3 +7,4 @@ columns:
   user_name: { type: string, flags: [title] }
   role: { type: string }
   expires_at: { type: timestamp }
+  desktop: { type: bool }

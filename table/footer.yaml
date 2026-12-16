@@ -13,6 +13,9 @@ columns:
   designed_developed_by: { type: string, label: Designed and developed by }
   built_with: { type: string, label: Built with }
   updated_at: { type: timestamp, label: Updated }
+  # The entry row this belongs to, stamped on insert and never changed (chunk 06 status.md).
+  entry_type: { type: string, label: Entry type }
+  entry_id: { type: int, label: Entry }
 references:
   internal_links: { table: link, kind: has_many, foreign_key: footer_internal_links_id }
   policy_links: { table: link, kind: has_many, foreign_key: footer_policy_links_id }
@@ -25,7 +28,9 @@ hook:
     content::component_normalise("footer", record, stored, op, now())
   before_insert: |
     import "content" as content;
-    content::with_position("footer", table("footer"), record)
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    content::component_before_insert("footer", h, record)
   before_patch: |
     import "content" as content;
     let refusal = content::component_moved("footer", patch, stored);

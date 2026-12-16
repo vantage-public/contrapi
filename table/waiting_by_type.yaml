@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=./table-schema-1.json
 # The Content Manager menu's dots, in one query for all 12 types: per type and locale, the
-# entries whose draft is not published yet or was changed after publishing. Localized types
+# entries whose draft is not published yet or was changed after publishing (its tree included). Localized types
 # get one row per locale (en, fr); logo and redirection one row with locale NULL. Types
 # without draft & publish always count 0. Live: it listens to every content table.
 # Chunk 09 makes it "waiting for you" per role.
@@ -13,7 +13,12 @@ columns:
   locale: { type: string }
   waiting: { type: int, label: Waiting entries }
 postgres:
-  listen: [article, blog_page, category, faq, global, logo, page, plan, product_page, product, redirection, testimonial]
+  # The content tables, and the component and block tables (a component edit turns an entry Modified).
+  listen: [article, blog_page, category, faq, global, logo, page, plan, product_page, product, redirection, testimonial,
+           seo, navbar, footer, link, button, perk, person, block, hero_block, cta_block, features_block, faq_block,
+           brands_block, pricing_block, launches_block, how_it_works_block, testimonials_block, related_articles_block,
+           related_products_block, form_section_block, globe_card, ray_card, graph_card, social_media_card, step,
+           launch, form, section, social_icon_link, form_input, graph_top_item, ray_items]
   rhai: |
     // Query-table scripts can't import lib/, so the lists of lib/content.rhai are repeated here.
     let all = ["article", "blog_page", "category", "faq", "global", "logo",
@@ -34,13 +39,19 @@ postgres:
     let pairs = sql::select()
       .expression(sql::expr("unnest(ARRAY[" + types.reduce(|s, x| if s == "" { x } else { s + "," + x }, "") + "]::text[])").alias("type"))
       .expression(sql::expr("unnest(ARRAY[" + locs.reduce(|s, x| if s == "" { x } else { s + "," + x }, "") + "]::text[])").alias("locale"));
-    // Draft rows of that locale with no published row of the same document and locale at least as new.
+    // Draft rows of that locale whose status isn't Published: no published row of the same
+    // document and locale whose tree (entry_tree_row) has as many rows and is at least as new
+    // (the D&P tables' `status`, agents/chunks/06-draft-publish/notes/status.md).
     let cases = "CASE t.type";
     for tb in dp {
+      let tree = |agg, id| "(SELECT " + agg + " FROM entry_tree_row r WHERE r.entry_type = '" + tb + "' AND r.entry_id = " + id + ")";
       cases += " WHEN '" + tb + "' THEN (SELECT count(*) FROM " + tb + " d WHERE d.published_at IS NULL" +
         " AND d.locale IS NOT DISTINCT FROM t.locale AND NOT EXISTS (SELECT 1 FROM " + tb + " p" +
         " WHERE p.document_id = d.document_id AND p.locale IS NOT DISTINCT FROM d.locale" +
-        " AND p.published_at IS NOT NULL AND p.updated_at >= d.updated_at))::int";
+        " AND p.published_at IS NOT NULL" +
+        " AND " + tree.call("count(*)", "d.id") + " = " + tree.call("count(*)", "p.id") +
+        " AND GREATEST(d.updated_at, " + tree.call("max(r.updated_at)", "d.id") + ")" +
+        " <= GREATEST(p.updated_at, " + tree.call("max(r.updated_at)", "p.id") + ")))::int";
     }
     cases += " ELSE 0 END";
     sql::select().from_as(pairs, "t")

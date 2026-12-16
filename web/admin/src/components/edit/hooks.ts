@@ -88,7 +88,12 @@ export function useEditShortcuts(handlers: {
         h.save?.();
         return;
       }
-      if (mod && e.shiftKey && e.key === "Enter") { e.preventDefault(); h.publish?.(); return; }
+      if (mod && e.shiftKey && e.key === "Enter") {
+        e.preventDefault();
+        // Not while a dialog is open (06 web.md); the handler itself does nothing while Publish is disabled.
+        if (!document.querySelector("[role=dialog][data-state=open], [role=alertdialog][data-state=open]")) h.publish?.();
+        return;
+      }
       if (mod && e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
         e.preventDefault();
         (e.key === "ArrowDown" ? h.next : h.prev)?.();

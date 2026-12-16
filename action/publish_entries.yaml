@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Publish entries (documents) of one draft & publish type in one locale: each draft and its
+# component and block trees are copied over the published row, which keeps its id (inserted on
+# the first publish). One action for the edit view (one document) and the list's bulk publish
+# (several); all or nothing (06 Q1): every draft is checked before anything is written.
+# The published row is opened with its `publishing` flag (set first, cleared last; the table
+# rule lets only this action set it) so the hooks let the rewrite of the row and its trees
+# through. The published row's updated_by is who published ("Published … by", ours).
+# Relations (chunk 03, paused) will copy the draft's link rows between the tree copy and the
+# closing patch, and the link tables' hooks get the same "open for publishing" rule.
+# Spec: agents/chunks/06-draft-publish/notes/publish.md, bulk.md
+kind: script
+label: Publish
+icon: Send
+atomic: true
+params:
+  type: { type: string, label: Content type }
+  document_ids: { type: array, label: Entries }
+  locale: { type: string, required: false, label: Locale }
+returns:
+  published: { type: int }
+  components: { type: int }
+body: |
+  import "content" as content;
+  // Who: Super Admin and Editor (Strapi's Author has no publish), and the desktop admin.
+  let desktop = session.is_desktop();
+  if !desktop && !content::may_publish(session.role) { fail("You may not publish entries"); }
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  if !content::has_draft_and_publish(t) { fail(content::type_name(t) + " has no draft & publish"); }
+  let ids = args.document_ids;
+  if ids == () || ids.len() == 0 { fail("Pick the entries to publish"); }
+  if ids.len() > 100 { fail("Publish at most 100 entries at once"); }
+  let locale = ();
+  if content::is_localized(t) {
+    if args.locale == () || args.locale == "" { fail("Name the locale to publish"); }
+    locale = args.locale;
+  }
+  let h = #{};
+  for k in content::walk_tables() { h[k] = table(k); }
+  // Check every draft first: nothing is written while one of them breaks a rule.
+  let drafts = [];
+  for d in ids {
+    let draft = content::draft_row(h[t], t, d, locale);
+    if draft == () { fail("An entry to publish no longer exists"); }
+    let problem = content::publish_problem(h, t, draft);
+    if problem != () {
+      // One entry: the field's own message, so the edit view puts it under the field.
+      if ids.len() == 1 { fail(problem); }
+      fail(content::entry_label(t, draft) + ": " + problem);
+    }
+    drafts.push(draft);
+  }
+  let user_id = if desktop { () } else { session.user_id };
+  let components = 0;
+  for draft in drafts {
+    let rec = #{};
+    for f in content::fields(t) { rec[f.name] = draft[f.name]; }
+    rec.updated_at = draft.updated_at;
+    rec.published_at = now();
+    rec.publishing = true;
+    if user_id != () { rec.updated_by_id = user_id; }
+    let pub = content::published_row(h[t], t, draft.document_id, locale);
+    let pub_id = ();
+    if pub == () {
+      rec.document_id = draft.document_id;
+      rec.locale = locale;
+      rec.created_at = draft.created_at;
+      rec.created_by_id = draft.created_by_id;
+      pub_id = table(t).insert(rec);
+    } else {
+      pub_id = pub.id;
+      table(t).patch(pub_id, rec);
+      // The old published trees go (the row is open, so the component hooks let it through).
+      content::delete_tree(h, content::component_tree(h, t, pub_id));
+    }
+    components += content::copy_tree(h, t, draft.id, pub_id, true);
+    table(t).patch(pub_id, #{ publishing: false });
+  }
+  #{ published: drafts.len(), components: components }

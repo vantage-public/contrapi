@@ -2,7 +2,8 @@
 // The `admin` API as the web admin uses it, against tests/seed.sql: refusals before sign-in, a
 // refused wrong password, a real sign-in, the seeded list counts, the edit view's writes and
 // refusals (chunk 02), component writes and refusals (chunk 04), dynamic-zone writes and
-// refusals (chunk 05), sign-out ending the token.
+// refusals (chunk 05), publish / unpublish / discard and their refusals (chunk 06), sign-out
+// ending the token.
 // The admin to sign in as comes from the environment (CI_ADMIN_EMAIL, CI_ADMIN_PASSWORD), never
 // from the command line. --signed-out-only runs the checks that need no password (a local run
 // against the desktop's API); without it a missing password fails the probe.
@@ -12,7 +13,9 @@ const api = process.argv[2] ?? abort("usage: node tests/admin_probe.mjs <api-url
 const signedOutOnly = process.argv.includes("--signed-out-only");
 const email = process.env.CI_ADMIN_EMAIL;
 const password = process.env.CI_ADMIN_PASSWORD;
-if (!signedOutOnly && (!email || !password)) abort("CI_ADMIN_EMAIL and CI_ADMIN_PASSWORD must be set");
+// A throwaway author with the same password (chunk 06: authors may not publish).
+const authorEmail = process.env.CI_AUTHOR_EMAIL;
+if (!signedOutOnly && (!email || !password || !authorEmail)) abort("CI_ADMIN_EMAIL, CI_ADMIN_PASSWORD and CI_AUTHOR_EMAIL must be set");
 
 // Seeded list counts (tests/seed.sql): rows the list shows (`is_list_row`: the draft row on
 // draft & publish types, every row on the others) per entity and locale; `null` for the types
@@ -51,7 +54,8 @@ equal("the schema lists the 12 content entities, the 32 component tables and the
   [...LISTS.map(([t]) => t).filter((t, i, a) => a.indexOf(t) === i), ...COMPONENTS, "waiting_by_type"].sort());
 const actionNames = (() => { try { return (JSON.parse(schema).actions ?? []).map((a) => a.name).sort(); } catch { return []; } })();
 equal("the schema's actions", actionNames,
-  ["check_uid", "clone_entry", "create_entry", "delete_entries", "describe_fields", "generate_uid", "sign_in", "sign_out"]);
+  ["check_publish", "check_uid", "clone_entry", "create_entry", "delete_entries", "describe_fields", "discard_draft",
+    "generate_uid", "publish_entries", "sign_in", "sign_out", "unpublish_entries"]);
 // Saves are updates of the editable fields only (chunk 02): no column outside the form is writable.
 const articleCols = tables.find((t) => t.name === "articles")?.columns ?? [];
 equal("articles: the writable columns are the form's fields",
@@ -65,6 +69,8 @@ equal("plans: the component fields are has_many relations",
 // Column names only: an input's `type` enum (chunk 05's form_inputs) lists "password" as a value.
 const columnNames = tables.flatMap((t) => (t.columns ?? []).map((c) => c.name));
 check("no table in the schema has a password column", !columnNames.some((n) => /password/i.test(n)) && !schema.includes("password_hash"), "a password column is exposed");
+// Chunk 06: the flag publish_entries holds while it rewrites a published row is never served.
+check("no table in the schema has the publishing flag", !columnNames.includes("publishing"), "`publishing` is exposed");
 
 // Signed out.
 const anon = await connect(api);
@@ -339,6 +345,81 @@ if (signedOutOnly) {
     (await list("blocks", [["page_id", "in", [tid, Number(pageCopy.result?.id)]]])).length, 0);
   equal("no block content or button is left behind",
     [(await list("hero_blocks", [["block_id", "in", [zHero.id]]])).length, (await list("buttons", [["hero_block_id", "in", [heroRow?.id ?? "zz"]]])).length], [0, 0]);
+
+  // Chunk 06: draft & publish. Refusals first (no data changes), then a round trip on a
+  // throwaway plan that is deleted again. A second connection with the same token: a connection
+  // may hold at most 64 open collections, and every read above opened one.
+  const p = await connect(api, token);
+  const plist = async (table, where) => rows(await p.send({ t: "open_table", table, where, limit: 100 }));
+  refused("a client write of the publishing flag on a draft (must be refused: not a column clients see)",
+    await p.send({ t: "flash", table: "articles", rid: String(draft.id), patch: { publishing: true } }));
+  refused("a client write of the publishing flag on the published row (must be refused)",
+    await p.send({ t: "flash", table: "articles", rid: String(pubRow.id), patch: { publishing: true, title: "zz-check" } }));
+  refused("publish_entries on a type without draft & publish (must be refused)",
+    await p.invoke("publish_entries", { type: "category", document_ids: ["zz-nothing"], locale: "en" }), /has no draft & publish/);
+  refused("publish_entries on an entry that doesn't exist (must be refused)",
+    await p.invoke("publish_entries", { type: "plan", document_ids: ["zz-nothing"], locale: "en" }), /no longer exists/);
+  // A throwaway article without a description (required once published, not on a draft).
+  const bare = await p.invoke("create_entry", { type: "article", locale: "fr", values: { title: `zz-probe-${Date.now().toString(36)} bare` } });
+  ok("create_entry a throwaway French article without a description", bare);
+  refused("publish_entries of it (must be refused by the rules)",
+    await p.invoke("publish_entries", { type: "article", document_ids: [bare.result?.document_id ?? "zz"], locale: "fr" }), /Description is required/);
+  equal("the refused publish wrote nothing (still a draft only)",
+    (await plist("articles", [["document_id", "eq", bare.result?.document_id ?? "zz"]])).map((r) => r.published_at), [null]);
+  ok("delete the throwaway article", await p.invoke("delete_entries", { type: "article", document_ids: [bare.result?.document_id ?? "zz"], all_locales: true }));
+  const anon2 = await connect(api);
+  const authorIn = await anon2.invoke("sign_in", { email: authorEmail, password });
+  anon2.close();
+  ok("sign_in as the throwaway author", authorIn);
+  const a = await connect(api, authorIn.result?.token);
+  refused("publish_entries as an author (must be refused)",
+    await a.invoke("publish_entries", { type: "plan", document_ids: [starter?.document_id ?? "zz"], locale: "en" }), /You may not publish entries/);
+  refused("unpublish_entries as an author (must be refused)",
+    await a.invoke("unpublish_entries", { type: "plan", document_ids: [starter?.document_id ?? "zz"], locale: "en" }), /You may not unpublish entries/);
+  ok("sign_out the author", await a.invoke("sign_out"));
+  a.close();
+  equal("Starter is still published after the refusals", (await plist("plans", [["document_id", "eq", starter?.document_id ?? "zz"], ["locale", "in", ["en"]]])).length, 2);
+
+  const pubStamp = `zz-probe-${Date.now().toString(36)}`;
+  const pp = await p.invoke("create_entry", { type: "plan", locale: "fr", values: { name: pubStamp } });
+  ok("create_entry a throwaway French plan to publish", pp);
+  const ppDoc = pp.result?.document_id ?? "zz";
+  const ppId = Number(pp.result?.id);
+  ok("give it a perk", await p.send({ t: "flash", table: "perks", patch: { text: `${pubStamp} perk`, plan_perks_id: ppId } }));
+  // Each read uses a filter of its own (see above): one more value in the `in` list each time.
+  let reads = 0;
+  const ppRows = async () => plist("plans", [["document_id", "in", [ppDoc, ...Array.from({ length: ++reads }, (_, i) => `zz-${i}`)]]]);
+  const checked = await p.invoke("check_publish", { type: "plan", document_ids: [ppDoc], locale: "fr" });
+  equal("check_publish: ready, nothing written", [checked.result?.entries?.map((e) => [e.title, e.problem]), (await ppRows()).length], [[[pubStamp, null]], 1]);
+  const pubbed = await p.invoke("publish_entries", { type: "plan", document_ids: [ppDoc], locale: "fr" });
+  ok("publish_entries the throwaway plan", pubbed);
+  equal("one published, its perk copied", [pubbed.result?.published, pubbed.result?.components], [1, 1]);
+  let both = await ppRows();
+  const ppPub = both.find((r) => r.published_at !== null);
+  equal("a draft and a published row; the draft reads Published, by the CI admin",
+    [both.length, both.find((r) => r.published_at === null)?.status, typeof both.find((r) => r.published_at === null)?.published_by_name], [2, "published", "string"]);
+  equal("the published row has its own copy of the perk", (await plist("perks", [["plan_perks_id", "eq", Number(ppPub?.id)]])).map((r) => r.text), [`${pubStamp} perk`]);
+  const draftPerk = (await plist("perks", [["plan_perks_id", "in", [ppId]]]))[0];
+  ok("rename the draft's perk", await p.send({ t: "flash", table: "perks", rid: String(draftPerk?.id), patch: { text: `${pubStamp} changed` } }));
+  equal("a perk change turns the draft Modified", (await ppRows()).find((r) => r.published_at === null)?.status, "modified");
+  ok("discard_draft", await p.invoke("discard_draft", { type: "plan", document_id: ppDoc, locale: "fr" }));
+  both = await ppRows();
+  equal("discard: the draft keeps its id, reads Published, and has the published perk back",
+    [both.find((r) => r.published_at === null)?.id, both.find((r) => r.published_at === null)?.status,
+      (await plist("perks", [["plan_perks_id", "in", [ppId, -1]]])).map((r) => r.text)],
+    [String(ppId), "published", [`${pubStamp} perk`]]);
+  const repub = await p.invoke("publish_entries", { type: "plan", document_ids: [ppDoc], locale: "fr" });
+  ok("republish", repub);
+  equal("republishing updates the same published row", (await ppRows()).find((r) => r.published_at !== null)?.id, ppPub?.id);
+  const unpub = await p.invoke("unpublish_entries", { type: "plan", document_ids: [ppDoc], locale: "fr" });
+  ok("unpublish_entries", unpub);
+  equal("unpublished: one row and its perk gone, the draft stays", [unpub.result?.unpublished, unpub.result?.components, (await ppRows()).map((r) => r.status)], [1, 1, ["draft"]]);
+  refused("unpublish again (must be refused: nothing published)",
+    await p.invoke("unpublish_entries", { type: "plan", document_ids: [ppDoc], locale: "fr" }), /aren't published/);
+  const ppGone = await p.invoke("delete_entries", { type: "plan", document_ids: [ppDoc], all_locales: true });
+  ok("delete the throwaway plan", ppGone);
+  equal("its draft and perk are gone", [ppGone.result?.deleted, ppGone.result?.components], [1, 1]);
+  p.close();
 
   // The menu's dots: one row per type and locale (en, fr; none for logo and redirection);
   // the seed has one draft article, in English.

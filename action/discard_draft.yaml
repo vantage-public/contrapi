@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Discard changes: the draft of a document in one locale goes back to the published version.
+# The draft row keeps its id (Strapi deletes and re-creates it); its fields and updated_at come
+# from the published row, its trees are replaced by copies of the published trees, stamps
+# included, so the status reads Published again. Authors may discard on their own entries
+# (Strapi: discard needs update, not publish). All or nothing.
+# Relations (chunk 03, paused): the published row's links are copied back onto the draft.
+# Spec: agents/chunks/06-draft-publish/notes/unpublish-discard.md
+kind: script
+label: Discard changes
+icon: Undo2
+atomic: true
+params:
+  type: { type: string, label: Content type }
+  document_id: { type: string, label: Entry }
+  locale: { type: string, required: false, label: Locale }
+returns:
+  components: { type: int }
+body: |
+  import "content" as content;
+  let desktop = session.is_desktop();
+  if !desktop && !["super_admin", "editor", "author"].contains(session.role) {
+    fail("You may only change your own entries");
+  }
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  if !content::has_draft_and_publish(t) { fail(content::type_name(t) + " has no draft & publish"); }
+  let locale = ();
+  if content::is_localized(t) {
+    if args.locale == () || args.locale == "" { fail("Name the locale to discard"); }
+    locale = args.locale;
+  }
+  let h = #{};
+  for k in content::walk_tables() { h[k] = table(k); }
+  let draft = content::draft_row(h[t], t, args.document_id, locale);
+  if draft == () { fail("This entry no longer exists"); }
+  let pub = content::published_row(h[t], t, args.document_id, locale);
+  if pub == () { fail("Nothing to discard: this entry has never been published"); }
+  if !desktop && !content::may_change(session.role, session.user_id, [draft]) {
+    fail("You may only change your own entries");
+  }
+  let user_id = if desktop { () } else { session.user_id };
+  #{ components: content::restore_draft(h, t, draft, pub, user_id) }

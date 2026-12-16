@@ -1,0 +1,58 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Unpublish entries (documents) of one draft & publish type in one locale: the published rows
+# and their component and block trees are deleted; the drafts stay. Documents without a
+# published row are skipped (a bulk unpublish of a mixed selection); none published at all is
+# refused. `replace_draft` (the edit view's "Replace draft" on a Modified entry) first puts the
+# published version back on the draft (content::restore_draft, as discard_draft). Single types
+# may be unpublished too, as in Strapi (06 Q7). All or nothing.
+# Relations (chunk 03, paused): the published row's link rows go with it.
+# Spec: agents/chunks/06-draft-publish/notes/unpublish-discard.md, bulk.md
+kind: script
+label: Unpublish
+icon: EyeOff
+atomic: true
+params:
+  type: { type: string, label: Content type }
+  document_ids: { type: array, label: Entries }
+  locale: { type: string, required: false, label: Locale }
+  replace_draft: { type: bool, required: false, label: Replace the draft with the published version }
+returns:
+  unpublished: { type: int }
+  components: { type: int }
+body: |
+  import "content" as content;
+  let desktop = session.is_desktop();
+  if !desktop && !content::may_publish(session.role) { fail("You may not unpublish entries"); }
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  if !content::has_draft_and_publish(t) { fail(content::type_name(t) + " has no draft & publish"); }
+  let ids = args.document_ids;
+  if ids == () || ids.len() == 0 { fail("Pick the entries to unpublish"); }
+  if ids.len() > 100 { fail("Unpublish at most 100 entries at once"); }
+  let locale = ();
+  if content::is_localized(t) {
+    if args.locale == () || args.locale == "" { fail("Name the locale to unpublish"); }
+    locale = args.locale;
+  }
+  let h = #{};
+  for k in content::walk_tables() { h[k] = table(k); }
+  let published = [];
+  for d in ids {
+    let pub = content::published_row(h[t], t, d, locale);
+    if pub != () { published.push(pub); }
+  }
+  if published.len() == 0 { fail("These entries aren't published"); }
+  let user_id = if desktop { () } else { session.user_id };
+  if args.replace_draft == true {
+    for pub in published {
+      let draft = content::draft_row(h[t], t, pub.document_id, locale);
+      if draft != () { content::restore_draft(h, t, draft, pub, user_id); }
+    }
+  }
+  // Collect each published row's trees while the row exists, delete the rows, then the trees
+  // (children first; the component hooks allow it once the entry row is gone).
+  let tree = [];
+  for pub in published { tree += content::component_tree(h, t, pub.id); }
+  for pub in published { table(t).delete(pub.id); }
+  content::delete_tree(h, tree);
+  #{ unpublished: published.len(), components: tree.len() }

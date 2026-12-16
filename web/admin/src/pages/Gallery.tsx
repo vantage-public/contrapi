@@ -10,6 +10,7 @@ import {
   ChangedElsewhereBanner, ClashNotice, EntryNavigator, EntryPanel, InformationPanel, ShortcutsSheet, UnsavedDialog,
 } from "../components/edit/panels";
 import { UidInput } from "../components/edit/UidInput";
+import { DiscardDialog, EditTabs, UnpublishDialog } from "../components/edit/publish";
 import { EditSkeleton } from "./EditView";
 import { ComponentSections } from "./ComponentGallery";
 import { ZoneSections } from "./ZoneGallery";
@@ -134,9 +135,14 @@ export function Gallery() {
         </Section>
 
         <Section title="Right column">
-          <Demo label="D&P, nothing changed"><EntryPanel draftAndPublish canSave={false} saving={false} onSave={() => {}} /></Demo>
-          <Demo label="D&P, changed"><EntryPanel draftAndPublish canSave saving={false} onSave={() => {}} /></Demo>
-          <Demo label="saving"><EntryPanel draftAndPublish canSave saving onSave={() => {}} /></Demo>
+          <Demo label="D&P, published, nothing changed"><EntryPanel draftAndPublish canSave={false} saving={false} onSave={() => {}} publish={{ disabled: true, reason: "Already published", busy: false, onPublish: () => {} }} /></Demo>
+          <Demo label="D&P, changed"><EntryPanel draftAndPublish canSave saving={false} onSave={() => {}} publish={{ disabled: false, busy: false, onPublish: () => {} }} /></Demo>
+          <Demo label="saving"><EntryPanel draftAndPublish canSave saving onSave={() => {}} publish={{ disabled: false, busy: false, onPublish: () => {} }} /></Demo>
+          <Demo label="publishing"><EntryPanel draftAndPublish canSave={false} saving={false} onSave={() => {}} publish={{ disabled: false, busy: true, onPublish: () => {} }} /></Demo>
+          <Demo label="author (may not publish)"><EntryPanel draftAndPublish canSave saving={false} onSave={() => {}} publish={{ disabled: true, reason: "Only editors can publish", busy: false, onPublish: () => {} }} /></Demo>
+          <Demo label="information, published by">
+            <InformationPanel createdAt={ago(60 * 24 * 40)} createdBy="Arthur Author" updatedAt={ago(3)} updatedBy="Arthur Author" publishedAt={ago(2)} publishedBy="Edna Editor" documentId="oqtq05m9iz4bryv5ryjf5wz2" />
+          </Demo>
           <Demo label="no D&P"><EntryPanel draftAndPublish={false} canSave saving={false} onSave={() => {}} /></Demo>
           <Demo label="information, with people">
             <InformationPanel createdAt={ago(60 * 24 * 40)} createdBy="Arthur Author" updatedAt={ago(3)} updatedBy="Edna Editor" publishedAt={ago(60 * 24 * 2)} documentId="oqtq05m9iz4bryv5ryjf5wz2" />
@@ -161,6 +167,10 @@ export function Gallery() {
         <Section title="Dialogs and states">
           <Demo label="unsaved changes"><DialogDemo kind="unsaved" /></Demo>
           <Demo label="keyboard shortcuts"><DialogDemo kind="shortcuts" /></Demo>
+          <Demo label="unpublish a Modified entry"><PublishDialogDemo kind="unpublish" /></Demo>
+          <Demo label="discard changes"><PublishDialogDemo kind="discard" /></Demo>
+          <Demo label="Draft | Published tabs"><Live init="draft">{(v, s) => <EditTabs value={v as "draft" | "published"} onChange={s} published />}</Live></Demo>
+          <Demo label="tabs, never published"><EditTabs value="draft" onChange={() => {}} published={false} /></Demo>
           <Demo label="loading" wide><EditSkeleton /></Demo>
           <Demo label="error" wide><p role="alert" className="rounded border border-red-200 bg-red-50 px-4 py-2 text-red-700">sign in first</p></Demo>
         </Section>
@@ -223,6 +233,18 @@ function DialogDemo({ kind }: { kind: "unsaved" | "shortcuts" }) {
       {kind === "unsaved"
         ? <UnsavedDialog open={open} onCancel={() => setOpen(false)} onConfirm={() => setOpen(false)} />
         : <ShortcutsSheet open={open} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function PublishDialogDemo({ kind }: { kind: "unpublish" | "discard" }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="rounded border border-neutral-200 px-3 py-1.5 font-semibold hover:border-neutral-500">Open</button>
+      {open && (kind === "unpublish"
+        ? <UnpublishDialog pending={false} error={null} onCancel={() => setOpen(false)} onConfirm={() => setOpen(false)} />
+        : <DiscardDialog pending={false} error={null} onCancel={() => setOpen(false)} onConfirm={() => setOpen(false)} />)}
     </>
   );
 }

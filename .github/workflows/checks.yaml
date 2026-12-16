@@ -136,6 +136,8 @@ jobs:
     env:
       API: http://127.0.0.1:8090
       CI_ADMIN_EMAIL: ci-admin@contrapi.invalid
+      # A throwaway author with the same password: the probe checks authors can't publish.
+      CI_AUTHOR_EMAIL: ci-author@contrapi.invalid
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -175,14 +177,15 @@ jobs:
           done
 
       # The seed has no passwords (they are set from the desktop, which hashes them with argon2id
-      # through session.set_password). A throwaway admin gets the same kind of hash here.
-      - name: A CI admin with this run's password
+      # through session.set_password). A throwaway admin and author get the same kind of hash here.
+      - name: A CI admin and author with this run's password
         run: |
           hash="$(node tests/hash_password.mjs)"
           docker exec -i postgres psql -U postgres -d contrapi -q -v ON_ERROR_STOP=1 \
-            -v email="$CI_ADMIN_EMAIL" -v hash="$hash" <<'SQL'
+            -v email="$CI_ADMIN_EMAIL" -v author="$CI_AUTHOR_EMAIL" -v hash="$hash" <<'SQL'
           INSERT INTO admin_user (name, email, role, active, password_hash)
-          VALUES ('CI Admin', :'email', 'super_admin', true, :'hash');
+          VALUES ('CI Admin', :'email', 'super_admin', true, :'hash'),
+                 ('CI Author', :'author', 'author', true, :'hash');
           SQL
 
       # The project's Dockerfile: builds web/admin and puts it on vantage-server with the project,

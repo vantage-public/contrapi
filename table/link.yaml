@@ -17,6 +17,9 @@ columns:
   url: { type: string, flags: [searchable], label: URL }
   target: { type: string, enum: [_blank, _self, _parent, _top], label: Target }
   updated_at: { type: timestamp, label: Updated }
+  # The entry row this belongs to, stamped on insert and never changed (chunk 06 status.md).
+  entry_type: { type: string, label: Entry type }
+  entry_id: { type: int, label: Entry }
 # Every writer (web saves, actions, the desktop, scripts) passes these rules, in
 # lib/content.rhai (agents/chunks/04-components/notes/storage.md, "Hooks").
 hook:
@@ -25,7 +28,9 @@ hook:
     content::component_normalise("link", record, stored, op, now())
   before_insert: |
     import "content" as content;
-    content::with_position("link", table("link"), record)
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    content::component_before_insert("link", h, record)
   before_patch: |
     import "content" as content;
     let refusal = content::component_moved("link", patch, stored);
