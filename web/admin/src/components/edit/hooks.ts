@@ -5,6 +5,11 @@ import type { FieldRule } from "./fields";
 
 const rulesCache = new Map<string, FieldRule[]>();
 
+/** The rules already fetched for a content type or component table, or null. */
+export const cachedRules = (type: string): FieldRule[] | null => rulesCache.get(type) ?? null;
+/** Sets a type's rules without asking the server (the gallery's sample components). */
+export const primeRules = (type: string, rules: FieldRule[]) => { rulesCache.set(type, rules); };
+
 /** The type's editable fields and their rules, from the server (`describe_fields`), once per type. */
 export function useFieldRules(type: string): { rules: FieldRule[] | null; error: string | null } {
   const db = useDb();

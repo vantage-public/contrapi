@@ -6,7 +6,7 @@ import { SimpleSelect } from "../ui";
 /** A field's rules as the server describes them (`describe_fields`, lib/content.rhai). */
 export type FieldRule = {
   name: string;
-  kind: "string" | "text" | "uid" | "int" | "bool" | "blocks" | "enum" | "json";
+  kind: "string" | "text" | "uid" | "int" | "bool" | "blocks" | "enum" | "json" | "component";
   label: string;
   required: boolean;
   max_length: number | null;
@@ -14,7 +14,18 @@ export type FieldRule = {
   target: string | null;
   default: unknown;
   hint: string | null;
+  /** enum: the allowed values, in order. */
+  values?: string[];
+  /** component fields (chunk 04): the component table, single or repeatable, its entity and parent column. */
+  component?: string;
+  single?: boolean;
+  entity?: string;
+  column?: string;
+  main_field?: string | null;
 };
+
+/** The hint under a field: its own, else "At least N characters" for a minimum length. */
+const hintOf = (rule: FieldRule) => rule.hint ?? (rule.min_length ? `At least ${rule.min_length} characters` : null);
 
 const inputCls = (error?: string | null) =>
   `w-full rounded border bg-neutral-0 px-3 py-2 text-neutral-800 outline-none placeholder:text-neutral-500 focus:border-primary-600 focus:ring-2 focus:ring-primary-200 disabled:bg-neutral-100 disabled:text-neutral-600 ${
@@ -67,7 +78,7 @@ export function TextField({ rule, value, onChange, error, disabled, notice }: Co
   const v = value ?? "";
   return (
     <FieldShell
-      label={rule.label} required={rule.required} hint={rule.hint} error={error} notice={notice}
+      label={rule.label} required={rule.required} hint={hintOf(rule)} error={error} notice={notice}
       counter={rule.max_length ? { length: [...v].length, max: rule.max_length } : null}
     >
       <Field.Input
@@ -145,23 +156,31 @@ export function BooleanToggle({ rule, value, onChange, error, disabled }: Common
 }
 
 /** For components (chunk 04): a select with "Choose here". */
-export function EnumSelect({ rule, options, value, onChange, error }: Common & { options: string[]; value: string | null; onChange: (v: string | null) => void }) {
+export function EnumSelect({ rule, options, value, onChange, error, disabled }: Common & { options: string[]; value: string | null; onChange: (v: string | null) => void }) {
   return (
     <FieldShell label={rule.label} required={rule.required} hint={rule.hint} error={error}>
-      <SimpleSelect
-        ariaLabel={rule.label}
-        value={value ?? ""}
-        placeholder="Choose here"
-        onChange={(v) => onChange(v)}
-        options={options.map((o) => ({ value: o, label: o }))}
-        className={`w-full ${error ? "!border-red-600" : ""}`}
-      />
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1 [&>div]:w-full">
+          <SimpleSelect
+            ariaLabel={rule.label}
+            value={value ?? ""}
+            placeholder="Choose here"
+            onChange={(v) => onChange(v)}
+            disabled={disabled}
+            options={options.map((o) => ({ value: o, label: o }))}
+            className={`w-full ${error ? "!border-red-600" : ""}`}
+          />
+        </div>
+        {!rule.required && value !== null && !disabled && (
+          <button type="button" onClick={() => onChange(null)} className="text-xs text-primary-600 hover:underline">Clear</button>
+        )}
+      </div>
     </FieldShell>
   );
 }
 
 /** For components (chunk 04): JSON text with a syntax check as you type. */
-export function JsonEditor({ rule, value, onChange, error }: Common & { value: string | null; onChange: (v: string | null) => void }) {
+export function JsonEditor({ rule, value, onChange, error, disabled }: Common & { value: string | null; onChange: (v: string | null) => void }) {
   const v = value ?? "";
   let syntax: string | null = null;
   if (v.trim() !== "") {
@@ -173,6 +192,7 @@ export function JsonEditor({ rule, value, onChange, error }: Common & { value: s
         value={v}
         rows={6}
         spellCheck={false}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}
         className={`${inputCls(error ?? syntax)} font-mono text-xs`}
       />

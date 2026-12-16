@@ -28,7 +28,7 @@ extracted). Re-check Strapi's own table names against `data.db` once the Docker 
 | 01 | Content lists (with the content model's 12 types, seed and sign-in) | reviewing (UX review vs Strapi and performance pass left) | 21/21 built or partly | | 2 / 13 / 6,650 | #1 #2 #7 |
 | 02 | Edit view: fields, validation, save | reviewing | 23/23 built | 01 | 2 / 0 / 10,400 | #8 |
 | 03 | Relations | specced, paused (waits for Vantage multi-key joins) | 0/19 (15 specced) | 02 | 1 / 1 (+8 in 04) / 3,000 | |
-| 04 | Components (single, repeatable, nested) | speccing | 0/7 | 02 | 0 / 32 / 4,400 | |
+| 04 | Components (single, repeatable, nested) | specced (Q1-Q6 open) | 0/25 (17 specced) | 02 | 0 / 7 (+24 in 05) / 4,400 | |
 | 05 | Dynamic zones | not started | 0/6 | 04 | 1 / 1 / 1,400 | |
 | 06 | Draft & publish | not started | 0/9 | 02 | 2 / 0 / 3,450 | |
 | 07 | Translations (i18n) | not started | 0/10 | 06 | 3 / 1 / 6,000 (+800 YAML) | |

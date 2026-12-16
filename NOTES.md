@@ -16,6 +16,21 @@ the web admin's alone. Budgets: `vantage-app-builder` Phase 7.
 | Save in the edit view, after | 1 update + 1 slug check + 10 re-reads (article ×7, dots ×3); no delayed one-row windows | 22 ms (update) | — | fewer open collections to refresh |
 | Idle, list or edit view open | 2 queries every 30 s (`admin_session` + `admin_user` get: the server re-checking the session's `valid:`), nothing else | — | — | none possible in the app (see below) |
 
+## Chunk 04: edit views with components
+
+Measured 2026-12-16, local profile, seed data, Chromium at 1440 px, one signed-in super admin,
+query log on; the desktop window on the FAQ page. Each view opened by a fresh page load.
+
+| screen | queries on open | slowest query | settled (cold) | changed |
+|---|---|---|---|---|
+| Plan edit view (Starter Shuttle, en) | 3 plan (record, count, next/previous window) + 1 menu dots + 3 component lists (CTA, perks, additional perks: one `WHERE <parent column> = 1 ORDER BY position` each) + 2 session gets at hello and 2 at the page's reconnect | 6.3 ms (plan window) | 965 ms | nothing; within budget |
+| Global edit view (en) | 1 global + 1 menu dots + 8 component lists (navbar, footer, SEO, then left / right navbar items and the footer's three link lists, each once) + session gets | 5.9 ms (a link list) | 848 ms | nothing; within budget |
+| Idle, either view open (15-20 s) | only the 30 s session re-check (2 gets) | — | — | none |
+
+No query repeated within an open; no query per row (a nested list is one query per list, not
+per item). A save writes one record per changed component row (see FEEDBACK.md for the double
+refresh per write that every save already has).
+
 ## What is left, and why
 
 - **Each save re-reads every open collection of the table twice**: once after the API's own

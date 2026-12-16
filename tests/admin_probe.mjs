@@ -1,6 +1,7 @@
 // tests/admin_probe.mjs <api-url> [--signed-out-only]
 // The `admin` API as the web admin uses it, against tests/seed.sql: refusals before sign-in, a
-// refused wrong password, a real sign-in, the seeded list counts, sign-out ending the token.
+// refused wrong password, a real sign-in, the seeded list counts, the edit view's writes and
+// refusals (chunk 02), component writes and refusals (chunk 04), sign-out ending the token.
 // The admin to sign in as comes from the environment (CI_ADMIN_EMAIL, CI_ADMIN_PASSWORD), never
 // from the command line. --signed-out-only runs the checks that need no password (a local run
 // against the desktop's API); without it a missing password fails the probe.
@@ -37,9 +38,11 @@ const schema = await schemaRes.text();
 check("GET /v1/schema answers", schemaRes.ok, `HTTP ${schemaRes.status}`);
 // (Only sign_in's own `password` param may mention one; no table may.)
 const tables = (() => { try { return JSON.parse(schema).tables ?? []; } catch { return []; } })();
-equal("the schema lists the 12 content entities and the menu's waiting counts",
+// Chunk 04's component tables, one entity each.
+const COMPONENTS = ["seos", "navbars", "footers", "links", "buttons", "perks", "people"];
+equal("the schema lists the 12 content entities, the 7 component tables and the menu's waiting counts",
   tables.map((t) => t.name).sort(),
-  [...LISTS.map(([t]) => t).filter((t, i, a) => a.indexOf(t) === i), "waiting_by_type"].sort());
+  [...LISTS.map(([t]) => t).filter((t, i, a) => a.indexOf(t) === i), ...COMPONENTS, "waiting_by_type"].sort());
 const actionNames = (() => { try { return (JSON.parse(schema).actions ?? []).map((a) => a.name).sort(); } catch { return []; } })();
 equal("the schema's actions", actionNames,
   ["check_uid", "clone_entry", "create_entry", "delete_entries", "describe_fields", "generate_uid", "sign_in", "sign_out"]);
@@ -47,6 +50,12 @@ equal("the schema's actions", actionNames,
 const articleCols = tables.find((t) => t.name === "articles")?.columns ?? [];
 equal("articles: the writable columns are the form's fields",
   articleCols.filter((c) => c.writable).map((c) => c.name).sort(), ["content", "description", "slug", "title"]);
+const perkCols = tables.find((t) => t.name === "perks")?.columns ?? [];
+equal("perks: the writable columns are its field, its parent columns and its position",
+  perkCols.filter((c) => c.writable).map((c) => c.name).sort(), ["plan_additional_perks_id", "plan_perks_id", "position", "product_id", "text"]);
+equal("plans: the component fields are has_many relations",
+  (tables.find((t) => t.name === "plans")?.has_many ?? []).map((h) => [h.name, h.table, h.foreign_key]),
+  [["translations", "plans", null], ["cta", "buttons", "plan_id"], ["perks", "perks", "plan_perks_id"], ["additional_perks", "perks", "plan_additional_perks_id"]]);
 check("no table in the schema has a password column", !/password/i.test(JSON.stringify(tables)) && !schema.includes("password_hash"), "a password column is exposed");
 
 // Signed out.
@@ -132,7 +141,7 @@ if (signedOutOnly) {
   ok("describe_fields article", fieldsRun);
   equal("article fields and which are required",
     (fieldsRun.result?.fields ?? []).map((f) => [f.name, f.kind, f.required]),
-    [["title", "string", false], ["description", "text", true], ["slug", "uid", false], ["content", "blocks", false]]);
+    [["title", "string", false], ["description", "text", true], ["slug", "uid", false], ["content", "blocks", false], ["seo", "component", false]]);
   const gen = await s.invoke("generate_uid", { type: "article", field: "slug", locale: "en", values: { title: "Case Study: How AstroContent Launched" } });
   equal("generate_uid slugifies a title", gen.result?.value, "case-study-how-astro-content-launched");
   const taken = await s.invoke("check_uid", { type: "article", field: "slug", locale: "en", value: draft.slug });
@@ -156,6 +165,76 @@ if (signedOutOnly) {
   const cleanup = await s.invoke("delete_entries", { type: "article", document_ids: [docId, clone.result?.document_id].filter(Boolean), all_locales: true });
   ok("delete the throwaway entry and its copy", cleanup);
   equal("both are gone", cleanup.result?.documents, 2);
+
+  // Chunk 04: components are saved as record writes the tables' hooks judge. First the
+  // refusals, each changing no data, against the seed's Starter Shuttle (4 perks, a CTA).
+  const list = async (table, where) => rows(await s.send({ t: "open_table", table, where, limit: 100 }));
+  const byPos = (rs) => [...rs].sort((a, b) => a.position - b.position);
+  const plansEn = await list("plans", [["locale", "eq", "en"], ["is_list_row", "eq", true]]);
+  const starter = plansEn.find((r) => r.name === "Starter Shuttle");
+  check("the seed's English Starter Shuttle draft", Boolean(starter), JSON.stringify(plansEn.map((r) => r.name)));
+  const sid = Number(starter?.id);
+  const starterPub = (await list("plans", [["document_id", "eq", starter?.document_id ?? "zz"], ["locale", "eq", "en"], ["is_list_row", "eq", false]]))[0];
+  const perksBefore = byPos(await list("perks", [["plan_perks_id", "eq", sid]]));
+  equal("Starter's perks, in order", perksBefore.map((r) => [r.position, r.text]), [
+    [1, "Launch up to 1,000 content items"], [2, "Basic Mission Control Dashboard"], [3, "Standard Delivery"], [4, "Basic analytics"],
+  ]);
+  const ctaBefore = await list("buttons", [["plan_id", "eq", sid]]);
+  equal("Starter's CTA", ctaBefore.map((r) => [r.text, r.variant]), [["Get Started", "primary"]]);
+  refused("a perk with no parent (must be refused by the hook)",
+    await s.send({ t: "flash", table: "perks", patch: { text: "zz-check" } }), /must belong to exactly one entry or component/);
+  refused("a perk added to the published row (must be refused by the hook)",
+    await s.send({ t: "flash", table: "perks", patch: { text: "zz-check", plan_perks_id: Number(starterPub?.id) } }), /published version can't be edited/);
+  refused("a perk moved to the additional perks (must be refused by the hook)",
+    await s.send({ t: "flash", table: "perks", rid: String(perksBefore[0]?.id), patch: { plan_perks_id: null, plan_additional_perks_id: sid } }), /can't move/);
+  refused("a second CTA (must be refused by the hook)",
+    await s.send({ t: "flash", table: "buttons", patch: { text: "zz-check", plan_id: sid } }), /CTA is already there/);
+  refused("a CTA target outside the four values (must be refused by the hook)",
+    await s.send({ t: "flash", table: "buttons", rid: String(ctaBefore[0]?.id), patch: { target: "_new" } }), /Target must be one of/);
+  const blogEn = (await list("blog_page", [["locale", "eq", "en"]]))[0];
+  const blogSeo = (await list("seos", [["blog_page_id", "eq", Number(blogEn?.id)]]))[0];
+  refused("a 61-character SEO meta title on /blog (must be refused by the hook)",
+    await s.send({ t: "flash", table: "seos", rid: String(blogSeo?.id), patch: { meta_title: "x".repeat(61) } }), /at most 60 characters/);
+  equal("the refused component writes changed nothing (perks)",
+    byPos(await list("perks", [["plan_perks_id", "eq", sid]])).map((r) => [r.id, r.position, r.text, r.updated_at]),
+    perksBefore.map((r) => [r.id, r.position, r.text, r.updated_at]));
+  equal("the refused component writes changed nothing (CTA, /blog SEO)",
+    [(await list("buttons", [["plan_id", "eq", sid]])).map((r) => [r.id, r.target]), (await list("seos", [["blog_page_id", "eq", Number(blogEn?.id)]])).map((r) => r.meta_title)],
+    [ctaBefore.map((r) => [r.id, r.target]), [blogSeo?.meta_title]]);
+  const planFields = await s.invoke("describe_fields", { type: "plan" });
+  equal("describe_fields plan ends with its component fields",
+    (planFields.result?.fields ?? []).filter((f) => f.kind === "component").map((f) => [f.name, f.component, f.single, f.entity, f.column]),
+    [["cta", "button", true, "buttons", "plan_id"], ["perks", "perk", false, "perks", "plan_perks_id"], ["additional_perks", "perk", false, "perks", "plan_additional_perks_id"]]);
+
+  // A throwaway plan with a CTA and two perks: added, reordered, duplicated, then deleted with
+  // its copy; their components go with them.
+  const planStamp = `zz-probe-${Date.now().toString(36)}`;
+  const plan = await s.invoke("create_entry", { type: "plan", locale: "fr", values: { name: planStamp } });
+  ok("create_entry a throwaway French plan", plan);
+  const pid = Number(plan.result?.id);
+  const p1 = await s.send({ t: "flash", table: "perks", patch: { text: `${planStamp} one`, plan_perks_id: pid } });
+  ok("add a perk (an insert naming its parent)", p1);
+  const p2 = await s.send({ t: "flash", table: "perks", patch: { text: `${planStamp} two`, plan_perks_id: pid } });
+  ok("add a second perk", p2);
+  ok("add a CTA", await s.send({ t: "flash", table: "buttons", patch: { text: `${planStamp} go`, url: "/go", plan_id: pid } }));
+  let ours = byPos(await list("perks", [["plan_perks_id", "eq", pid]]));
+  equal("the perks are numbered in the order added", ours.map((r) => [r.position, r.text]), [[1, `${planStamp} one`], [2, `${planStamp} two`]]);
+  check("a new perk's id is server-minted text", ours.every((r) => /^perk:[0-9a-f-]+$/.test(String(r.id))), JSON.stringify(ours.map((r) => r.id)));
+  equal("the new CTA's variant defaults to primary", (await list("buttons", [["plan_id", "eq", pid]])).map((r) => r.variant), ["primary"]);
+  ok("reorder: the second perk to the top", await s.send({ t: "flash", table: "perks", rid: String(ours[1].id), patch: { position: 1 } }));
+  ok("reorder: the first perk second", await s.send({ t: "flash", table: "perks", rid: String(ours[0].id), patch: { position: 2 } }));
+  ours = byPos(await list("perks", [["plan_perks_id", "in", [pid]]]));
+  equal("the new order", ours.map((r) => r.text), [`${planStamp} two`, `${planStamp} one`]);
+  const planCopy = await s.invoke("clone_entry", { type: "plan", document_id: plan.result?.document_id ?? "zz", locale: "fr" });
+  ok("duplicate the throwaway plan", planCopy);
+  equal("the copy carries the CTA and both perks", planCopy.result?.components, 3);
+  equal("the copy's perks keep the order",
+    byPos(await list("perks", [["plan_perks_id", "eq", Number(planCopy.result?.id)]])).map((r) => r.text), [`${planStamp} two`, `${planStamp} one`]);
+  const planGone = await s.invoke("delete_entries", { type: "plan", document_ids: [plan.result?.document_id, planCopy.result?.document_id].filter(Boolean), all_locales: true });
+  ok("delete the throwaway plan and its copy", planGone);
+  equal("both plans and their 6 component rows are gone", [planGone.result?.documents, planGone.result?.components], [2, 6]);
+  equal("no perk or CTA is left behind",
+    [(await list("perks", [["plan_perks_id", "in", [pid, Number(planCopy.result?.id)]]])).length, (await list("buttons", [["plan_id", "in", [pid, Number(planCopy.result?.id)]]])).length], [0, 0]);
 
   // The menu's dots: one row per type and locale (en, fr; none for logo and redirection);
   // the seed has one draft article, in English.

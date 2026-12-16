@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One line of a plan's or product's perks (Strapi shared.perks).
+# A row belongs to exactly one parent: one column per place, exactly one set (hook).
+# Spec: agents/chunks/04-components/notes/storage.md
+datasource: contrapi
+title: Perk
+columns:
+  id: { type: string, flags: [id, auto] }
+  plan_perks_id: { type: int, label: Plan (perks), references: { table: plan, kind: has_one, name: plan_perks } }
+  plan_additional_perks_id: { type: int, label: Plan (additional perks), references: { table: plan, kind: has_one, name: plan_additional_perks } }
+  product_id: { type: int, label: Product (perks), references: { table: product, kind: has_one, name: product } }
+  position: { type: int, label: Position }
+  text: { type: string, flags: [title, searchable], label: Text }
+  updated_at: { type: timestamp, label: Updated }
+# Every writer (web saves, actions, the desktop, scripts) passes these rules, in
+# lib/content.rhai (agents/chunks/04-components/notes/storage.md, "Hooks").
+hook:
+  normalise: |
+    import "content" as content;
+    content::component_normalise("perk", record, stored, op, now())
+  before_insert: |
+    import "content" as content;
+    content::with_position("perk", table("perk"), record)
+  before_patch: |
+    import "content" as content;
+    let refusal = content::component_moved("perk", patch, stored);
+    if refusal != () { throw refusal; }
+    patch
+  validate: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_validate("perk", h, record, stored, op, session);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_delete_refusal("perk", h, id, row, session);
+    if refusal != () { throw refusal; }

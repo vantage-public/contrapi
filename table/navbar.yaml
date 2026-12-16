@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The site's top navigation (Strapi global.navbar), with two link lists. Its logo waits for chunk 03.
+# A row belongs to exactly one parent: one column per place, exactly one set (hook).
+# Spec: agents/chunks/04-components/notes/storage.md
+datasource: contrapi
+title: Navbar
+columns:
+  id: { type: string, flags: [id, auto] }
+  global_id: { type: int, label: Global, references: { table: global, kind: has_one, name: global } }
+  position: { type: int, label: Position }
+  updated_at: { type: timestamp, label: Updated }
+references:
+  left_navbar_items: { table: link, kind: has_many, foreign_key: navbar_left_navbar_items_id }
+  right_navbar_items: { table: link, kind: has_many, foreign_key: navbar_right_navbar_items_id }
+# Every writer (web saves, actions, the desktop, scripts) passes these rules, in
+# lib/content.rhai (agents/chunks/04-components/notes/storage.md, "Hooks").
+hook:
+  normalise: |
+    import "content" as content;
+    content::component_normalise("navbar", record, stored, op, now())
+  before_insert: |
+    import "content" as content;
+    content::with_position("navbar", table("navbar"), record)
+  before_patch: |
+    import "content" as content;
+    let refusal = content::component_moved("navbar", patch, stored);
+    if refusal != () { throw refusal; }
+    patch
+  validate: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_validate("navbar", h, record, stored, op, session);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_delete_refusal("navbar", h, id, row, session);
+    if refusal != () { throw refusal; }

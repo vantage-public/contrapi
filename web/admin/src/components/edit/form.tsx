@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { ContentType } from "../../contentTypes";
 import { BlocksEditor } from "./BlocksEditor";
-import { BooleanToggle, FieldPlaceholder, NumberField, TextAreaField, TextField, type FieldRule } from "./fields";
+import { BooleanToggle, EnumSelect, FieldPlaceholder, JsonEditor, NumberField, TextAreaField, TextField, type FieldRule } from "./fields";
 import { UidInput } from "./UidInput";
 
 export type UidExtra = {
@@ -32,6 +32,10 @@ export function FieldFor({
       return <NumberField rule={rule} value={value} onChange={onChange} error={error} disabled={disabled} />;
     case "bool":
       return <BooleanToggle rule={rule} value={typeof value === "boolean" ? value : null} onChange={onChange} error={error} disabled={disabled} />;
+    case "enum":
+      return <EnumSelect rule={rule} options={rule.values ?? []} value={str} onChange={onChange} error={error} disabled={disabled} />;
+    case "json":
+      return <JsonEditor rule={rule} value={str} onChange={onChange} error={error} disabled={disabled} />;
     case "blocks":
       return <BlocksEditor label={rule.label} required={rule.required} value={str} onChange={onChange} error={error} readOnly={disabled} />;
     case "uid":
@@ -60,7 +64,10 @@ export function FormGrid({ t, rules, render }: { t: ContentType; rules: FieldRul
             const rule = rules.find((r) => r.name === cell.name);
             return (
               <div key={cell.name} style={style} className="col-span-12 min-w-0 @lg:[grid-column:var(--span)]">
-                {"placeholder" in cell ? <FieldPlaceholder label={cell.label} kind={cell.placeholder} /> : rule ? render(rule) : null}
+                {/* Component fields (chunk 04) render once the server describes them. */}
+                {"placeholder" in cell && !(cell.placeholder === "component" && rule)
+                  ? <FieldPlaceholder label={cell.label} kind={cell.placeholder} />
+                  : rule ? render(rule) : null}
               </div>
             );
           })}

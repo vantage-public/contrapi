@@ -1,0 +1,34 @@
+[
+ {
+  "id": "social_media_card:0000000000000001",
+  "title": "Interstellar Integration",
+  "description": "Seamless integration with popular tools and services.",
+  "span": "two",
+  "features_block_id": "features_block:0000000000000001",
+  "position": 1
+ },
+ {
+  "id": "social_media_card:0000000000000002",
+  "title": "Intégration interstellaire",
+  "description": "Intégration transparente avec les outils et services populaires.",
+  "span": "two",
+  "features_block_id": "features_block:0000000000000002",
+  "position": 1
+ },
+ {
+  "id": "social_media_card:0000000000000003",
+  "title": "Intégration interstellaire",
+  "description": "Intégration transparente avec les outils et services populaires.",
+  "span": "two",
+  "features_block_id": "features_block:0000000000000003",
+  "position": 1
+ },
+ {
+  "id": "social_media_card:0000000000000004",
+  "title": "Interstellar Integration",
+  "description": "Seamless integration with popular tools and services.",
+  "span": "two",
+  "features_block_id": "features_block:0000000000000004",
+  "position": 1
+ }
+]

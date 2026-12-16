@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every `link` component row, whichever entry it belongs to (chunk 04). The
+# parent column is a dropdown in Details; the hooks refuse a row that moves or has no parent.
+title: Links
+body:
+  - kind: binder
+    name: links
+    observe: link
+    params:
+      search: true
+      columns: [text, url, target, position, navbar_left_navbar_items_id, navbar_right_navbar_items_id, footer_internal_links_id, footer_policy_links_id, footer_social_media_links_id, updated_at]
+      default_sort: { column: text, direction: asc }

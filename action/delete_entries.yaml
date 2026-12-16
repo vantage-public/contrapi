@@ -4,6 +4,9 @@
 #   - in all locales (`all_locales: true`), or on a type without locales: every row of the document.
 # One action for the 12 types and for both the row and the bulk delete; `type` is checked
 # against lib/content.rhai, so a client can't name another table. Everything or nothing.
+# Each row's component tree (chunk 04) goes with it: collected first, deleted after the entry
+# rows, children first (agents/chunks/04-components/notes/entries.md). In Postgres the parent
+# columns' ON DELETE CASCADE has removed them already; scenario tests run no cascades.
 kind: script
 label: Delete entries
 icon: Trash2
@@ -16,6 +19,7 @@ params:
 returns:
   deleted: { type: int }
   documents: { type: int }
+  components: { type: int }
 body: |
   import "content" as content;
   // Who may delete: Super Admin and Editor any entry, Author only their own (lib/content.rhai),
@@ -45,5 +49,17 @@ body: |
   if !desktop && !content::may_change(session.role, session.user_id, doomed) {
     fail("You may only delete your own entries");
   }
+  // Collect each row's components while the entry rows still exist (breadth first).
+  let h = #{};
+  for k in content::component_types() { h[k] = table(k); }
+  let tree = [];
+  for r in doomed { tree += content::component_tree(h, args.type, r.id); }
   for r in doomed { table(args.type).delete(r.id); }
-  #{ deleted: doomed.len(), documents: documents }
+  // Children before parents; the component hooks allow it once the entry is gone.
+  let i = tree.len() - 1;
+  while i >= 0 {
+    let c = tree[i];
+    if h[c.table].get(c.id) != () { h[c.table].delete(c.id); }
+    i -= 1;
+  }
+  #{ deleted: doomed.len(), documents: documents, components: tree.len() }

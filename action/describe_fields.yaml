@@ -1,6 +1,10 @@
 # yaml-language-server: $schema=./action-schema-1.json
 # The editable fields of a content type with their rules (lib/content.rhai `fields`), so the
 # web form shows `*`, counters, hints and defaults without a copy of the rules.
+# Chunk 04: a content type's list ends with its component fields (kind `component`: the
+# component table, single or repeatable, its API entity, parent column and main field), and a
+# component table's key gives that component's own fields (enums with `values`), nested
+# component fields last (lib/content.rhai form_fields).
 kind: script
 label: Describe fields
 icon: ListChecks
@@ -10,5 +14,5 @@ returns:
   fields: { type: array }
 body: |
   import "content" as content;
-  if !content::is_type(args.type) { fail("Unknown content type"); }
-  #{ fields: content::fields(args.type) }
+  if !content::is_type(args.type) && !content::is_component(args.type) { fail("Unknown content type"); }
+  #{ fields: content::form_fields(args.type) }

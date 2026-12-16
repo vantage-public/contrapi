@@ -1,12 +1,16 @@
 # yaml-language-server: $schema=./action-schema-1.json
 # Duplicate an entry in one locale: a new document whose draft (or only row) copies the
 # source's editable fields, `values` on top; each slug not given gets the first free value
-# after the source's (orbit → orbit-1, orbit-1 → orbit-2; lib/content.rhai first_free_uid). Chunks 03-05 add the copies of relations, components
-# and dynamic zones here, and then make it `atomic: true`.
-# Spec: agents/chunks/02-edit-view/notes/duplicate.md
+# after the source's (orbit → orbit-1, orbit-1 → orbit-2; lib/content.rhai first_free_uid).
+# The source draft's components (chunk 04) are copied onto the new row, nested ones included,
+# same order (lib/content.rhai copy_components, which chunk 06's publish reuses); they pass the
+# component hooks because the copy is the caller's draft. Chunks 03 and 05 add relations and
+# dynamic zones here. Atomic: the entry and its components land together or not at all.
+# Spec: agents/chunks/02-edit-view/notes/duplicate.md, agents/chunks/04-components/notes/entries.md
 kind: script
 label: Duplicate
 icon: Copy
+atomic: true
 params:
   type: { type: string, label: Content type }
   document_id: { type: string, label: Entry }
@@ -16,6 +20,7 @@ returns:
   document_id: { type: string }
   id: { type: int }
   renamed: { type: object }
+  components: { type: int }
 body: |
   import "content" as content;
   let desktop = session.is_desktop();
@@ -52,4 +57,7 @@ body: |
   rec.document_id = doc;
   rec.locale = locale;
   let id = table(t).insert(rec);
-  #{ document_id: doc, id: id, renamed: renamed }
+  let h = #{};
+  for k in content::component_types() { h[k] = table(k); }
+  let components = content::copy_components(h, t, src.id, id);
+  #{ document_id: doc, id: id, renamed: renamed, components: components }

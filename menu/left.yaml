@@ -19,6 +19,16 @@ items:
       - { page: blog_page, label: /blog, icon: FileText }
       - { page: product_page, label: /products, icon: FileText }
       - { page: global, label: Global, icon: Globe }
+  - section: Components
+    icon: Puzzle
+    children:
+      - { page: seo_components, label: SEO, icon: Search }
+      - { page: navbar_components, label: Navbars, icon: Navigation }
+      - { page: footer_components, label: Footers, icon: PanelBottom }
+      - { page: link_components, label: Links, icon: Link }
+      - { page: button_components, label: Buttons, icon: Sparkles }
+      - { page: perk_components, label: Perks, icon: CircleCheck }
+      - { page: person_components, label: People, icon: User }
   - section: Settings
     icon: Settings
     children:

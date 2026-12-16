@@ -318,6 +318,10 @@ scenarios:
         do: |
           table("article").record().set(#{ document_id: "doc0ggggggggggggggggggggg", locale: "en", title: "Gap", content: "[{\"children\": []}]" }).flash()
         fails: "Content isn't valid rich text"
+      - step: Rich text that isn't JSON at all is refused with the field's message (not a failed hook)
+        do: |
+          table("article").patch(1, #{ content: "not json" })
+        fails: "Content isn't valid rich text (it isn't JSON)"
       - step: Editing the published row without publishing is refused, on the desktop too
         do: |
           table("article").patch(2, #{ title: "Orbit, edited in place" })

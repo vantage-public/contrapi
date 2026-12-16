@@ -1,0 +1,1346 @@
+[
+ {
+  "id": "perk:0000000000000001",
+  "text": "Launch up to 1,000 content items",
+  "plan_perks_id": 1,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000002",
+  "text": "Basic Mission Control Dashboard",
+  "plan_perks_id": 1,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000003",
+  "text": "Standard Delivery",
+  "plan_perks_id": 1,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000004",
+  "text": "Basic analytics",
+  "plan_perks_id": 1,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 4
+ },
+ {
+  "id": "perk:0000000000000005",
+  "text": "Launch up to 100,000 content items",
+  "plan_perks_id": 2,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000006",
+  "text": "Advanced Mission Control Dashboard",
+  "plan_perks_id": 2,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000007",
+  "text": "High Speed Delivery",
+  "plan_perks_id": 2,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000008",
+  "text": "Advanced analytics",
+  "plan_perks_id": 2,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 4
+ },
+ {
+  "id": "perk:0000000000000009",
+  "text": "Priority Support",
+  "plan_perks_id": 2,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 5
+ },
+ {
+  "id": "perk:0000000000000010",
+  "text": "Everything included from Starter Shuttle",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 2,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000011",
+  "text": "Launch up to 1,000,000 content items",
+  "plan_perks_id": 3,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000012",
+  "text": "Collaborative Mission Control Dashboard",
+  "plan_perks_id": 3,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000013",
+  "text": "High-Speed Delivery",
+  "plan_perks_id": 3,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000014",
+  "text": "Advanced analytics and reporting",
+  "plan_perks_id": 3,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 4
+ },
+ {
+  "id": "perk:0000000000000015",
+  "text": "Priority Support",
+  "plan_perks_id": 3,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 5
+ },
+ {
+  "id": "perk:0000000000000016",
+  "text": "Team collaboration tools",
+  "plan_perks_id": 3,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 6
+ },
+ {
+  "id": "perk:0000000000000017",
+  "text": "Everything included from Starter Shuttle",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 3,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000018",
+  "text": "Everything included from Pro Rocket",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 3,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000019",
+  "text": "Unlimited content items per launch",
+  "plan_perks_id": 4,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000020",
+  "text": "Customizable Mission Control Dashboard",
+  "plan_perks_id": 4,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000021",
+  "text": "Ultra-Speed Delivery",
+  "plan_perks_id": 4,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000022",
+  "text": "Comprehensive analytics and reporting",
+  "plan_perks_id": 4,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 4
+ },
+ {
+  "id": "perk:0000000000000023",
+  "text": "Dedicated Support Team",
+  "plan_perks_id": 4,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 5
+ },
+ {
+  "id": "perk:0000000000000024",
+  "text": "Custom Integrations and Solutions",
+  "plan_perks_id": 4,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 6
+ },
+ {
+  "id": "perk:0000000000000025",
+  "text": "Everything included from Starter Shuttle",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 4,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000026",
+  "text": "Everything included from Pro Rocket",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 4,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000027",
+  "text": "Everything included from Team Explorer",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 4,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000028",
+  "text": "Launch up to 100,000 content items",
+  "plan_perks_id": 5,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000029",
+  "text": "Advanced Mission Control Dashboard",
+  "plan_perks_id": 5,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000030",
+  "text": "High Speed Delivery",
+  "plan_perks_id": 5,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000031",
+  "text": "Advanced analytics",
+  "plan_perks_id": 5,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 4
+ },
+ {
+  "id": "perk:0000000000000032",
+  "text": "Priority Support",
+  "plan_perks_id": 5,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 5
+ },
+ {
+  "id": "perk:0000000000000033",
+  "text": "Everything included from Starter Shuttle",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 5,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000034",
+  "text": "Launch up to 1,000,000 content items",
+  "plan_perks_id": 6,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000035",
+  "text": "Collaborative Mission Control Dashboard",
+  "plan_perks_id": 6,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000036",
+  "text": "High-Speed Delivery",
+  "plan_perks_id": 6,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000037",
+  "text": "Advanced analytics and reporting",
+  "plan_perks_id": 6,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 4
+ },
+ {
+  "id": "perk:0000000000000038",
+  "text": "Priority Support",
+  "plan_perks_id": 6,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 5
+ },
+ {
+  "id": "perk:0000000000000039",
+  "text": "Team collaboration tools",
+  "plan_perks_id": 6,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 6
+ },
+ {
+  "id": "perk:0000000000000040",
+  "text": "Everything included from Starter Shuttle",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 6,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000041",
+  "text": "Everything included from Pro Rocket",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 6,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000042",
+  "text": "Unlimited content items per launch",
+  "plan_perks_id": 7,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000043",
+  "text": "Customizable Mission Control Dashboard",
+  "plan_perks_id": 7,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000044",
+  "text": "Ultra-Speed Delivery",
+  "plan_perks_id": 7,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000045",
+  "text": "Comprehensive analytics and reporting",
+  "plan_perks_id": 7,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 4
+ },
+ {
+  "id": "perk:0000000000000046",
+  "text": "Dedicated Support Team",
+  "plan_perks_id": 7,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 5
+ },
+ {
+  "id": "perk:0000000000000047",
+  "text": "Custom Integrations and Solutions",
+  "plan_perks_id": 7,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 6
+ },
+ {
+  "id": "perk:0000000000000048",
+  "text": "Everything included from Starter Shuttle",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 7,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000049",
+  "text": "Everything included from Pro Rocket",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 7,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000050",
+  "text": "Everything included from Team Explorer",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 7,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000051",
+  "text": "Éléments de contenu illimités par lancement",
+  "plan_perks_id": 8,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000052",
+  "text": "Tableau de bord de contrôle personnalisable",
+  "plan_perks_id": 8,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000053",
+  "text": "Livraison ultra-rapide",
+  "plan_perks_id": 8,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000054",
+  "text": "Analyses et rapports complets",
+  "plan_perks_id": 8,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 4
+ },
+ {
+  "id": "perk:0000000000000055",
+  "text": "Équipe d’assistance dédiée",
+  "plan_perks_id": 8,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 5
+ },
+ {
+  "id": "perk:0000000000000056",
+  "text": "Intégrations et solutions personnalisées",
+  "plan_perks_id": 8,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 6
+ },
+ {
+  "id": "perk:0000000000000057",
+  "text": "Tout ce qui est inclus dans Starter Shuttle",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 8,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000058",
+  "text": "Tout ce qui est inclus dans Pro Rocket",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 8,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000059",
+  "text": "Tout ce qui est inclus dans Team Explorer",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 8,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000060",
+  "text": "Lancez jusqu’à 100 000 éléments de contenu",
+  "plan_perks_id": 9,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000061",
+  "text": "Tableau de bord de contrôle avancé",
+  "plan_perks_id": 9,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000062",
+  "text": "Livraison à grande vitesse",
+  "plan_perks_id": 9,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000063",
+  "text": "Analyses avancées",
+  "plan_perks_id": 9,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 4
+ },
+ {
+  "id": "perk:0000000000000064",
+  "text": "Support prioritaire",
+  "plan_perks_id": 9,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 5
+ },
+ {
+  "id": "perk:0000000000000065",
+  "text": "Tout ce qui est inclus dans Starter Shuttle",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 9,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000066",
+  "text": "Lancez jusqu’à 1 000 éléments de contenu",
+  "plan_perks_id": 10,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000067",
+  "text": "Tableau de bord de contrôle basique",
+  "plan_perks_id": 10,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000068",
+  "text": "Livraison standard",
+  "plan_perks_id": 10,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000069",
+  "text": "Analyses basiques",
+  "plan_perks_id": 10,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 4
+ },
+ {
+  "id": "perk:0000000000000070",
+  "text": "Launch up to 1,000 content items",
+  "plan_perks_id": 11,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000071",
+  "text": "Basic Mission Control Dashboard",
+  "plan_perks_id": 11,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000072",
+  "text": "Standard Delivery",
+  "plan_perks_id": 11,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000073",
+  "text": "Basic analytics",
+  "plan_perks_id": 11,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 4
+ },
+ {
+  "id": "perk:0000000000000074",
+  "text": "Lancez jusqu’à 1 000 000 éléments de contenu",
+  "plan_perks_id": 12,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000075",
+  "text": "Tableau de bord de contrôle collaboratif",
+  "plan_perks_id": 12,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000076",
+  "text": "Livraison ultra-rapide",
+  "plan_perks_id": 12,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000077",
+  "text": "Analyses et rapports avancés",
+  "plan_perks_id": 12,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 4
+ },
+ {
+  "id": "perk:0000000000000078",
+  "text": "Support prioritaire",
+  "plan_perks_id": 12,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 5
+ },
+ {
+  "id": "perk:0000000000000079",
+  "text": "Outils de collaboration d’équipe",
+  "plan_perks_id": 12,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 6
+ },
+ {
+  "id": "perk:0000000000000080",
+  "text": "Tout ce qui est inclus dans Starter Shuttle",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 12,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000081",
+  "text": "Tout ce qui est inclus dans Pro Rocket",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 12,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000082",
+  "text": "Éléments de contenu illimités par lancement",
+  "plan_perks_id": 13,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000083",
+  "text": "Tableau de bord de contrôle personnalisable",
+  "plan_perks_id": 13,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000084",
+  "text": "Livraison ultra-rapide",
+  "plan_perks_id": 13,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000085",
+  "text": "Analyses et rapports complets",
+  "plan_perks_id": 13,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 4
+ },
+ {
+  "id": "perk:0000000000000086",
+  "text": "Équipe d’assistance dédiée",
+  "plan_perks_id": 13,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 5
+ },
+ {
+  "id": "perk:0000000000000087",
+  "text": "Intégrations et solutions personnalisées",
+  "plan_perks_id": 13,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 6
+ },
+ {
+  "id": "perk:0000000000000088",
+  "text": "Tout ce qui est inclus dans Starter Shuttle",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 13,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000089",
+  "text": "Tout ce qui est inclus dans Pro Rocket",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 13,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000090",
+  "text": "Tout ce qui est inclus dans Team Explorer",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 13,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000091",
+  "text": "Lancez jusqu’à 1 000 éléments de contenu",
+  "plan_perks_id": 14,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000092",
+  "text": "Tableau de bord de contrôle basique",
+  "plan_perks_id": 14,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000093",
+  "text": "Livraison standard",
+  "plan_perks_id": 14,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000094",
+  "text": "Analyses basiques",
+  "plan_perks_id": 14,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 4
+ },
+ {
+  "id": "perk:0000000000000095",
+  "text": "Lancez jusqu’à 100 000 éléments de contenu",
+  "plan_perks_id": 15,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000096",
+  "text": "Tableau de bord de contrôle avancé",
+  "plan_perks_id": 15,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000097",
+  "text": "Livraison à grande vitesse",
+  "plan_perks_id": 15,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000098",
+  "text": "Analyses avancées",
+  "plan_perks_id": 15,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 4
+ },
+ {
+  "id": "perk:0000000000000099",
+  "text": "Support prioritaire",
+  "plan_perks_id": 15,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 5
+ },
+ {
+  "id": "perk:0000000000000100",
+  "text": "Tout ce qui est inclus dans Starter Shuttle",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 15,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000101",
+  "text": "Lancez jusqu’à 1 000 000 éléments de contenu",
+  "plan_perks_id": 16,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000102",
+  "text": "Tableau de bord de contrôle collaboratif",
+  "plan_perks_id": 16,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000103",
+  "text": "Livraison ultra-rapide",
+  "plan_perks_id": 16,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000104",
+  "text": "Analyses et rapports avancés",
+  "plan_perks_id": 16,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 4
+ },
+ {
+  "id": "perk:0000000000000105",
+  "text": "Support prioritaire",
+  "plan_perks_id": 16,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 5
+ },
+ {
+  "id": "perk:0000000000000106",
+  "text": "Outils de collaboration d’équipe",
+  "plan_perks_id": 16,
+  "plan_additional_perks_id": null,
+  "product_id": null,
+  "position": 6
+ },
+ {
+  "id": "perk:0000000000000107",
+  "text": "Tout ce qui est inclus dans Starter Shuttle",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 16,
+  "product_id": null,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000108",
+  "text": "Tout ce qui est inclus dans Pro Rocket",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": 16,
+  "product_id": null,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000109",
+  "text": "Increases delivery speed by 50%",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 1,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000110",
+  "text": "Optimized for heavy content loads",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 1,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000111",
+  "text": "Easy integration with existing payloads",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 1,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000112",
+  "text": "Advanced content organization tools",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 2,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000113",
+  "text": "Collaborative workspace",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 2,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000114",
+  "text": "Real-time updates and tracking",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 2,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000115",
+  "text": "Detailed performance reports",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 3,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000116",
+  "text": "Customizable analytics dashboard",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 3,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000117",
+  "text": "Integration with third-party analytics tools",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 3,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000118",
+  "text": "Advanced monitoring tools",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 4,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000119",
+  "text": "Real-time status updates",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 4,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000120",
+  "text": "Automated alerts and notifications",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 4,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000121",
+  "text": "Customizable integration options",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 5,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000122",
+  "text": "Support for multiple platforms and services",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 5,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000123",
+  "text": "Dedicated integration support",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 5,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000124",
+  "text": "Increases delivery speed by 50%",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 6,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000125",
+  "text": "Optimized for heavy content loads",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 6,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000126",
+  "text": "Easy integration with existing payloads",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 6,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000127",
+  "text": "Detailed performance reports",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 7,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000128",
+  "text": "Customizable analytics dashboard",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 7,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000129",
+  "text": "Integration with third-party analytics tools",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 7,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000130",
+  "text": "Advanced content organization tools",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 8,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000131",
+  "text": "Collaborative workspace",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 8,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000132",
+  "text": "Real-time updates and tracking",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 8,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000133",
+  "text": "Rapports de performance détaillés",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 9,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000134",
+  "text": "Tableau de bord analytique personnalisable",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 9,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000135",
+  "text": "Intégration avec des outils d’analyse tiers",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 9,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000136",
+  "text": "Augmente la vitesse de livraison de 50%",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 10,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000137",
+  "text": "Optimisé pour des charges de contenu élevées",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 10,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000138",
+  "text": "Intégration facile avec les charges utiles existantes",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 10,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000139",
+  "text": "Options d’intégration personnalisables",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 11,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000140",
+  "text": "Prise en charge de multiples plateformes et services",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 11,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000141",
+  "text": "Support d’intégration dédié",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 11,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000142",
+  "text": "Customizable integration options",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 12,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000143",
+  "text": "Support for multiple platforms and services",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 12,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000144",
+  "text": "Dedicated integration support",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 12,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000145",
+  "text": "Outils de surveillance avancés",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 13,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000146",
+  "text": "Mises à jour du statut en temps réel",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 13,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000147",
+  "text": "Alertes et notifications automatisées",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 13,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000148",
+  "text": "Advanced monitoring tools",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 14,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000149",
+  "text": "Real-time status updates",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 14,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000150",
+  "text": "Automated alerts and notifications",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 14,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000151",
+  "text": "Outils avancés d’organisation de contenu",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 15,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000152",
+  "text": "Espace de travail collaboratif",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 15,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000153",
+  "text": "Mises à jour et suivi en temps réel",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 15,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000154",
+  "text": "Outils avancés d’organisation de contenu",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 16,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000155",
+  "text": "Espace de travail collaboratif",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 16,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000156",
+  "text": "Mises à jour et suivi en temps réel",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 16,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000157",
+  "text": "Rapports de performance détaillés",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 17,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000158",
+  "text": "Tableau de bord analytique personnalisable",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 17,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000159",
+  "text": "Intégration avec des outils d’analyse tiers",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 17,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000160",
+  "text": "Augmente la vitesse de livraison de 50%",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 18,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000161",
+  "text": "Optimisé pour des charges de contenu élevées",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 18,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000162",
+  "text": "Intégration facile avec les charges utiles existantes",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 18,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000163",
+  "text": "Options d’intégration personnalisables",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 19,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000164",
+  "text": "Prise en charge de multiples plateformes et services",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 19,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000165",
+  "text": "Support d’intégration dédié",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 19,
+  "position": 3
+ },
+ {
+  "id": "perk:0000000000000166",
+  "text": "Outils de surveillance avancés",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 20,
+  "position": 1
+ },
+ {
+  "id": "perk:0000000000000167",
+  "text": "Mises à jour du statut en temps réel",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 20,
+  "position": 2
+ },
+ {
+  "id": "perk:0000000000000168",
+  "text": "Alertes et notifications automatisées",
+  "plan_perks_id": null,
+  "plan_additional_perks_id": null,
+  "product_id": 20,
+  "position": 3
+ }
+]

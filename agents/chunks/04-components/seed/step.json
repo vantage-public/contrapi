@@ -1,0 +1,114 @@
+[
+ {
+  "id": "step:0000000000000001",
+  "title": "Plan your Mission",
+  "description": "Choose your payload plan and schedule your launch.",
+  "how_it_works_block_id": "how_it_works_block:0000000000000001",
+  "position": 1
+ },
+ {
+  "id": "step:0000000000000002",
+  "title": "Prepare your Payload",
+  "description": "Organize and prepare your content.",
+  "how_it_works_block_id": "how_it_works_block:0000000000000001",
+  "position": 2
+ },
+ {
+  "id": "step:0000000000000003",
+  "title": "Launch your Content",
+  "description": "Send your content into orbit with a click.",
+  "how_it_works_block_id": "how_it_works_block:0000000000000001",
+  "position": 3
+ },
+ {
+  "id": "step:0000000000000004",
+  "title": "Monitor",
+  "description": "Track your content's journey and ensure successful delivery.",
+  "how_it_works_block_id": "how_it_works_block:0000000000000001",
+  "position": 4
+ },
+ {
+  "id": "step:0000000000000005",
+  "title": "Planifiez votre mission",
+  "description": "Choisissez votre plan de charge utile et planifiez votre lancement.",
+  "how_it_works_block_id": "how_it_works_block:0000000000000002",
+  "position": 1
+ },
+ {
+  "id": "step:0000000000000006",
+  "title": "Préparez votre charge utile",
+  "description": "Organisez et préparez votre contenu.",
+  "how_it_works_block_id": "how_it_works_block:0000000000000002",
+  "position": 2
+ },
+ {
+  "id": "step:0000000000000007",
+  "title": "Lancez votre contenu",
+  "description": "Envoyez votre contenu en orbite en un clic.",
+  "how_it_works_block_id": "how_it_works_block:0000000000000002",
+  "position": 3
+ },
+ {
+  "id": "step:0000000000000008",
+  "title": "Surveiller",
+  "description": "Suivez le parcours de votre contenu et assurez-vous d'une livraison réussie.",
+  "how_it_works_block_id": "how_it_works_block:0000000000000002",
+  "position": 4
+ },
+ {
+  "id": "step:0000000000000009",
+  "title": "Planifiez votre mission",
+  "description": "Choisissez votre plan de charge utile et planifiez votre lancement.",
+  "how_it_works_block_id": "how_it_works_block:0000000000000003",
+  "position": 1
+ },
+ {
+  "id": "step:0000000000000010",
+  "title": "Préparez votre charge utile",
+  "description": "Organisez et préparez votre contenu.",
+  "how_it_works_block_id": "how_it_works_block:0000000000000003",
+  "position": 2
+ },
+ {
+  "id": "step:0000000000000011",
+  "title": "Lancez votre contenu",
+  "description": "Envoyez votre contenu en orbite en un clic.",
+  "how_it_works_block_id": "how_it_works_block:0000000000000003",
+  "position": 3
+ },
+ {
+  "id": "step:0000000000000012",
+  "title": "Surveiller",
+  "description": "Suivez le parcours de votre contenu et assurez-vous d'une livraison réussie.",
+  "how_it_works_block_id": "how_it_works_block:0000000000000003",
+  "position": 4
+ },
+ {
+  "id": "step:0000000000000013",
+  "title": "Plan your Mission",
+  "description": "Choose your payload plan and schedule your launch.",
+  "how_it_works_block_id": "how_it_works_block:0000000000000004",
+  "position": 1
+ },
+ {
+  "id": "step:0000000000000014",
+  "title": "Prepare your Payload",
+  "description": "Organize and prepare your content.",
+  "how_it_works_block_id": "how_it_works_block:0000000000000004",
+  "position": 2
+ },
+ {
+  "id": "step:0000000000000015",
+  "title": "Launch your Content",
+  "description": "Send your content into orbit with a click.",
+  "how_it_works_block_id": "how_it_works_block:0000000000000004",
+  "position": 3
+ },
+ {
+  "id": "step:0000000000000016",
+  "title": "Monitor",
+  "description": "Track your content's journey and ensure successful delivery.",
+  "how_it_works_block_id": "how_it_works_block:0000000000000004",
+  "position": 4
+ }
+]

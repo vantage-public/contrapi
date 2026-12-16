@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One page's search metadata (Strapi shared.seo). Single in five places.
+# A row belongs to exactly one parent: one column per place, exactly one set (hook).
+# Spec: agents/chunks/04-components/notes/storage.md
+datasource: contrapi
+title: SEO
+columns:
+  id: { type: string, flags: [id, auto] }
+  article_id: { type: int, label: Article, references: { table: article, kind: has_one, name: article } }
+  blog_page_id: { type: int, label: /blog, references: { table: blog_page, kind: has_one, name: blog_page } }
+  global_id: { type: int, label: Global, references: { table: global, kind: has_one, name: global } }
+  page_id: { type: int, label: Page, references: { table: page, kind: has_one, name: page } }
+  product_page_id: { type: int, label: /products, references: { table: product_page, kind: has_one, name: product_page } }
+  position: { type: int, label: Position }
+  meta_title: { type: string, flags: [title, searchable], label: Meta title }
+  meta_description: { type: string, flags: [searchable], label: Meta description }
+  keywords: { type: string, label: Keywords }
+  meta_robots: { type: string, label: Meta robots }
+  structured_data: { type: string, label: Structured data }
+  meta_viewport: { type: string, label: Meta viewport }
+  canonical_url: { type: string, label: Canonical URL }
+  updated_at: { type: timestamp, label: Updated }
+# Every writer (web saves, actions, the desktop, scripts) passes these rules, in
+# lib/content.rhai (agents/chunks/04-components/notes/storage.md, "Hooks").
+hook:
+  normalise: |
+    import "content" as content;
+    content::component_normalise("seo", record, stored, op, now())
+  before_insert: |
+    import "content" as content;
+    content::with_position("seo", table("seo"), record)
+  before_patch: |
+    import "content" as content;
+    let refusal = content::component_moved("seo", patch, stored);
+    if refusal != () { throw refusal; }
+    patch
+  validate: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_validate("seo", h, record, stored, op, session);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_delete_refusal("seo", h, id, row, session);
+    if refusal != () { throw refusal; }
