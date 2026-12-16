@@ -1,0 +1,267 @@
+import { observer, useCount, useWindow } from "@vantage-ui/client/react";
+import { ArrowDown, ArrowUp, FileX, Plus, Search, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Navigate, useParams, useSearchParams } from "react-router";
+import { findType, type ContentType, type ListColumn } from "../contentTypes";
+import { entityOf, useDb, type ContentRow } from "../db";
+import { formatValue, fullDate, relativeDate } from "../format";
+import { ColumnsMenu, LocaleChips, LocalePicker, PAGE_SIZES, PageSizeSelect, Pager, StatusBadge, Tip } from "../components/ui";
+import { EntryPreview } from "../components/EntryPreview";
+
+type Col = ListColumn & { sortable: boolean; kind: "title" | "plain" | "locales" | "status" | "updated" };
+
+function listColumns(t: ContentType): Col[] {
+  const cols: Col[] = [
+    { name: t.titleColumn, label: t.fields.find((f) => f.name === t.titleColumn)?.label ?? t.titleColumn, sortable: true, kind: "title" },
+    ...t.columns.map((c) => ({ ...c, sortable: true, kind: "plain" as const })),
+  ];
+  if (t.localized) cols.push({ name: "locales", label: "Available in", sortable: false, kind: "locales" });
+  if (t.draftAndPublish) cols.push({ name: "status", label: "Status", sortable: true, kind: "status" });
+  cols.push({ name: "updated_at", label: "Updated", sortable: true, kind: "updated" });
+  return cols;
+}
+
+const hiddenKey = (t: ContentType) => `contrapi.hidden.${t.key}`;
+
+export function ListView() {
+  const { type } = useParams();
+  const t = findType(type);
+  if (!t) return <Navigate to="/content-manager" replace />;
+  if (t.kind === "single") return <Navigate to={`/content-manager/single-types/${t.key}`} replace />;
+  return <ListScreen key={t.key} t={t} />;
+}
+
+const ListScreen = observer(({ t }: { t: ContentType }) => {
+  const db = useDb();
+  const [params, setParams] = useSearchParams();
+  const locale = params.get("locale") ?? "en";
+  const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
+  const pageSizeParam = Number(params.get("pageSize") ?? 10);
+  const pageSize = PAGE_SIZES.includes(pageSizeParam) ? pageSizeParam : 10;
+  const [sortCol, sortDirRaw] = (params.get("sort") ?? `${t.defaultSort.column}:${t.defaultSort.direction}`).split(":");
+  const sortDir: "asc" | "desc" = sortDirRaw === "desc" ? "desc" : "asc";
+  const q = params.get("q") ?? "";
+
+  // Search box: typed text goes to the URL after a short pause.
+  const [qInput, setQInput] = useState(q);
+  useEffect(() => setQInput(q), [q]);
+  useEffect(() => {
+    if (qInput === q) return;
+    const h = setTimeout(() => update({ q: qInput || null, page: null }), 250);
+    return () => clearTimeout(h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qInput]);
+
+  const [hidden, setHidden] = useState<string[]>(() => JSON.parse(localStorage.getItem(hiddenKey(t)) ?? "[]"));
+  useEffect(() => localStorage.setItem(hiddenKey(t), JSON.stringify(hidden)), [hidden, t]);
+
+  const [preview, setPreview] = useState<ContentRow | null>(null);
+
+  function update(changes: Record<string, string | null>) {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(changes)) {
+      if (v === null || v === "") next.delete(k);
+      else next.set(k, v);
+    }
+    setParams(next, { replace: false });
+  }
+
+  // The server filters, sorts and pages: one where + sort + window.
+  const where: Record<string, unknown> = { is_list_row: true };
+  if (t.localized) where.locale = locale;
+  if (q) where.search_text = { like: q };
+  const collection = entityOf(db, t.entity).where(where).sort(sortCol, sortDir);
+  const win = useWindow<ContentRow>(collection, (page - 1) * pageSize, pageSize);
+  const { count } = useCount(collection);
+  const total = count ?? (win.lengthExact ? win.length : null);
+
+  const allCols = listColumns(t);
+  const toggleable = allCols.filter((c) => c.kind !== "title");
+  const cols = allCols.filter((c) => !hidden.includes(c.name));
+
+  const rows = win.items;
+  const loading = !win.settled && rows.every((r) => r === undefined);
+
+  return (
+    <div className="px-10 py-8">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-[2rem] font-semibold leading-tight text-neutral-800">{t.displayName}</h1>
+          <p className="mt-1 text-neutral-600">
+            {total === null ? "…" : `${total} ${total === 1 ? "entry" : "entries"} found`}
+          </p>
+        </div>
+        <Tip label="Coming next">
+          <span>
+            <button
+              type="button"
+              disabled
+              className="flex items-center gap-2 rounded bg-primary-600 px-4 py-2 font-semibold text-white opacity-50"
+            >
+              <Plus size={16} /> Create new entry
+            </button>
+          </span>
+        </Tip>
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        <label className="flex w-72 items-center gap-2 rounded border border-neutral-200 bg-neutral-0 px-3 py-1.5 text-neutral-500 focus-within:border-primary-600">
+          <Search size={14} />
+          <input
+            value={qInput}
+            onChange={(e) => setQInput(e.target.value)}
+            placeholder={`Search ${t.displayName.toLowerCase()}`}
+            aria-label="Search entries"
+            className="w-full bg-transparent text-neutral-800 outline-none"
+          />
+          {qInput && (
+            <button type="button" aria-label="Clear search" onClick={() => setQInput("")} className="text-neutral-500 hover:text-neutral-800">
+              <X size={14} />
+            </button>
+          )}
+        </label>
+        <div className="flex-1" />
+        {t.localized && <LocalePicker value={locale} onChange={(v) => update({ locale: v, page: null })} />}
+        <ColumnsMenu
+          columns={toggleable}
+          hidden={hidden}
+          onToggle={(n) => setHidden((h) => (h.includes(n) ? h.filter((x) => x !== n) : [...h, n]))}
+          onReset={() => setHidden([])}
+        />
+      </div>
+
+      {win.error && (
+        <p role="alert" className="mt-4 rounded border border-red-200 bg-red-50 px-4 py-2 text-red-700">{win.error}</p>
+      )}
+
+      <div className="mt-4 overflow-hidden rounded-md bg-neutral-0 shadow-sm">
+        <table className="w-full table-fixed border-collapse">
+          <thead>
+            <tr className="border-b border-neutral-150">
+              {cols.map((c) => (
+                <th
+                  key={c.name}
+                  className={`h-10 px-4 text-left text-[11px] font-semibold uppercase tracking-wide text-neutral-600 ${
+                    c.kind === "title"
+                      ? "w-[38%]"
+                      : c.kind === "status" ? "w-32"
+                      : c.kind === "updated" || c.format === "relative" ? "w-36"
+                      : c.kind === "locales" ? "w-32"
+                      : c.format === "money" ? "w-28"
+                      : ""
+                  }`}
+                >
+                  {c.sortable ? (
+                    <button
+                      type="button"
+                      onClick={() => update({ sort: `${c.name}:${sortCol === c.name && sortDir === "asc" ? "desc" : "asc"}`, page: null })}
+                      className="flex items-center gap-1 uppercase hover:text-neutral-800"
+                    >
+                      {c.label}
+                      {sortCol === c.name && (sortDir === "asc" ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
+                    </button>
+                  ) : (
+                    c.label
+                  )}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {loading &&
+              Array.from({ length: 3 }, (_, i) => (
+                <tr key={i} className="border-b border-neutral-150">
+                  <td colSpan={cols.length} className="h-10 px-4">
+                    <div className="h-3 w-1/3 animate-pulse rounded bg-neutral-150" />
+                  </td>
+                </tr>
+              ))}
+            {rows.map((row, i) =>
+              row ? (
+                <tr
+                  key={row.id}
+                  onClick={() => setPreview(row)}
+                  className="h-10 cursor-pointer border-b border-neutral-150 last:border-b-0 hover:bg-neutral-100"
+                >
+                  {cols.map((c) => (
+                    <td key={c.name} className="truncate px-4 text-neutral-800">
+                      <Cell col={c} row={row} />
+                    </td>
+                  ))}
+                </tr>
+              ) : (
+                <tr key={`p${i}`} className="h-10 border-b border-neutral-150">
+                  <td colSpan={cols.length} className="px-4 text-neutral-500">…</td>
+                </tr>
+              ),
+            )}
+          </tbody>
+        </table>
+        {win.settled && !win.error && rows.length === 0 && (
+          <div className="flex flex-col items-center gap-3 py-14 text-neutral-600">
+            <FileX size={48} className="text-primary-200" />
+            {q ? (
+              <>
+                <p className="font-semibold text-neutral-800">No entries match</p>
+                <button type="button" onClick={() => setQInput("")} className="text-primary-600 hover:underline">
+                  Clear search
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="font-semibold text-neutral-800">No content found</p>
+                <Tip label="Coming next">
+                  <span>
+                    <button type="button" disabled className="flex items-center gap-2 rounded border border-primary-200 bg-primary-100 px-4 py-2 font-semibold text-primary-600 opacity-60">
+                      <Plus size={16} /> Create new entry
+                    </button>
+                  </span>
+                </Tip>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      {total !== null && total > 0 && (
+        <div className="mt-4 flex items-center justify-between">
+          <div className="flex items-center gap-2 text-neutral-600">
+            <PageSizeSelect value={pageSize} onChange={(n) => update({ pageSize: String(n), page: null })} />
+            <span>Entries per page</span>
+          </div>
+          {total > pageSize && (
+            <Pager total={total} pageSize={pageSize} page={page} onPage={(p) => update({ page: String(p) })} />
+          )}
+        </div>
+      )}
+
+      {preview && <EntryPreview t={t} row={preview} onClose={() => setPreview(null)} />}
+    </div>
+  );
+});
+
+const Cell = observer(({ col, row }: { col: Col; row: ContentRow }) => {
+  const v = row[col.name];
+  switch (col.kind) {
+    case "title":
+      return <span className="font-semibold text-neutral-800">{formatValue(v)}</span>;
+    case "locales":
+      return <LocaleChips locales={v} />;
+    case "status":
+      return <StatusBadge status={v} />;
+    case "updated":
+      return (
+        <Tip label={fullDate(v as string)}>
+          <span>{relativeDate(v as string)}</span>
+        </Tip>
+      );
+    default:
+      if (col.format === "relative")
+        return (
+          <Tip label={fullDate(v as string)}>
+            <span>{relativeDate(v as string)}</span>
+          </Tip>
+        );
+      return <>{formatValue(v, col.format)}</>;
+  }
+});
