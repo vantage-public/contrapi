@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The translator's worklist (ours): every entry of the default locale (its draft, or its only
+# row) × every other configured locale, with the state of that translation:
+#   missing         no row of the document in that locale;
+#   not_translated  no translation record, or never marked translated;
+#   no_source       the record's source locale has no version of the document;
+#   outdated        the source's tree (entry_tree_row) is newer than when it was marked, or has a
+#                   different number of rows (a removal);
+#   up_to_date      otherwise.
+# The same rule as lib/content.rhai translation_state() (the scenarios can't read query tables);
+# keep both in step. Query-table scripts can't import lib/, so the type lists are literals.
+# Live: every content, component and block table, and translation, locale, locale_settings.
+# Chunk 09 narrows it to a translator's locales.
+# Spec: agents/chunks/07-translations/notes/worklist-and-outdated.md
+datasource: contrapi
+title: Translation worklist
+id_column: key
+columns:
+  key: { type: string, flags: [id], label: Key }
+  type: { type: string, label: Content type }
+  document_id: { type: string, label: Document ID }
+  locale: { type: string, label: Locale }
+  title: { type: string, flags: [title, searchable], label: Title }
+  target_title: { type: string, label: Translated title }
+  state:
+    type: string
+    label: Translation
+    enum: [missing, not_translated, no_source, outdated, up_to_date]
+  source_locale: { type: string, label: Translated from }
+  source_updated_at: { type: timestamp, label: Source changed }
+  translated_at: { type: timestamp, label: Translated }
+  translated_by_name: { type: string, label: Translated by }
+postgres:
+  listen: [article, blog_page, category, faq, global, page, plan, product_page, product, testimonial,
+           seo, navbar, footer, link, button, perk, person, block, hero_block, cta_block, features_block, faq_block,
+           brands_block, pricing_block, launches_block, how_it_works_block, testimonials_block, related_articles_block,
+           related_products_block, form_section_block, globe_card, ray_card, graph_card, social_media_card, step,
+           launch, form, section, social_icon_link, form_input, graph_top_item, ray_items,
+           translation, locale, locale_settings]
+  rhai: |
+    // The draft of a draft & publish type, or the only row of the others.
+    let non_dp = "('blog_page', 'category', 'faq', 'product_page')";
+    let version = |a| "(" + a + ".published_at IS NULL OR " + a + ".type IN " + non_dp + ")";
+    let tree = |agg, a| "(SELECT " + agg + " FROM entry_tree_row r WHERE r.entry_type = " + a + ".type AND r.entry_id = " + a + ".id)";
+    let stamp = "GREATEST(src.updated_at, " + tree.call("max(r.updated_at)", "src") + ")";
+    let state = "CASE WHEN tg.id IS NULL THEN 'missing'" +
+      " WHEN tr.id IS NULL OR tr.source_updated_at IS NULL THEN 'not_translated'" +
+      " WHEN src.id IS NULL THEN 'no_source'" +
+      " WHEN " + stamp + " > tr.source_updated_at OR " + tree.call("count(*)", "src") + " <> coalesce(tr.source_rows, 0) THEN 'outdated'" +
+      " ELSE 'up_to_date' END";
+    sql::select().from_as("localized_entry", "d")
+      .inner_join("locale_settings", "ls", sql::expr("ls.id = 1"))
+      .inner_join("locale", "l", sql::expr("l.code <> ls.default_locale"))
+      .left_join("localized_entry", "tg", sql::expr("tg.type = d.type AND tg.document_id = d.document_id AND tg.locale = l.code AND " + version.call("tg")))
+      .left_join("translation", "tr", sql::expr("tr.id = d.type || ':' || d.document_id || ':' || l.code"))
+      .left_join("localized_entry", "src", sql::expr("src.type = d.type AND src.document_id = d.document_id AND src.locale = coalesce(tr.source_locale, ls.default_locale) AND " + version.call("src")))
+      .left_join("admin_user", "a", sql::expr("a.id = tr.translated_by_id"))
+      .where(sql::expr("d.locale = ls.default_locale AND " + version.call("d")))
+      .expression(sql::expr("d.type || ':' || d.document_id || ':' || l.code").alias("key"))
+      .expression(sql::expr("d.type").alias("type"))
+      .expression(sql::expr("d.document_id").alias("document_id"))
+      .expression(sql::expr("l.code").alias("locale"))
+      .expression(sql::expr("d.label").alias("title"))
+      .expression(sql::expr("tg.label").alias("target_title"))
+      .expression(sql::expr(state).alias("state"))
+      .expression(sql::expr("coalesce(tr.source_locale, ls.default_locale)").alias("source_locale"))
+      .expression(sql::expr(stamp).alias("source_updated_at"))
+      .expression(sql::expr("tr.translated_at").alias("translated_at"))
+      .expression(sql::expr("a.name").alias("translated_by_name"))

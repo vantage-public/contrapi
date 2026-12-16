@@ -86,5 +86,5 @@ hook:
     content::normalise("product", record, stored, op, session, now())
   validate: |
     import "content" as content;
-    let refusal = content::validate("product", table("product"), record, stored, op, session);
+    let refusal = content::validate("product", #{ product: table("product"), locale: table("locale") }, record, stored, op, session);
     if refusal != () { throw refusal; }

@@ -26,7 +26,7 @@
 # Rows were last updated 2026-01-02 09:00; the scenarios run on 2026-02-01.
 # Nothing here reads chunk 03's relation fields (logos, faqs, plans, articles, products,
 # testimonials inside blocks).
-fixtures: [two-articles, admin-users, dynamic-zones]
+fixtures: [locales, two-articles, admin-users, dynamic-zones]
 vars:
   home_zone:      { vista: block, where: { page_id: 1 } }
   home_pub_zone:  { vista: block, where: { page_id: 2 } }

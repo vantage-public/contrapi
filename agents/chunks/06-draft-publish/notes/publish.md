@@ -139,7 +139,8 @@ free (a link under an entry row is writable while that row is open for publishin
    (`published_uid_taken(t, type, field, locale, value, document_id)`; 02's validation table,
    "slug unique among published rows … on publish"). Plain schema backs it: partial unique index
    `<type>_slug_published` on `(locale, slug) WHERE published_at IS NOT NULL` for article, page,
-   product (`locale` NULL-safe as 01's draft index; product slug isn't localized, 07).
+   product (`locale` NULL-safe as 01's draft index; the product slug is per locale like every
+   LaunchPad field, corrected by 07).
 
 `content::entry_refusal` (component and block hooks, 04 rule 4): refuse under a published entry
 row only when `entry.row.publishing != true`. Same message.

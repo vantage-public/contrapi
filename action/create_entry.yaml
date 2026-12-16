@@ -26,17 +26,19 @@ body: |
   let values = if args.values == () { #{} } else { args.values };
   let bad = content::unknown_field(t, values);
   if bad != () { fail(bad); }
+  let lh = #{ locale: table("locale"), locale_settings: table("locale_settings") };
   let locale = ();
   if content::is_localized(t) {
-    locale = if args.locale == () || args.locale == "" { content::default_locale() } else { args.locale };
-    if !content::locales().contains(locale) { fail("Unknown locale `" + locale + "`"); }
+    locale = if args.locale == () || args.locale == "" { content::default_locale(lh) } else { args.locale };
+    if !content::is_locale(lh, locale) { fail(content::unknown_locale(locale)); }
+    if !desktop && !content::may_write_locale(session, locale) { fail("You may not create entries in " + content::locale_name(lh, locale)); }
   }
   let doc = content::new_document_id();
   if content::is_single(t) {
     let any = table(t).first();
     if any != () { doc = any.document_id; }
     if table(t).where("locale", locale).count() > 0 {
-      fail(`This ${content::type_name(t)} already exists in ${content::locale_name(locale)}; open it instead`);
+      fail(`This ${content::type_name(t)} already exists in ${content::locale_name(lh, locale)}; open it instead`);
     }
   }
   let rec = #{};

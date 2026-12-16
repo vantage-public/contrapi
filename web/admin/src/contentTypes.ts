@@ -184,13 +184,6 @@ export const typePath = (t: ContentType, locale: string) =>
     t.localized ? `?locale=${locale}` : ""
   }`;
 
-export const LOCALES = [
-  { code: "en", name: "English", isDefault: true },
-  { code: "fr", name: "French", isDefault: false },
-];
-
-export const localeName = (code: string) => LOCALES.find((l) => l.code === code)?.name ?? code;
-
 /** The edit view of an entry; `list` is the list's query (locale, sort, filters, page), kept
  *  so Back, next and previous follow the same list; `pos` the entry's place in it. */
 export function editPath(t: ContentType, documentId: string, locale: string, list?: string, pos?: number) {

@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The one row (id 1) of locale settings: the default locale. New entries, the list and the
+# locale pickers start there; it can't be deleted. Strapi keeps it in its core store
+# (plugin_i18n_default_locale); here it references the locale it names.
+# Spec: agents/chunks/07-translations/notes/locales.md
+datasource: contrapi
+title: Locale settings
+deny: { actions: [insert, delete] }
+columns:
+  id: { type: int, flags: [id] }
+  default_locale: { type: string, label: Default locale, references: { table: locale, kind: has_one, name: default } }
+  default.name: { type: string, label: Default locale name }
+hook:
+  validate: |
+    let code = if record.default_locale == () { "" } else { record.default_locale };
+    if code == "" || table("locale").get(code) == () {
+      throw "Unknown locale `" + code + "`";
+    }

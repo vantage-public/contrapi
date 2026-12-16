@@ -1,0 +1,19 @@
+{
+  "product": [
+    {
+      "id": 1, "document_id": "doc0productkit00000000000", "locale": "en", "published_at": null,
+      "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_editor0001",
+      "name": "Orbit Kit", "slug": "orbit-kit", "description": "Everything for a launch", "price": 640, "featured": false
+    },
+    {
+      "id": 2, "document_id": "doc0productkit00000000000", "locale": "en", "published_at": "2026-01-02T09:00:00Z",
+      "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_editor0001",
+      "name": "Orbit Kit", "slug": "orbit-kit", "description": "Everything for a launch", "price": 640, "featured": false
+    },
+    {
+      "id": 3, "document_id": "doc0productkit00000000000", "locale": "fr", "published_at": null,
+      "created_at": "2026-01-01T10:00:00Z", "updated_at": "2026-01-02T10:00:00Z", "created_by_id": "usr_editor0001",
+      "name": "Kit Orbite", "slug": "orbit-kit", "description": "Tout pour un lancement", "price": 640, "featured": false
+    }
+  ]
+}

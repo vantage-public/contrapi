@@ -3,7 +3,9 @@ import { Portal } from "@ark-ui/react/portal";
 import { RadioGroup } from "@ark-ui/react/radio-group";
 import { TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { localeName, type ContentType } from "../contentTypes";
+import { observer } from "@vantage-ui/client/react";
+import type { ContentType } from "../contentTypes";
+import { useLocales } from "../locales";
 import { useDb } from "../db";
 
 export type DeleteRequest = { documentIds: string[]; allLocales: boolean; title?: string };
@@ -13,7 +15,7 @@ export type DeleteRequest = { documentIds: string[]; allLocales: boolean; title?
  * ones from the selection bar. On a localized type it asks which locales go. One run of
  * delete_entries: everything or nothing.
  */
-export function DeleteDialog({
+export const DeleteDialog = observer(function DeleteDialog({
   t, locale, request, onClose, onDeleted,
 }: {
   t: ContentType;
@@ -28,7 +30,7 @@ export function DeleteDialog({
   const [error, setError] = useState<string | null>(null);
   const n = request.documentIds.length;
   const what = n === 1 ? (request.title ? `“${request.title}”` : "this entry") : `these ${n} entries`;
-  const lname = `${localeName(locale)} (${locale})`;
+  const lname = useLocales().name(locale);
 
   async function confirm() {
     setPending(true);
@@ -106,4 +108,4 @@ export function DeleteDialog({
       </Portal>
     </Dialog.Root>
   );
-}
+});

@@ -979,3 +979,62 @@ CREATE OR REPLACE VIEW entry_tree_row AS
   UNION ALL SELECT id, entry_type, entry_id, updated_at FROM form_input
   UNION ALL SELECT id, entry_type, entry_id, updated_at FROM graph_top_item
   UNION ALL SELECT id, entry_type, entry_id, updated_at FROM ray_items;
+
+-- ---------------------------------------------------------------- translations (chunk 07)
+-- Spec: agents/chunks/07-translations/notes/ (locales.md, worklist-and-outdated.md).
+
+-- The configured locales. `code` is the id every content row stores in `locale`; the hooks
+-- refuse a code that has no row here (no foreign key: logo and redirection keep NULL).
+CREATE TABLE IF NOT EXISTS locale (
+  code       text PRIMARY KEY,
+  name       text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+DROP TRIGGER IF EXISTS app_notify ON locale;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON locale
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+-- One row (id 1): the default locale.
+CREATE TABLE IF NOT EXISTS locale_settings (
+  id             integer PRIMARY KEY,
+  default_locale text NOT NULL REFERENCES locale(code)
+);
+DROP TRIGGER IF EXISTS app_notify ON locale_settings;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON locale_settings
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+-- One row per (type, document, target locale): the source it is translated from and the
+-- source's tree stamp, row count and values when it was last marked translated.
+CREATE TABLE IF NOT EXISTS translation (
+  id                text PRIMARY KEY,
+  type              text NOT NULL,
+  document_id       text NOT NULL,
+  locale            text NOT NULL,
+  source_locale     text REFERENCES locale(code),
+  source_updated_at timestamptz,
+  source_rows       integer,
+  snapshot          text,
+  translated_at     timestamptz,
+  translated_by_id  text REFERENCES admin_user(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS translation_document ON translation (type, document_id);
+DROP TRIGGER IF EXISTS app_notify ON translation;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON translation
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+-- Every row of the 10 localized content tables in one read, with its title, for the worklist
+-- (Vantage's SQL builder has no UNION: FEEDBACK.md). Plain schema: no logic but the union.
+-- Keep in step with lib/content.rhai localized() and title_field(). `key` (type:id) is its id.
+DROP VIEW IF EXISTS localized_entry;
+CREATE VIEW localized_entry AS
+  SELECT 'article:' || id AS key, 'article'::text AS type, id, document_id, locale, published_at, updated_at, title AS label FROM article
+  UNION ALL SELECT 'blog_page:' || id, 'blog_page', id, document_id, locale, published_at, updated_at, heading FROM blog_page
+  UNION ALL SELECT 'category:' || id, 'category', id, document_id, locale, published_at, updated_at, name FROM category
+  UNION ALL SELECT 'faq:' || id, 'faq', id, document_id, locale, published_at, updated_at, question FROM faq
+  UNION ALL SELECT 'global:' || id, 'global', id, document_id, locale, published_at, updated_at, admin_title FROM global
+  UNION ALL SELECT 'page:' || id, 'page', id, document_id, locale, published_at, updated_at, slug FROM page
+  UNION ALL SELECT 'plan:' || id, 'plan', id, document_id, locale, published_at, updated_at, name FROM plan
+  UNION ALL SELECT 'product_page:' || id, 'product_page', id, document_id, locale, published_at, updated_at, heading FROM product_page
+  UNION ALL SELECT 'product:' || id, 'product', id, document_id, locale, published_at, updated_at, name FROM product
+  UNION ALL SELECT 'testimonial:' || id, 'testimonial', id, document_id, locale, published_at, updated_at, text FROM testimonial;

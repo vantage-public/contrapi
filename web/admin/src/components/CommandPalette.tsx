@@ -6,6 +6,7 @@ import { useEffect, useState, type KeyboardEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { CONTENT_TYPES, editPath, typePath, type ContentType } from "../contentTypes";
 import { entityOf, useDb, type ContentRow } from "../db";
+import { useLocales } from "../locales";
 
 const OPEN_EVENT = "contrapi:palette";
 export const openPalette = () => window.dispatchEvent(new Event(OPEN_EVENT));
@@ -28,7 +29,8 @@ export function CommandPalette() {
   const [hits, setHits] = useState<Record<string, ContentRow[]>>({});
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const locale = params.get("locale") ?? "en";
+  const { defaultCode } = useLocales();
+  const locale = params.get("locale") ?? defaultCode;
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {

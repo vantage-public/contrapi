@@ -85,5 +85,5 @@ hook:
     content::normalise("global", record, stored, op, session, now())
   validate: |
     import "content" as content;
-    let refusal = content::validate("global", table("global"), record, stored, op, session);
+    let refusal = content::validate("global", #{ "global": table("global"), locale: table("locale") }, record, stored, op, session);
     if refusal != () { throw refusal; }

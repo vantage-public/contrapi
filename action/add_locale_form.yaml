@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The desktop Locales page's "Add new locale" dialog; add_locale checks and writes.
+kind: form
+dialog:
+  title: Add new locale
+  description: "A language code such as fr, de or pt-BR, and the name editors see, such as German (de)."
+  confirm_label: Save
+form:
+  fields:
+    - { name: code, label: Locale code, type: string, required: true }
+    - { name: name, label: Display name, type: string, required: true }

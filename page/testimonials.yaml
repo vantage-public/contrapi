@@ -39,6 +39,29 @@ body:
           action: |
             let r = actions.clone_entry(#{ type: "testimonial", document_id: row.document_id, locale: row.locale });
             toast(`Duplicated as ${r.document_id}`, "success");
+        # Translations (chunk 07): create another locale version (empty or filled in), compare this
+        # version with its source, mark it translated. Spec: agents/chunks/07-translations/notes/
+        - label: Create locale…
+          icon: Earth
+          action: |
+            let f = actions.create_translation_form(row);
+            if f == () { return; }
+            let from = if f.from_locale == () { "" } else { f.from_locale };
+            let r = actions.create_translation(#{ type: "testimonial", document_id: row.document_id, locale: f.locale, from_locale: from, values: #{} });
+            toast(`Created the ${f.locale} version (${r.components} components copied)`, "success");
+        - label: Compare with the source
+          icon: Files
+          when: 'row.published_at == () || false'
+          action: |
+            let r = actions.translation_diff(#{ type: "testimonial", document_id: row.document_id, locale: row.locale, from_locale: "" });
+            let msg = if r.changed.len() == 0 { `${r.state}: nothing changed in ${r.source_locale}` } else { `${r.state}: changed in ${r.source_locale}: ${r.changed}` };
+            toast(msg, "info");
+        - label: Mark as translated
+          icon: CheckCheck
+          when: 'row.published_at == () || false'
+          action: |
+            actions.mark_translated(#{ type: "testimonial", document_id: row.document_id, locale: row.locale, from_locale: "" });
+            toast("Marked as translated", "success");
         - label: Delete entry (this locale)
           icon: Trash2
           action: |

@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One record per (type, document, target locale) that exists or existed: the locale it is
+# translated from, and the source's tree stamp, row count and values when it was last marked
+# translated (ours; Strapi has no notion of a translation being behind its source). Written by
+# create_translation, save_filled_translation, mark_translated, delete_entries and delete_locale;
+# not served to clients (the worklist and translation_diff are).
+# Spec: agents/chunks/07-translations/notes/worklist-and-outdated.md
+datasource: contrapi
+title: Translation
+columns:
+  id: { type: string, flags: [id], label: Key }
+  type: { type: string, flags: [title], label: Content type }
+  document_id: { type: string, label: Document ID }
+  locale: { type: string, label: Locale }
+  source_locale: { type: string, label: Translated from, references: { table: locale, kind: has_one, name: source } }
+  # The source's tree stamp (content_updated_at of its draft or only row) when last marked; ()
+  # when never marked.
+  source_updated_at: { type: timestamp, label: Source updated }
+  source_rows: { type: int, label: Source tree rows }
+  # The source's translatable values then, by path, as JSON text (side-by-side.md).
+  snapshot: { type: string, label: Snapshot }
+  translated_at: { type: timestamp, label: Translated }
+  translated_by_id: { type: string, label: Translated by, references: { table: admin_name, kind: has_one, name: translated_by } }
+  translated_by.name: { type: string, label: Translated by name }

@@ -5,6 +5,7 @@ import { Navigate, useNavigate, useParams, useSearchParams } from "react-router"
 import { createPath, editPath, findType, type ContentType, type ListColumn } from "../contentTypes";
 import { entityOf, mayPublish, useDb, type ContentRow } from "../db";
 import { listQuery, serializeFilters } from "../filters";
+import { useLocales } from "../locales";
 import { formatValue, fullDate, relativeDate } from "../format";
 import { ColumnsMenu, LocaleChips, LocalePicker, PAGE_SIZES, PageSizeSelect, Pager, StatusBadge, Tip } from "../components/ui";
 import { FiltersPopover } from "../components/FiltersPopover";
@@ -65,7 +66,7 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
   const db = useDb();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const { locale, sortCol, sortDir, q, fields, filters, where } = listQuery(t, params);
+  const { locale, sortCol, sortDir, q, fields, filters, where } = listQuery(t, params, useLocales().defaultCode);
   const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
   const pageSizeParam = Number(params.get("pageSize") ?? 10);
   const pageSize = PAGE_SIZES.includes(pageSizeParam) ? pageSizeParam : 10;

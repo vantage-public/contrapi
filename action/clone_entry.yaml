@@ -35,10 +35,12 @@ body: |
   let values = if args.values == () { #{} } else { args.values };
   let bad = content::unknown_field(t, values);
   if bad != () { fail(bad); }
+  let lh = #{ locale: table("locale"), locale_settings: table("locale_settings") };
   let locale = ();
   let q = table(t).where("document_id", args.document_id);
   if content::is_localized(t) {
-    locale = if args.locale == () || args.locale == "" { content::default_locale() } else { args.locale };
+    locale = if args.locale == () || args.locale == "" { content::default_locale(lh) } else { args.locale };
+    if !content::is_locale(lh, locale) { fail(content::unknown_locale(locale)); }
     q = q.where("locale", locale);
   }
   if content::has_draft_and_publish(t) { q = q.where("published_at", "is", null()); }
