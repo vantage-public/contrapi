@@ -61,14 +61,14 @@ export function LocaleChips({ locales }: { locales: unknown }) {
 
 type Option = { label: string; value: string };
 
-function SimpleSelect({
-  options, value, onChange, ariaLabel, className = "",
-}: { options: Option[]; value: string; onChange: (v: string) => void; ariaLabel: string; className?: string }) {
+export function SimpleSelect({
+  options, value, onChange, ariaLabel, className = "", placeholder,
+}: { options: Option[]; value: string; onChange: (v: string) => void; ariaLabel: string; className?: string; placeholder?: string }) {
   const collection = createListCollection({ items: options });
   return (
     <Select.Root
       collection={collection}
-      value={[value]}
+      value={value ? [value] : []}
       onValueChange={(d) => d.value[0] && onChange(d.value[0])}
       positioning={{ sameWidth: true }}
     >
@@ -77,13 +77,13 @@ function SimpleSelect({
           aria-label={ariaLabel}
           className={`flex items-center gap-2 rounded border border-neutral-200 bg-neutral-0 px-3 py-1.5 text-neutral-800 hover:border-neutral-500 ${className}`}
         >
-          <Select.ValueText />
+          <Select.ValueText placeholder={placeholder} className="flex-1 text-left" />
           <Select.Indicator><ChevronDown size={14} className="text-neutral-500" /></Select.Indicator>
         </Select.Trigger>
       </Select.Control>
       <Portal>
         <Select.Positioner>
-          <Select.Content className="z-50 rounded border border-neutral-150 bg-neutral-0 py-1 shadow-lg outline-none">
+          <Select.Content className="z-[60] rounded border border-neutral-150 bg-neutral-0 py-1 shadow-lg outline-none">
             {options.map((o) => (
               <Select.Item
                 key={o.value}

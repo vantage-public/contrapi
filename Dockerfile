@@ -24,6 +24,8 @@ COPY datasource /app/project/datasource
 COPY table /app/project/table
 COPY api /app/project/api
 COPY action /app/project/action
+# Rhai modules the actions import (delete_entries: lib/content.rhai).
+COPY lib /app/project/lib
 COPY --from=web /app/out /app/web
 ENV VANTAGE_API=${API}
 CMD ["--static", "/app/web"]

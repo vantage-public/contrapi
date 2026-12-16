@@ -1,0 +1,106 @@
+{
+  "admin_user": [
+    {
+      "id": "usr_author0001",
+      "name": "Ann Author",
+      "email": "ann@example.invalid",
+      "role": "author",
+      "active": true
+    },
+    {
+      "id": "usr_editor0001",
+      "name": "Ed Editor",
+      "email": "ed@example.invalid",
+      "role": "editor",
+      "active": true
+    }
+  ],
+  "article": [
+    {
+      "id": 1,
+      "document_id": "doc0aaaaaaaaaaaaaaaaaaaaa",
+      "locale": "en",
+      "published_at": null,
+      "created_at": "2026-01-01T09:00:00Z",
+      "updated_at": "2026-01-02T09:00:00Z",
+      "title": "Orbit (draft)",
+      "slug": "orbit",
+      "created_by_id": "usr_author0001"
+    },
+    {
+      "id": 2,
+      "document_id": "doc0aaaaaaaaaaaaaaaaaaaaa",
+      "locale": "en",
+      "published_at": "2026-01-02T09:00:00Z",
+      "created_at": "2026-01-01T09:00:00Z",
+      "updated_at": "2026-01-02T09:00:00Z",
+      "title": "Orbit",
+      "slug": "orbit",
+      "created_by_id": "usr_author0001"
+    },
+    {
+      "id": 3,
+      "document_id": "doc0aaaaaaaaaaaaaaaaaaaaa",
+      "locale": "fr",
+      "published_at": null,
+      "created_at": "2026-01-01T09:00:00Z",
+      "updated_at": "2026-01-02T09:00:00Z",
+      "title": "Orbite (brouillon)",
+      "slug": "orbite",
+      "created_by_id": "usr_author0001"
+    },
+    {
+      "id": 4,
+      "document_id": "doc0aaaaaaaaaaaaaaaaaaaaa",
+      "locale": "fr",
+      "published_at": "2026-01-02T09:00:00Z",
+      "created_at": "2026-01-01T09:00:00Z",
+      "updated_at": "2026-01-02T09:00:00Z",
+      "title": "Orbite",
+      "slug": "orbite",
+      "created_by_id": "usr_author0001"
+    },
+    {
+      "id": 5,
+      "document_id": "doc0bbbbbbbbbbbbbbbbbbbbb",
+      "locale": "en",
+      "published_at": null,
+      "created_at": "2026-01-01T09:00:00Z",
+      "updated_at": "2026-01-03T09:00:00Z",
+      "title": "Launch",
+      "slug": "launch",
+      "created_by_id": "usr_editor0001"
+    },
+    {
+      "id": 6,
+      "document_id": "doc0bbbbbbbbbbbbbbbbbbbbb",
+      "locale": "fr",
+      "published_at": null,
+      "created_at": "2026-01-01T09:00:00Z",
+      "updated_at": "2026-01-03T09:00:00Z",
+      "title": "Lancement",
+      "slug": "lancement",
+      "created_by_id": "usr_editor0001"
+    }
+  ],
+  "logo": [
+    {
+      "id": 1,
+      "document_id": "doc0ccccccccccccccccccccc",
+      "locale": null,
+      "published_at": "2026-01-02T09:00:00Z",
+      "created_at": "2026-01-01T09:00:00Z",
+      "updated_at": "2026-01-02T09:00:00Z",
+      "company": "Acme"
+    },
+    {
+      "id": 2,
+      "document_id": "doc0ddddddddddddddddddddd",
+      "locale": null,
+      "published_at": "2026-01-02T09:00:00Z",
+      "created_at": "2026-01-01T09:00:00Z",
+      "updated_at": "2026-01-02T09:00:00Z",
+      "company": "Birch"
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import { NavLink, Outlet } from "react-router";
 import { useConnection } from "@vantage-ui/client/react";
 import { useDb, setToken } from "../db";
 import { CommandPalette, openPalette } from "./CommandPalette";
+import { Toaster } from "./Toaster";
 
 type RailItem = { to: string; label: string; icon: LucideIcon; disabled?: boolean };
 
@@ -55,6 +56,7 @@ export function AppShell() {
         <Outlet />
       </div>
       <CommandPalette />
+      <Toaster />
     </div>
   );
 }

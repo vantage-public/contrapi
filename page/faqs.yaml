@@ -10,3 +10,16 @@ body:
       columns: [question, answer, locale, locales, updated_at, document_id]
       default_sort: { column: question, direction: asc }
       filter: [locale]
+      row_actions:
+        - label: Delete entry (this locale)
+          icon: Trash2
+          action: |
+            if !actions.confirm_delete_entry(row) { return; }
+            let r = actions.delete_entries(#{ type: "faq", document_ids: [row.document_id], locale: row.locale });
+            toast(`Deleted ${r.deleted} row(s)`, "success");
+        - label: Delete entry (all locales)
+          icon: Trash2
+          action: |
+            if !actions.confirm_delete_entry(row) { return; }
+            let r = actions.delete_entries(#{ type: "faq", document_ids: [row.document_id], all_locales: true });
+            toast(`Deleted ${r.deleted} row(s)`, "success");

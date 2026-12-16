@@ -1,0 +1,127 @@
+# Deleting entries from the Content Manager's list (action/delete_entries.yaml).
+# An entry is a document: its draft and published rows, per locale.
+fixtures: two-articles
+vars:
+  orbit_rows:    { vista: article, where: { document_id: doc0aaaaaaaaaaaaaaaaaaaaa } }
+  orbit_en:      { vista: article, where: { document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en } }
+  orbit_fr:      { vista: article, where: { document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: fr } }
+  launch_rows:   { vista: article, where: { document_id: doc0bbbbbbbbbbbbbbbbbbbbb } }
+  acme_rows:     { vista: logo, where: { document_id: doc0ccccccccccccccccccccc } }
+  birch_rows:    { vista: logo, where: { document_id: doc0ddddddddddddddddddddd } }
+
+scenarios:
+  delete-in-one-locale:
+    session: desktop
+    steps:
+      - step: The editor deletes the English Orbit entry from the English list
+        do:
+          action: delete_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locale: en }
+        assert:
+          - result.documents == 1
+          - result.deleted == 2
+          - orbit_en.count() == 0
+          - orbit_fr.count() == 2
+          - launch_rows.count() == 2
+        what_if: [delete-in-all-locales, unknown-type, no-locale-named, already-gone]
+
+  delete-in-all-locales:
+    steps:
+      - step: The editor deletes Orbit in all locales, together with Launch (bulk)
+        do:
+          action: delete_entries
+          args:
+            type: article
+            document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa, doc0bbbbbbbbbbbbbbbbbbbbb]
+            all_locales: true
+        assert:
+          - result.documents == 2
+          - result.deleted == 6
+          - orbit_rows.count() == 0
+          - launch_rows.count() == 0
+
+  unknown-type:
+    steps:
+      - step: A client names a table that isn't a content type
+        do:
+          action: delete_entries
+          args: { type: admin_user, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], all_locales: true }
+        fails: "Unknown content type"
+
+  no-locale-named:
+    steps:
+      - step: A localized type without a locale or "all locales"
+        do:
+          action: delete_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa] }
+        fails: "Name the locale to delete"
+
+  already-gone:
+    steps:
+      - step: Someone else deleted the entry first
+        do:
+          action: delete_entries
+          args: { type: article, document_ids: [doc0zzzzzzzzzzzzzzzzzzzzz], locale: en }
+        fails: "no longer exist"
+
+  # Who may delete: Super Admin and Editor any entry, Author only the entries they created.
+  # Orbit was created by Ann (author), Launch by Ed (editor).
+  author-deletes-own:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    steps:
+      - step: Ann, an author, deletes her own Orbit entry in English
+        do:
+          action: delete_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locale: en }
+        assert:
+          - result.deleted == 2
+          - orbit_en.count() == 0
+          - launch_rows.count() == 2
+        what_if: [author-deletes-others, author-bulk-with-others]
+
+  author-deletes-others:
+    steps:
+      - step: Ann tries to delete Ed's Launch entry
+        do:
+          action: delete_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], all_locales: true }
+        fails: "You may only delete your own entries"
+
+  author-bulk-with-others:
+    steps:
+      - step: Ann ticks her Orbit and Ed's Launch and deletes both; nothing is deleted
+        do:
+          action: delete_entries
+          args:
+            type: article
+            document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa, doc0bbbbbbbbbbbbbbbbbbbbb]
+            all_locales: true
+        fails: "You may only delete your own entries"
+      - step: Both entries are still there
+        assert:
+          - orbit_rows.count() == 4
+          - launch_rows.count() == 2
+
+  editor-deletes-any:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, role: editor }
+    steps:
+      - step: Ed, an editor, deletes Ann's Orbit entry in all locales
+        do:
+          action: delete_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], all_locales: true }
+        assert:
+          - result.deleted == 4
+          - orbit_rows.count() == 0
+          - launch_rows.count() == 2
+
+  delete-logo:
+    session: desktop
+    steps:
+      - step: A type without locales deletes the whole entry, whatever locale is sent
+        do:
+          action: delete_entries
+          args: { type: logo, document_ids: [doc0ccccccccccccccccccccc], locale: en }
+        assert:
+          - result.deleted == 1
+          - acme_rows.count() == 0
+          - birch_rows.count() == 1

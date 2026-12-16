@@ -1,7 +1,10 @@
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { NavLink, Outlet, useParams, useSearchParams } from "react-router";
+import { observer, useCollection } from "@vantage-ui/client/react";
 import { COLLECTION_TYPES, SINGLE_TYPES, typePath, type ContentType } from "../contentTypes";
+import { useDb } from "../db";
+import { Tip } from "../components/ui";
 
 /** Content Manager: the side panel with the type menu, and the main area. */
 export function ContentManagerLayout() {
@@ -40,8 +43,24 @@ export function ContentManagerLayout() {
   );
 }
 
-function MenuGroup({ title, types, locale }: { title: string; types: ContentType[]; locale: string }) {
+/**
+ * Entries waiting to be published, per type, in the picked locale (types without locales: their
+ * one row). One live query of 22 rows for the whole menu; the menu looks each type up in it.
+ */
+function useWaiting(locale: string): Record<string, number> {
+  const db = useDb();
+  const { items } = useCollection(db.waiting_by_type.sort("type", "asc"));
+  const out: Record<string, number> = {};
+  for (const r of items) {
+    if (!r.type || (r.locale !== null && r.locale !== locale)) continue;
+    out[r.type] = r.waiting ?? 0;
+  }
+  return out;
+}
+
+const MenuGroup = observer(({ title, types, locale }: { title: string; types: ContentType[]; locale: string }) => {
   const { type } = useParams();
+  const waiting = useWaiting(locale);
   return (
     <div className="px-3 pt-4">
       <div className="flex items-center justify-between px-2 pb-1">
@@ -57,7 +76,7 @@ function MenuGroup({ title, types, locale }: { title: string; types: ContentType
                 type === t.key ? "bg-primary-100 font-semibold text-primary-700" : "text-neutral-800 hover:bg-neutral-100"
               }`}
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-current opacity-60" />
+              <WaitingDot count={waiting[t.key] ?? 0} />
               {t.displayName}
             </NavLink>
           </li>
@@ -65,5 +84,19 @@ function MenuGroup({ title, types, locale }: { title: string; types: ContentType
         {types.length === 0 && <li className="px-2 py-1.5 text-neutral-500">No match</li>}
       </ul>
     </div>
+  );
+});
+
+/** Grey: nothing waiting. Amber: draft or modified entries not yet published. */
+function WaitingDot({ count }: { count: number }) {
+  const label = count > 0 ? `${count} ${count === 1 ? "entry" : "entries"} not published yet` : "Nothing waiting";
+  return (
+    <Tip label={label}>
+      <span
+        role="img"
+        aria-label={label}
+        className={`h-2 w-2 shrink-0 rounded-full ${count > 0 ? "bg-amber-500" : "bg-neutral-200"}`}
+      />
+    </Tip>
   );
 }
