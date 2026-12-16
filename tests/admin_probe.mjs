@@ -2,8 +2,8 @@
 // The `admin` API as the web admin uses it, against tests/seed.sql: refusals before sign-in, a
 // refused wrong password, a real sign-in, the seeded list counts, the edit view's writes and
 // refusals (chunk 02), component writes and refusals (chunk 04), dynamic-zone writes and
-// refusals (chunk 05), publish / unpublish / discard and their refusals (chunk 06), sign-out
-// ending the token.
+// refusals (chunk 05), publish / unpublish / discard and their refusals (chunk 06), locales,
+// translations and their refusals (chunk 07), sign-out ending the token.
 // The admin to sign in as comes from the environment (CI_ADMIN_EMAIL, CI_ADMIN_PASSWORD), never
 // from the command line. --signed-out-only runs the checks that need no password (a local run
 // against the desktop's API); without it a missing password fails the probe.
@@ -51,11 +51,19 @@ const COMPONENTS = ["seos", "navbars", "footers", "links", "buttons", "perks", "
   "social_icon_links", "form_inputs", "graph_top_items", "ray_items"];
 equal("the schema lists the 12 content entities, the 32 component tables and the menu's waiting counts",
   tables.map((t) => t.name).sort(),
-  [...LISTS.map(([t]) => t).filter((t, i, a) => a.indexOf(t) === i), ...COMPONENTS, "waiting_by_type"].sort());
+  [...LISTS.map(([t]) => t).filter((t, i, a) => a.indexOf(t) === i), ...COMPONENTS, "waiting_by_type",
+    "locales", "translation_todo"].sort());
 const actionNames = (() => { try { return (JSON.parse(schema).actions ?? []).map((a) => a.name).sort(); } catch { return []; } })();
 equal("the schema's actions", actionNames,
-  ["check_publish", "check_uid", "clone_entry", "create_entry", "delete_entries", "describe_fields", "discard_draft",
-    "generate_uid", "publish_entries", "sign_in", "sign_out", "unpublish_entries"]);
+  ["check_publish", "check_uid", "clone_entry", "create_entry", "create_translation", "delete_entries", "describe_fields",
+    "discard_draft", "generate_uid", "mark_translated", "publish_entries", "save_filled_translation", "sign_in", "sign_out",
+    "translation_diff", "unpublish_entries"]);
+// Chunk 07: locales are read-only for clients (the desktop manages them) and the translation
+// records aren't served at all.
+check("locales are read-only, translation records aren't served",
+  tables.find((t) => t.name === "locales")?.read_only === true && tables.find((t) => t.name === "translation_todo")?.read_only === true
+    && !tables.some((t) => t.name === "translation"),
+  "a locale column is writable, or `translation` is served");
 // Saves are updates of the editable fields only (chunk 02): no column outside the form is writable.
 const articleCols = tables.find((t) => t.name === "articles")?.columns ?? [];
 equal("articles: the writable columns are the form's fields",
@@ -420,6 +428,95 @@ if (signedOutOnly) {
   ok("delete the throwaway plan", ppGone);
   equal("its draft and perk are gone", [ppGone.result?.deleted, ppGone.result?.components], [1, 1]);
   p.close();
+
+  // Chunk 07: translations. Refusals first (each changes no data), then a round trip on a
+  // throwaway plan: created in English with a perk, a French version created, filled in from
+  // English, marked translated, outdated by an English edit, both locales published and
+  // unpublished at once, then deleted with every locale. A connection of its own (64 open
+  // collections per connection).
+  const tr = await connect(api, token);
+  let trReads = 0;
+  // Each read a filter of its own (one more made-up value of a filtered column): an
+  // already-open filter answers from its open list, which may not have the last write yet.
+  const tlist = async (table, where, vary = "document_id", num = false) => rows(await tr.send({ t: "open_table", table,
+    where: [...where, [vary, "not_in", [num ? -(++trReads) : `zz-${++trReads}`]]], limit: 100 }));
+  const localesNow = async () => rows(await tr.send({ t: "open_table", table: "locales", limit: 100 }))
+    .map((r) => [r.code, r.name, r.is_default]).sort((x, y) => Number(y[2]) - Number(x[2]));
+  equal("the configured locales, the default first", await localesNow(), [["en", "English (en)", true], ["fr", "French (fr)", false]]);
+  const todoFr = async () => (await tlist("translation_todo", [["locale", "eq", "fr"]])).map((r) => [r.id, r.state]).sort();
+  const todoBefore = await todoFr();
+  check("the worklist has a row per English entry and French", todoBefore.length > 30, String(todoBefore.length));
+  const orbitLike = rows(articles).find((r) => r.status === "published");
+  const testimonialEn = (await tlist("testimonials", [["locale", "eq", "en"], ["is_list_row", "eq", true]]))[0];
+  refused("create_translation in a locale that isn't configured (must be refused)",
+    await tr.invoke("create_translation", { type: "article", document_id: orbitLike?.document_id ?? "zz", locale: "de" }), /Unknown locale `de`/);
+  refused("create_translation of a version that exists (must be refused)",
+    await tr.invoke("create_translation", { type: "article", document_id: orbitLike?.document_id ?? "zz", locale: "fr" }), /already exists in French \(fr\)/);
+  refused("create_translation of a logo (must be refused: logos have no locales)",
+    await tr.invoke("create_translation", { type: "logo", document_id: "zz-nothing", locale: "fr" }), /logo isn't translated/);
+  refused("create_translation filled in from the locale being created (must be refused)",
+    await tr.invoke("create_translation", { type: "testimonial", document_id: testimonialEn?.document_id ?? "zz", locale: "fr", from_locale: "fr" }), /Pick another locale/);
+  refused("save_filled_translation over a version that doesn't exist (must be refused)",
+    await tr.invoke("save_filled_translation", { type: "testimonial", document_id: testimonialEn?.document_id ?? "zz", locale: "fr", from_locale: "en", values: {} }), /no French \(fr\) version yet/);
+  refused("publish_entries in a locale that isn't configured (must be refused)",
+    await tr.invoke("publish_entries", { type: "article", document_ids: [orbitLike?.document_id ?? "zz"], locales: ["en", "de"] }), /Unknown locale `de`/);
+  refused("publish_entries with both locale and locales (must be refused)",
+    await tr.invoke("publish_entries", { type: "article", document_ids: [orbitLike?.document_id ?? "zz"], locale: "en", locales: ["fr"] }), /either locale or locales/);
+  refused("mark_translated on the source locale (must be refused)",
+    await tr.invoke("mark_translated", { type: "article", document_id: orbitLike?.document_id ?? "zz", locale: "en" }), /English \(en\) is the source/);
+  refused("translation_diff in a locale that isn't configured (must be refused)",
+    await tr.invoke("translation_diff", { type: "article", document_id: orbitLike?.document_id ?? "zz", locale: "de" }), /Unknown locale `de`/);
+  for (const action of ["delete_locale", "add_locale"]) {
+    refused(`${action} over the API (must be refused: locales are managed on the desktop)`,
+      await tr.invoke(action, { code: "fr", name: "zz" }));
+  }
+  refused("a client write of a locale (must be refused: read-only)",
+    await tr.send({ t: "flash", table: "locales", rid: "fr", patch: { name: "zz-check" } }));
+  refused("a client write of a draft's locale (must be refused: not writable)",
+    await tr.send({ t: "flash", table: "articles", rid: String(draft.id), patch: { locale: "de" } }));
+  equal("the refusals changed nothing (locales, the worklist)",
+    [await localesNow(), await todoFr()], [[["en", "English (en)", true], ["fr", "French (fr)", false]], todoBefore]);
+
+  const trStamp = `zz-probe-${Date.now().toString(36)}`;
+  const tp = await tr.invoke("create_entry", { type: "plan", locale: "en", values: { name: trStamp, price: 10 } });
+  ok("create_entry a throwaway English plan to translate", tp);
+  const tpDoc = tp.result?.document_id ?? "zz";
+  ok("give it a perk", await tr.send({ t: "flash", table: "perks", patch: { text: `${trStamp} perk`, plan_perks_id: Number(tp.result?.id) } }));
+  const todoOf = async () => (await tlist("translation_todo", [["document_id", "eq", tpDoc]])).map((r) => [r.locale, r.state]);
+  equal("the worklist: French missing", await todoOf(), [["fr", "missing"]]);
+  const tfr = await tr.invoke("create_translation", { type: "plan", document_id: tpDoc, locale: "fr" });
+  ok("create_translation: the French version, empty", tfr);
+  equal("…copied nothing", tfr.result?.components, 0);
+  equal("the worklist: French not translated yet", await todoOf(), [["fr", "not_translated"]]);
+  const filled = await tr.invoke("save_filled_translation", { type: "plan", document_id: tpDoc, locale: "fr", from_locale: "en",
+    filled_at: new Date().toISOString(), values: { name: `${trStamp} fr` } });
+  ok("save_filled_translation from English", filled);
+  equal("the fill copied the perk on the server, the source unchanged since the fill", [filled.result?.components, filled.result?.source_changed], [1, false]);
+  equal("the French draft: the edited name, the copied perk",
+    [(await tlist("plans", [["document_id", "eq", tpDoc], ["locale", "eq", "fr"]])).map((r) => [r.name, r.price]),
+      (await tlist("perks", [["plan_perks_id", "eq", Number(tfr.result?.id)]], "plan_perks_id", true)).map((r) => r.text)],
+    [[[`${trStamp} fr`, 10]], [`${trStamp} perk`]]);
+  ok("mark_translated", await tr.invoke("mark_translated", { type: "plan", document_id: tpDoc, locale: "fr" }));
+  equal("the worklist: French up to date", await todoOf(), [["fr", "up_to_date"]]);
+  const enPerk = (await tlist("perks", [["plan_perks_id", "eq", Number(tp.result?.id)]], "plan_perks_id", true))[0];
+  ok("rename the English perk", await tr.send({ t: "flash", table: "perks", rid: String(enPerk?.id), patch: { text: `${trStamp} renamed` } }));
+  equal("the worklist: French outdated", await todoOf(), [["fr", "outdated"]]);
+  const diff = await tr.invoke("translation_diff", { type: "plan", document_id: tpDoc, locale: "fr" });
+  ok("translation_diff", diff);
+  equal("the diff names the perk, with its old and new text",
+    [diff.result?.state, diff.result?.changed, diff.result?.fields?.find((f) => f.path === "perks[0].text")?.source_then],
+    ["outdated", ["perks[0].text"], `${trStamp} perk`]);
+  const both2 = await tr.invoke("publish_entries", { type: "plan", document_ids: [tpDoc], locales: ["en", "fr"] });
+  ok("publish_entries both locales at once", both2);
+  equal("two published, a perk each", [both2.result?.published, both2.result?.components], [2, 2]);
+  const unboth = await tr.invoke("unpublish_entries", { type: "plan", document_ids: [tpDoc], locales: ["en", "fr"] });
+  ok("unpublish_entries both locales at once", unboth);
+  equal("both unpublished, the drafts stay", [unboth.result?.unpublished,
+    (await tlist("plans", [["document_id", "eq", tpDoc]])).map((r) => [r.locale, r.status]).sort()], [2, [["en", "draft"], ["fr", "draft"]]]);
+  const tpGone = await tr.invoke("delete_entries", { type: "plan", document_ids: [tpDoc], all_locales: true });
+  ok("delete the throwaway plan in every locale", tpGone);
+  equal("its rows, perks and worklist row are gone", [tpGone.result?.deleted, tpGone.result?.components, await todoOf()], [2, 2, []]);
+  tr.close();
 
   // The menu's dots: one row per type and locale (en, fr; none for logo and redirection);
   // the seed has one draft article, in English.

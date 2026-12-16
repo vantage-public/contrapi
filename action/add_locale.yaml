@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Add a locale (Strapi's "Add new locale"), the desktop Locales page's Add: the code's format
+# (a code such as fr or pt-BR, 07 Q8: not Strapi's ISO list), the display name, a code not
+# taken. A script and not the binder's own Add because an insert's hooks don't see the id
+# column's value (FEEDBACK.md), so the table hook can't check the code. Desktop only.
+# Spec: agents/chunks/07-translations/notes/locales.md
+kind: script
+label: Add new locale
+icon: Plus
+params:
+  code: { type: string, label: Code }
+  name: { type: string, label: Display name }
+returns:
+  code: { type: string }
+body: |
+  import "content" as content;
+  if !session.is_desktop() { fail("Locales are managed on the desktop"); }
+  let code = if args.code == () { "" } else { args.code };
+  code.trim();
+  let problem = content::locale_problem(#{ code: code, name: args.name });
+  if problem != () { fail(problem); }
+  if table("locale").get(code) != () { fail("Locale `" + code + "` is already configured"); }
+  table("locale").insert(#{ code: code, name: args.name });
+  #{ code: code }

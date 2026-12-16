@@ -8,6 +8,9 @@
 # rows, children first (agents/chunks/04-components/notes/entries.md); the dynamic zone's blocks
 # and their contents too (chunk 05, `components` counts them). In Postgres the parent
 # columns' ON DELETE CASCADE has removed them already; scenario tests run no cascades.
+# Chunk 07: the `translation` records of the deleted (document, locale) pairs go too; the
+# document's records translated from a deleted locale fall back to the default locale as their
+# source, unmarked (agents/chunks/07-translations/notes/create-and-fill.md).
 kind: script
 label: Delete entries
 icon: Trash2
@@ -50,6 +53,17 @@ body: |
   if !desktop && !content::may_change(session.role, session.user_id, doomed) {
     fail("You may only delete your own entries");
   }
+  // Every locale the call touches is named (all_locales reads the document's), so chunk 09 can
+  // check each one.
+  let gone = #{};
+  for r in doomed {
+    if r.locale != () { gone[args.type + ":" + r.document_id + ":" + r.locale] = r; }
+  }
+  if !desktop {
+    for r in gone.values() {
+      if !content::may_write_locale(session, r.locale) { fail("You may not delete entries in this locale"); }
+    }
+  }
   // Collect each row's components while the entry rows still exist (breadth first).
   let h = #{};
   for k in content::component_types() { h[k] = table(k); }
@@ -62,5 +76,15 @@ body: |
     let c = tree[i];
     if h[c.table].get(c.id) != () { h[c.table].delete(c.id); }
     i -= 1;
+  }
+  // Their translation records; records of the same documents translated from a deleted locale
+  // fall back to the default locale as their source.
+  for key in gone.keys() {
+    if table("translation").get(key) != () { table("translation").delete(key); }
+  }
+  for r in gone.values() {
+    for tr in table("translation").where("type", args.type).where("document_id", r.document_id).where("source_locale", r.locale).list() {
+      table("translation").patch(tr.id, #{ source_locale: (), source_updated_at: () });
+    }
   }
   #{ deleted: doomed.len(), documents: documents, components: tree.len() }

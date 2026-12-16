@@ -85,6 +85,37 @@ surviving window and the desktop Articles page open: 17 article windows, 9 butto
 menu-dot reads (each write twice, FEEDBACK.md's double refresh). A typical save touches one
 table, so this is a burst per save, not a steady load.
 
+## Chunk 07: translations (worklist, side-by-side)
+
+Measured 2026-12-16, local profile, seed data plus a few test edits, Chromium at 1440 px, one
+signed-in super admin, query log on (`list_logs feed: queries`); the desktop window on the
+Testimonials page. Each screen opened fresh from `about:blank`, then left 20-25 s.
+
+| screen | queries on open | slowest query | changed |
+|---|---|---|---|
+| Translations worklist (`/content-manager/translations?locale=fr`) | 1 `locale` window (the instant entity) + 1 `translation_todo` window (20 rows) + 4 `translation_todo` counts (menu's "fr N", Missing, Not translated, Outdated chips) + 1 menu dots + 2 session gets | 50 ms (menu dots); worklist window 13-22 ms, counts 10-36 ms | the All chip and the open tab show the window's own total (no count of their own); the locales are read from the entity's instant collection (`db.locales.all`), not a second sorted one |
+| Side-by-side (`/…/article/:doc/translate?locale=fr`) | 1 `locale` window + 1 menu count + 1 article window (the document's locale versions, live) + 1 menu dots + the `translation_diff` run: 1 `locale` get, 1 `translation` get, 2 one-row article windows (target, source), 1 block + 1 block-content + 1 SEO list per version (6), 1 `admin_name` get, 2 session gets for the run | 62 ms (menu dots); the diff's reads 1-8 ms each | the diff walks each tree once (`translation_walk`: items and the tree stamp together); before, the source's tree was read twice (stamp, then items) |
+| Idle, either screen (25 s) | 0, apart from the 30 s session re-check (2 gets) | — | none |
+
+No query repeated within an open; no query per row. The `translation_todo` query table is one
+read per list or count (a UNION ALL view of the 10 localized tables, `localized_entry`, joined to
+`translation`, `locale` and `entry_tree_row`).
+
+**Menu dots and JIT.** Reading the configured locales into `waiting_by_type` first as a join
+(`… LEFT JOIN locale`) made Postgres over-estimate the rows, pass `jit_above_cost` and compile
+the query with JIT: 1-20 s per read. The pairs are now one array unnested once (estimated 10
+rows), back to 50-70 ms. Worth remembering for any query table that joins a small table into a
+query with per-row subqueries.
+
+**While the probe runs** the API feed also warns about background queries on `translation_todo`
+(it listens to every content, component and block table) and, until it stopped listening to the
+content tables, on `locales`; see chunk 05's note on the probe's open subscriptions. The web admin
+holds one worklist window and the menu's count open, so a save costs it two re-reads.
+
+**Live.** A change to the source re-runs `translation_diff` once (debounced 600 ms) and shows
+"The English version changed while you were translating". A locale added on the desktop appears
+in the switcher and the menu at once (the `locales` entity is `load: instant`, `notify: true`).
+
 ## What is left, and why
 
 - **Each save re-reads every open collection of the table twice**: once after the API's own

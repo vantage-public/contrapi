@@ -75,5 +75,5 @@ hook:
     content::normalise("redirection", record, stored, op, session, now())
   validate: |
     import "content" as content;
-    let refusal = content::validate("redirection", table("redirection"), record, stored, op, session);
+    let refusal = content::validate("redirection", #{ redirection: table("redirection"), locale: table("locale") }, record, stored, op, session);
     if refusal != () { throw refusal; }

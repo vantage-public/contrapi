@@ -348,6 +348,24 @@ entities:
     deny: { actions: [insert, update, delete] }
     params:
       columns: [type, locale, waiting]
+  # Chunk 07: the configured locales (every picker, the switcher, the default), read-only:
+  # locales are managed on the desktop. Loaded whole and kept live, so a locale added on the
+  # desktop appears in every picker at once.
+  - name: locales
+    observe: locale
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [code, name, is_default, created_at]
+      default_sort: created_at
+    api: { load: instant }
+  # The translator's worklist (ours): every default-locale entry × other locale, with its state.
+  - name: translation_todo
+    observe: translation_todo
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [type, document_id, locale, title, target_title, state, source_locale, source_updated_at, translated_at, translated_by_name]
+      filter: [type, locale, state, document_id]
+      default_sort: -source_updated_at
 
 # delete_entries: the list's row and bulk delete for every content type (the type is checked
 # against lib/content.rhai inside the action).
@@ -356,8 +374,13 @@ entities:
 # publish_entries, unpublish_entries, discard_draft, check_publish: draft & publish (chunk 06;
 # the role checks are inside). `publishing`, the flag publish_entries holds while it rewrites
 # the published row, is in no entity's columns or writable; published_at stays read-only.
+# create_translation, save_filled_translation, mark_translated, translation_diff: translations
+# (chunk 07; the role, owner and locale checks are inside). add_locale and delete_locale are
+# desktop only and not listed. publish_entries, unpublish_entries and check_publish take
+# `locales` for several locales at once.
 actions: [sign_in, sign_out, delete_entries, create_entry, clone_entry, generate_uid, check_uid, describe_fields,
-          publish_entries, unpublish_entries, discard_draft, check_publish]
+          publish_entries, unpublish_entries, discard_draft, check_publish,
+          create_translation, save_filled_translation, mark_translated, translation_diff]
 
 auth:
   local: session

@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Settings → Internationalization (Strapi), on the desktop only: the configured locales. Add
+# goes through add_locale (it checks the code); the display name is edited in place; Delete
+# locale removes the locale with every entry in it, after a confirmation naming them (never the
+# default). The default locale is set on the Locale settings page.
+# Spec: agents/chunks/07-translations/notes/locales.md
+title: Locales
+body:
+  - kind: binder
+    name: locales
+    observe: locale
+    params:
+      search: true
+      columns: [code, name, is_default, entry_counts, created_at]
+      default_sort: { column: created_at, direction: asc }
+      allow_add: false
+      allow_delete: false
+      toolbar:
+        - label: Add new locale
+          icon: Plus
+          action: |
+            let f = actions.add_locale_form();
+            if f == () { return; }
+            let r = actions.add_locale(#{ code: f.code, name: f.name });
+            toast(`Added ${r.code}`, "success");
+      row_actions:
+        - label: Delete locale
+          icon: Trash2
+          when: 'row.is_default != true'
+          action: |
+            if !actions.confirm_delete_locale(row) { return; }
+            let r = actions.delete_locale(#{ code: row.code });
+            toast(`Deleted ${row.name}: ${r.deleted} entries, ${r.components} components`, "success");

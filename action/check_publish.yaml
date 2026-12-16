@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# The list's "Publish entries" table: for each document, its draft's label and the first rule
-# it would break as published (content::publish_problem, the hooks' own functions), or ().
+# The list's "Publish entries" table and the edit view's "Publish Multiple Locales" table: for
+# each document (× locale, with `locales`, chunk 07), its draft's label and the first rule it
+# would break as published (content::publish_problem, the hooks' own functions), or ().
 # Writes nothing; anyone who may read the list may call it.
 # Spec: agents/chunks/06-draft-publish/notes/bulk.md
 kind: script
@@ -10,6 +11,7 @@ params:
   type: { type: string, label: Content type }
   document_ids: { type: array, label: Entries }
   locale: { type: string, required: false, label: Locale }
+  locales: { type: array, required: false, label: Locales }
 returns:
   entries: { type: array }
 body: |
@@ -20,20 +22,18 @@ body: |
   let ids = args.document_ids;
   if ids == () || ids.len() == 0 { fail("Pick the entries to check"); }
   if ids.len() > 100 { fail("Check at most 100 entries at once"); }
-  let locale = ();
-  if content::is_localized(t) {
-    if args.locale == () || args.locale == "" { fail("Name the locale to check"); }
-    locale = args.locale;
-  }
   let h = #{};
   for k in content::walk_tables() { h[k] = table(k); }
+  let sel = content::locale_pairs(h, t, ids, args.locale, args.locales, "check");
+  if sel.error != () { fail(sel.error); }
+  if sel.pairs.len() > 100 { fail("Check at most 100 entries at once"); }
   let entries = [];
-  for d in ids {
-    let draft = content::draft_row(h[t], t, d, locale);
+  for pair in sel.pairs {
+    let draft = content::draft_row(h[t], t, pair.document_id, pair.locale);
     if draft == () {
-      entries.push(#{ document_id: d, title: (), problem: "This entry no longer exists" });
+      entries.push(#{ document_id: pair.document_id, locale: pair.locale, title: (), problem: "This entry no longer exists" });
     } else {
-      entries.push(#{ document_id: d, title: content::entry_label(t, draft),
+      entries.push(#{ document_id: pair.document_id, locale: pair.locale, title: content::entry_label(t, draft),
                       problem: content::publish_problem(h, t, draft) });
     }
   }

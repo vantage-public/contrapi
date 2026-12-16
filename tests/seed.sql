@@ -46,7 +46,14 @@ DELETE FROM product_page;
 DELETE FROM product;
 DELETE FROM redirection;
 DELETE FROM testimonial;
+DELETE FROM translation;
+DELETE FROM locale_settings;
+DELETE FROM locale;
 DELETE FROM admin_user;
+-- Locales (chunk 07): before the content rows, whose hooks read them.
+INSERT INTO locale (code, name, created_at, updated_at) VALUES ('en', 'English (en)', '2024-08-01T14:39:26.851000Z', '2024-08-01T14:39:26.851000Z');
+INSERT INTO locale (code, name, created_at, updated_at) VALUES ('fr', 'French (fr)', '2024-09-10T14:06:31.218000Z', '2024-09-10T14:06:31.218000Z');
+INSERT INTO locale_settings (id, default_locale) VALUES (1, 'en');
 -- Admin people. Passwords are set from the desktop (Admin users > Set password).
 INSERT INTO admin_user (name, email, role, active) VALUES
   ('Tester Testing', 'admin@contrapi.local', 'super_admin', true),
@@ -948,4 +955,15 @@ UPDATE social_icon_link c SET updated_at = e.updated_at FROM (SELECT 'article' A
 UPDATE form_input c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
 UPDATE graph_top_item c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
 UPDATE ray_items c SET updated_at = e.updated_at FROM (SELECT 'article' AS type, id, updated_at FROM article UNION ALL SELECT 'blog_page' AS type, id, updated_at FROM blog_page UNION ALL SELECT 'category' AS type, id, updated_at FROM category UNION ALL SELECT 'faq' AS type, id, updated_at FROM faq UNION ALL SELECT 'global' AS type, id, updated_at FROM global UNION ALL SELECT 'logo' AS type, id, updated_at FROM logo UNION ALL SELECT 'page' AS type, id, updated_at FROM page UNION ALL SELECT 'plan' AS type, id, updated_at FROM plan UNION ALL SELECT 'product_page' AS type, id, updated_at FROM product_page UNION ALL SELECT 'product' AS type, id, updated_at FROM product UNION ALL SELECT 'redirection' AS type, id, updated_at FROM redirection UNION ALL SELECT 'testimonial' AS type, id, updated_at FROM testimonial) e WHERE c.updated_at IS NULL AND e.type = c.entry_type AND e.id = c.entry_id;
+-- translation: one row per seeded non-default locale version (chunk 07)
+INSERT INTO translation (id, type, document_id, locale, source_locale, source_updated_at, source_rows, translated_at, translated_by_id)
+SELECT t.type || ':' || t.document_id || ':' || t.locale, t.type, t.document_id, t.locale, 'en',
+       CASE WHEN t.updated_at >= s.stamp THEN s.stamp ELSE t.updated_at END, s.rows, t.updated_at, NULL
+FROM localized_entry t
+JOIN (SELECT e.type, e.document_id,
+             GREATEST(e.updated_at, (SELECT max(r.updated_at) FROM entry_tree_row r WHERE r.entry_type = e.type AND r.entry_id = e.id)) AS stamp,
+             (SELECT count(*) FROM entry_tree_row r WHERE r.entry_type = e.type AND r.entry_id = e.id)::int AS rows
+      FROM localized_entry e WHERE e.locale = 'en' AND (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'product_page'))) s
+  ON s.type = t.type AND s.document_id = t.document_id
+WHERE t.locale <> 'en' AND (t.published_at IS NULL OR t.type IN ('blog_page', 'category', 'faq', 'product_page'));
 COMMIT;

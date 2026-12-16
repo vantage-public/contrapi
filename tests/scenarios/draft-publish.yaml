@@ -25,7 +25,7 @@
 #   link_t_05); en published 2 with seo_t_02, navbar nav_t_02 (left link link_t_04), no footer.
 #   blog_page 1 (no draft & publish).
 # Rows were last updated 2026-01-02 09:00; the scenarios run on 2026-02-01.
-fixtures: [two-articles, admin-users, components]
+fixtures: [locales, two-articles, admin-users, components]
 vars:
   starter_draft:      { record: plan, id: 1 }
   starter_pub:        { record: plan, id: 2 }
@@ -230,7 +230,7 @@ scenarios:
         do:
           action: publish_entries
           args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], locale: en }
-        fails: 'Slug "orbit" is already used by another published article in English'
+        fails: 'Slug "orbit" is already used by another published article in English (en)'
 
   # ---------------------------------------------------------------- nobody else opens the published row
   client-cannot-open-published:

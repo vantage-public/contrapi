@@ -1,0 +1,90 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Compare a locale version with its source, path by path (the side-by-side screen, ours): the
+# source's value now, its value when last marked translated (the snapshot), whether it changed
+# since, and the target's value with where to edit it. Reads only.
+# Paths and labels: lib/content.rhai translation_items. Refusals as mark_translated.
+# Spec: agents/chunks/07-translations/notes/side-by-side.md
+kind: script
+label: Compare with the source
+icon: Files
+params:
+  type: { type: string, label: Content type }
+  document_id: { type: string, label: Entry }
+  locale: { type: string, label: Locale }
+  from_locale: { type: string, required: false, label: Translated from }
+returns:
+  source_locale: { type: string }
+  state: { type: string }
+  outdated: { type: bool }
+  marked: { type: bool }
+  translated_at: { type: timestamp, required: false }
+  translated_by: { type: string, required: false }
+  source_updated_at: { type: timestamp, required: false }
+  has_snapshot: { type: bool }
+  fields: { type: array }
+  changed: { type: array }
+  removed: { type: array }
+body: |
+  import "content" as content;
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  if !content::is_localized(t) { fail(content::type_name(t) + " isn't translated"); }
+  if !session.is_desktop() && !content::may_read_locale(session, args.locale) {
+    fail("You may not read entries in this locale");
+  }
+  let h = #{};
+  for k in content::walk_tables() { h[k] = table(k); }
+  h.translation = table("translation");
+  let s = content::translation_check(h, t, args.document_id, args.locale, args.from_locale);
+  if s.error != () { fail(s.error); }
+  // The snapshot counts only when it was taken from this source locale.
+  let snap = ();
+  if s.tr != () && s.tr.snapshot != () && s.tr.snapshot != "" && s.tr.source_locale == s.source_locale {
+    snap = parse_json(s.tr.snapshot);
+  }
+  let src = s.source_items;
+  let tgt = #{};
+  let tgt_order = [];
+  for it in content::translation_items(h, t, s.target) { tgt[it.path] = it; tgt_order.push(it.path); }
+  let fields = [];
+  let changed = [];
+  let seen = #{};
+  for it in src {
+    seen[it.path] = true;
+    let then = if snap == () { () } else { snap[it.path] };
+    let ch = snap != () && then != it.value;
+    if ch { changed.push(it.path); }
+    let tg = tgt[it.path];
+    fields.push(#{ path: it.path, label: it.label, kind: it.kind, values: it.values, source: it.value, source_then: then,
+                   changed: ch, target: if tg == () { () } else { tg.value },
+                   target_table: if tg == () { () } else { tg.table },
+                   target_entity: if tg == () { () } else { content::entity_of_table(tg.table) },
+                   target_id: if tg == () { () } else { tg.id },
+                   target_field: if tg == () { () } else { tg.field },
+                   only_in: if tg == () { "source" } else { () } });
+  }
+  for p in tgt_order {
+    if p in seen { continue; }
+    let tg = tgt[p];
+    fields.push(#{ path: p, label: tg.label, kind: tg.kind, values: tg.values, source: (), source_then: (), changed: false,
+                   target: tg.value, target_table: tg.table, target_entity: content::entity_of_table(tg.table), target_id: tg.id, target_field: tg.field,
+                   only_in: "target" });
+  }
+  let removed = [];
+  if snap != () {
+    for p in snap.keys() {
+      if !(p in seen) && snap[p] != () { removed.push(p); }
+    }
+  }
+  let by = ();
+  if s.tr != () && s.tr.translated_by_id != () {
+    let who = table("admin_name").get(s.tr.translated_by_id);
+    if who != () { by = who.name; }
+  }
+  #{ source_locale: s.source_locale, state: s.state, outdated: s.state == "outdated",
+     marked: s.tr != () && s.tr.translated_at != (),
+     translated_at: if s.tr == () { () } else { s.tr.translated_at },
+     translated_by: by,
+     source_updated_at: if s.stamp == () { () } else { s.stamp.latest },
+     has_snapshot: snap != (),
+     fields: fields, changed: changed, removed: removed }

@@ -1,6 +1,6 @@
 # UID slug: generate from the target field, Regenerate, availability
 
-Fields: `article.slug` (target `title`), `product.slug` (target `name`, not localized),
+Fields: `article.slug` (target `title`), `product.slug` (target `name`; per locale, corrected by 07: every LaunchPad field is per locale),
 `page.slug` (no target, required, default `slug`).
 
 ## What the user sees
@@ -79,7 +79,9 @@ leading/trailing/double dashes removed. Examples from the database:
   (`orbit` → `orbit-1`, same rule as `generate_uid`); the copy's edit view opens with the notice
   "Slug changed from orbit to orbit-1". An existing entry, so the slug no longer follows the
   title.
-- Non-localized `product.slug`: keeping it equal in every locale is chunk 07.
+- ~~Non-localized `product.slug`: keeping it equal in every locale is chunk 07.~~ Corrected by
+  07: every LaunchPad field is per locale (Strapi counts every `uid` as localized); nothing is
+  kept equal across locales.
 
 ## How it is checked
 

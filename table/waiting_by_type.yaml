@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=./table-schema-1.json
 # The Content Manager menu's dots, in one query for all 12 types: per type and locale, the
 # entries whose draft is not published yet or was changed after publishing (its tree included). Localized types
-# get one row per locale (en, fr); logo and redirection one row with locale NULL. Types
+# get one row per configured locale (the `locale` table); logo and redirection one row with locale NULL. Types
 # without draft & publish always count 0. Live: it listens to every content table.
 # Chunk 09 makes it "waiting for you" per role.
 datasource: contrapi
@@ -18,27 +18,25 @@ postgres:
            seo, navbar, footer, link, button, perk, person, block, hero_block, cta_block, features_block, faq_block,
            brands_block, pricing_block, launches_block, how_it_works_block, testimonials_block, related_articles_block,
            related_products_block, form_section_block, globe_card, ray_card, graph_card, social_media_card, step,
-           launch, form, section, social_icon_link, form_input, graph_top_item, ray_items]
+           launch, form, section, social_icon_link, form_input, graph_top_item, ray_items, locale]
   rhai: |
     // Query-table scripts can't import lib/, so the lists of lib/content.rhai are repeated here.
     let all = ["article", "blog_page", "category", "faq", "global", "logo",
                "page", "plan", "product_page", "product", "redirection", "testimonial"];
     let unlocalized = ["logo", "redirection"];
-    let locales = ["en", "fr"];   // the web admin's locales (contentTypes.ts LOCALES)
     let dp = ["article", "global", "page", "plan", "product", "redirection", "testimonial"];
-    // One (type, locale) pair per row: every locale for localized types, NULL for the others.
-    let types = [];
-    let locs = [];
-    for t in all {
-      if !unlocalized.contains(t) {
-        for l in locales { types.push("'" + t + "'"); locs.push("'" + l + "'"); }
-      } else {
-        types.push("'" + t + "'"); locs.push("NULL");
-      }
-    }
-    let pairs = sql::select()
-      .expression(sql::expr("unnest(ARRAY[" + types.reduce(|s, x| if s == "" { x } else { s + "," + x }, "") + "]::text[])").alias("type"))
-      .expression(sql::expr("unnest(ARRAY[" + locs.reduce(|s, x| if s == "" { x } else { s + "," + x }, "") + "]::text[])").alias("locale"));
+    let quoted = |list| list.map(|t| "'" + t + "'").reduce(|s, x| if s == "" { x } else { s + "," + x }, "");
+    let localized = all.filter(|t| !unlocalized.contains(t));
+    // One (type, locale) pair per row: every configured locale (the `locale` table, chunk 07)
+    // for localized types, NULL for the others.
+    // (No UNION in the builder: the pairs are one array, `type:locale`, unnested once. Not a join
+    // with `locale` in the outer query: the planner then guesses many more rows, each paying the
+    // per-type subqueries below, and switches JIT on, which costs a second or more per read.)
+    let pair_list = "(SELECT array_agg(t || ':' || l.code) FROM unnest(ARRAY[" + quoted.call(localized) +
+      "]::text[]) t CROSS JOIN locale l) || ARRAY[" + quoted.call(unlocalized.map(|t| t + ":")) + "]::text[]";
+    let pairs = sql::select().from_as(sql::select().expression(sql::expr("unnest(" + pair_list + ")").alias("pair")), "pp")
+      .expression(sql::expr("split_part(pp.pair, ':', 1)").alias("type"))
+      .expression(sql::expr("nullif(split_part(pp.pair, ':', 2), '')").alias("locale"));
     // Draft rows of that locale whose status isn't Published: no published row of the same
     // document and locale whose tree (entry_tree_row) has as many rows and is at least as new
     // (the D&P tables' `status`, agents/chunks/06-draft-publish/notes/status.md).

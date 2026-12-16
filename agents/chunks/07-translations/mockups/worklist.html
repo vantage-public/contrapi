@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: Translations worklist (07)</title>
+<style>
+  /* Wireframe only: layout, no styling work. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #222; background: #fff; }
+  .state-label { background: #ffe; border: 1px dashed #aa8; padding: 6px 10px; margin: 24px 16px 0; font-size: 12px; }
+  .note { font-size: 12px; color: #555; margin: 4px 16px; }
+  .screen { border: 1px solid #999; margin: 8px 16px 24px; display: grid; grid-template-columns: 200px 1fr; min-height: 420px; }
+  .menu { border-right: 1px solid #999; padding: 10px; font-size: 13px; }
+  .menu h4 { margin: 12px 0 4px; font-size: 11px; text-transform: uppercase; color: #666; }
+  .menu div { padding: 3px 0; }
+  .menu .on { font-weight: bold; }
+  .main { padding: 12px 16px; }
+  .head { display: flex; justify-content: space-between; align-items: center; }
+  .head h1 { font-size: 20px; margin: 4px 0; }
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid #999; margin: 10px 0; }
+  .tab { padding: 6px 14px; border: 1px solid #999; border-bottom: none; margin-right: 4px; }
+  .tab.on { font-weight: bold; background: #eee; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .chip { border: 1px solid #888; border-radius: 12px; padding: 2px 10px; font-size: 12px; }
+  .chip.on { background: #ddd; font-weight: bold; }
+  .pill { border: 1px solid #777; border-radius: 10px; padding: 0 8px; font-size: 12px; }
+  .select { border: 1px solid #555; padding: 3px 8px; display: inline-block; }
+  .select::after { content: " ▾"; }
+  .btn { border: 1px solid #555; padding: 2px 8px; background: #f4f4f4; font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { border: 1px solid #bbb; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #eee; font-size: 12px; }
+  .muted { color: #777; font-size: 12px; }
+  .pager { margin-top: 8px; display: flex; justify-content: space-between; font-size: 12px; }
+  .empty { border: 1px dashed #888; padding: 40px; text-align: center; margin-top: 16px; }
+  .banner { border: 2px solid #555; padding: 6px 10px; margin: 10px 0; background: #f6f6f6; }
+</style>
+</head>
+<body>
+
+<p class="note">Wireframe for approval (07 Q9). Route <code>/content-manager/translations?locale=fr</code>; the
+"Translations" entry in the Content Manager's left menu (07 Q4). Rows are what the LaunchPad seed
+gives for French: 5 outdated (English changed after the French version was last edited), 7
+testimonials missing. Live: rows appear, change state and leave without a reload. Chunk 09
+narrows it to a translator's languages.</p>
+
+<!-- ============================================================ STATE 1: list -->
+<div class="state-label">State 1: French, all states, every content type.</div>
+<div class="screen">
+  <nav class="menu">
+    <h4>Content Manager</h4>
+    <div>Collection types</div>
+    <div>&nbsp;&nbsp;Articles <span class="muted">•</span></div>
+    <div>&nbsp;&nbsp;Categories</div>
+    <div>&nbsp;&nbsp;FAQ</div>
+    <div>&nbsp;&nbsp;Logos</div>
+    <div>&nbsp;&nbsp;Pages <span class="muted">•</span></div>
+    <div>&nbsp;&nbsp;Plans</div>
+    <div>&nbsp;&nbsp;Products</div>
+    <div>&nbsp;&nbsp;Redirection</div>
+    <div>&nbsp;&nbsp;Testimonials</div>
+    <div>Single types</div>
+    <div>&nbsp;&nbsp;/blog · /products · Global</div>
+    <div class="on" style="margin-top:8px">Translations <span class="pill">fr 12</span></div>
+  </nav>
+  <main class="main">
+    <div class="head">
+      <div>
+        <h1>Translations</h1>
+        <div class="muted">What is missing or behind its source, per language. Source: English (en) unless a translation was filled in from another language.</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <span class="tab on">French (fr) <span class="pill">12</span></span>
+      <span class="tab">Spanish (es) <span class="pill">0</span></span>
+    </div>
+
+    <div class="row">
+      <span class="chip on">All (12)</span>
+      <span class="chip">Missing (7)</span>
+      <span class="chip">Not translated (0)</span>
+      <span class="chip">Outdated (5)</span>
+      <span style="flex:1"></span>
+      <span class="select">All content types</span>
+    </div>
+
+    <table>
+      <tr>
+        <th>Content type</th><th>Entry (English)</th><th>Translation</th><th>English changed</th><th>Translated</th><th></th>
+      </tr>
+      <tr>
+        <td>Articles</td><td>Not a Guide to Integrating Strapi with Next.js</td>
+        <td><span class="pill">Outdated</span></td><td>20 Feb 2026</td><td>12 Sep 2024 <span class="muted">(seed)</span></td>
+        <td><span class="btn">Translate side by side</span></td>
+      </tr>
+      <tr>
+        <td>Articles</td><td>(Draft) 5 Reasons Why Your Content Needs to Go Orbital</td>
+        <td><span class="pill">Outdated</span></td><td>17 Feb 2026</td><td>11 Sep 2024</td>
+        <td><span class="btn">Translate side by side</span></td>
+      </tr>
+      <tr>
+        <td>Pages</td><td>homepage</td>
+        <td><span class="pill">Outdated</span></td><td>17 Feb 2026</td><td>14 Apr 2025</td>
+        <td><span class="btn">Translate side by side</span></td>
+      </tr>
+      <tr>
+        <td>Pages</td><td>contact</td>
+        <td><span class="pill">Outdated</span></td><td>16 Sep 2024</td><td>16 Sep 2024</td>
+        <td><span class="btn">Translate side by side</span></td>
+      </tr>
+      <tr>
+        <td>Articles</td><td>Case Study: How AstroContent Launched Their Marketing to New Heights</td>
+        <td><span class="pill">Outdated</span></td><td>12 Sep 2024</td><td>11 Sep 2024</td>
+        <td><span class="btn">Translate side by side</span></td>
+      </tr>
+      <tr>
+        <td>Testimonials</td><td>LaunchPad transformed our content delivery. It's like having…</td>
+        <td><span class="pill">Missing</span></td><td>7 Aug 2024</td><td class="muted">—</td>
+        <td><span class="btn">Create</span> <span class="btn">Fill in from English (en)</span></td>
+      </tr>
+      <tr>
+        <td>Testimonials</td><td>Using LaunchPad is too easy. Our content is delivered at warp…</td>
+        <td><span class="pill">Missing</span></td><td>7 Aug 2024</td><td class="muted">—</td>
+        <td><span class="btn">Create</span> <span class="btn">Fill in from English (en)</span></td>
+      </tr>
+      <tr>
+        <td>Testimonials</td><td>LaunchPad revolutionized the way we deliver content. The spe…</td>
+        <td><span class="pill">Missing</span></td><td>7 Aug 2024</td><td class="muted">—</td>
+        <td><span class="btn">Create</span> <span class="btn">Fill in from English (en)</span></td>
+      </tr>
+      <tr>
+        <td colspan="6" class="muted">… 4 more testimonials, Missing</td>
+      </tr>
+    </table>
+    <div class="pager"><span>12 entries</span><span>Rows per page <span class="select">20</span> · ‹ 1 ›</span></div>
+    <p class="muted">A row opens the side-by-side view (Missing rows open it in its "No translation yet" state). Sorted by
+    "English changed", newest first. "Translated … by …" shows the name when someone marked it.</p>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 2: empty -->
+<div class="state-label">State 2: nothing to do (Spanish tab, or every French translation up to date).</div>
+<div class="screen" style="min-height:auto">
+  <nav class="menu"><div class="on">Translations</div></nav>
+  <main class="main">
+    <div class="tabs"><span class="tab">French (fr) <span class="pill">12</span></span><span class="tab on">Spanish (es) <span class="pill">0</span></span></div>
+    <div class="empty">
+      <p><strong>Everything in Spanish (es) is up to date</strong></p>
+      <p class="muted">Nothing is missing, and no English entry changed since it was last translated.</p>
+    </div>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 3: only the default language -->
+<div class="state-label">State 3: only one language configured.</div>
+<div class="screen" style="min-height:auto">
+  <nav class="menu"><div class="on">Translations</div></nav>
+  <main class="main">
+    <div class="empty">
+      <p><strong>No other languages yet</strong></p>
+      <p class="muted">Only English (en) is configured. Languages are added on the desktop admin (Settings → Locales).</p>
+    </div>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 4: error -->
+<div class="state-label">State 4: the worklist couldn't load.</div>
+<div class="screen" style="min-height:auto">
+  <nav class="menu"><div class="on">Translations</div></nav>
+  <main class="main">
+    <div class="banner">Couldn't load the translations list: the connection to the server was lost. Reconnecting… <span class="btn">Try again</span></div>
+    <div class="muted">(tabs and chips shown, table empty)</div>
+  </main>
+</div>
+
+</body>
+</html>

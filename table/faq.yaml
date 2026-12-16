@@ -38,5 +38,5 @@ hook:
     content::normalise("faq", record, stored, op, session, now())
   validate: |
     import "content" as content;
-    let refusal = content::validate("faq", table("faq"), record, stored, op, session);
+    let refusal = content::validate("faq", #{ faq: table("faq"), locale: table("locale") }, record, stored, op, session);
     if refusal != () { throw refusal; }

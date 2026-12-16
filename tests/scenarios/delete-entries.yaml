@@ -1,6 +1,6 @@
 # Deleting entries from the Content Manager's list (action/delete_entries.yaml).
 # An entry is a document: its draft and published rows, per locale.
-fixtures: two-articles
+fixtures: [locales, two-articles]
 vars:
   orbit_rows:    { vista: article, where: { document_id: doc0aaaaaaaaaaaaaaaaaaaaa } }
   orbit_en:      { vista: article, where: { document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en } }

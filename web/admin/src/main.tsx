@@ -11,6 +11,8 @@ import { ContentManagerLayout } from "./pages/ContentManagerLayout";
 import { ListView } from "./pages/ListView";
 import { CreateView, EditView } from "./pages/EditView";
 import { ContentManagerHome } from "./pages/ContentManagerHome";
+import { TranslationsPage } from "./pages/Translations";
+import { SideBySide } from "./pages/SideBySide";
 import { Gallery } from "./pages/Gallery";
 // Built from src/tailwind.css by the Tailwind CLI (see README note in tailwind.css).
 import "./tailwind.gen.css";
@@ -32,6 +34,10 @@ const router = createBrowserRouter([
           { path: "collection-types/:type/create", element: <CreateView /> },
           { path: "collection-types/:type/:documentId", element: <EditView /> },
           { path: "single-types/:type", element: <EditView /> },
+          // Translations (chunk 07): the worklist and the side-by-side screen.
+          { path: "translations", element: <TranslationsPage /> },
+          { path: "collection-types/:type/:documentId/translate", element: <SideBySide /> },
+          { path: "single-types/:type/translate", element: <SideBySide /> },
         ],
       },
       // The edit view's components with sample data, every state (no server rows).

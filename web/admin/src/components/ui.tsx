@@ -5,7 +5,9 @@ import { Tooltip } from "@ark-ui/react/tooltip";
 import { Portal } from "@ark-ui/react/portal";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Settings2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { LOCALES, localeName, type ListColumn } from "../contentTypes";
+import { observer } from "@vantage-ui/client/react";
+import type { ListColumn } from "../contentTypes";
+import { useLocales } from "../locales";
 
 /* ---------- Status badge ---------- */
 
@@ -40,22 +42,22 @@ export function Tip({ label, children }: { label: string; children: ReactNode })
 
 /* ---------- Locale chips ("Available in") ---------- */
 
-export function LocaleChips({ locales }: { locales: unknown }) {
+export const LocaleChips = observer(({ locales }: { locales: unknown }) => {
+  const { defaultCode: def, name } = useLocales();
   const codes = String(locales ?? "").split(",").filter(Boolean);
   if (codes.length === 0) return <span className="text-neutral-500">-</span>;
   // Default locale first, then the rest in the server's order.
-  const def = LOCALES.find((l) => l.isDefault)?.code;
   const ordered = [...codes.filter((c) => c === def), ...codes.filter((c) => c !== def)];
   return (
     <span className="flex gap-1">
       {ordered.map((c) => (
-        <Tip key={c} label={`${localeName(c)} (${c})${c === def ? " (default)" : ""}`}>
+        <Tip key={c} label={`${name(c)}${c === def ? " (default)" : ""}`}>
           <span className="rounded bg-neutral-150 px-1.5 py-0.5 text-[11px] font-semibold uppercase text-neutral-600">{c}</span>
         </Tip>
       ))}
     </span>
   );
-}
+});
 
 /* ---------- Generic select (Ark) ---------- */
 
@@ -103,16 +105,18 @@ export function SimpleSelect({
   );
 }
 
-export function LocalePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/** The list's locale picker: the configured locales, default first (chunk 07). */
+export const LocalePicker = observer(({ value, onChange }: { value: string; onChange: (v: string) => void }) => {
+  const { locales } = useLocales();
   return (
     <SimpleSelect
       ariaLabel="Locale"
       value={value}
       onChange={onChange}
-      options={LOCALES.map((l) => ({ value: l.code, label: `${l.name} (${l.code})` }))}
+      options={locales.map((l) => ({ value: l.code, label: l.name }))}
     />
   );
-}
+});
 
 export const PAGE_SIZES = [10, 20, 50, 100];
 

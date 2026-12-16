@@ -14,6 +14,7 @@ import { DiscardDialog, EditTabs, UnpublishDialog } from "../components/edit/pub
 import { EditSkeleton } from "./EditView";
 import { ComponentSections } from "./ComponentGallery";
 import { ZoneSections } from "./ZoneGallery";
+import { TranslationSections } from "./TranslationGallery";
 
 /*
  * /gallery: the edit view's components on sample data, in every state (empty, filled, error,
@@ -102,13 +103,15 @@ export function Gallery() {
 
         <ZoneSections Section={Section} Demo={Demo} />
 
+        <TranslationSections Section={Section} Demo={Demo} />
+
         <Section title="Slug (uid)">
           <Demo label="follows the title (new entry)"><UidDemo init="hello-mars" linked available /></Demo>
           <Demo label="changed: Available"><UidDemo init="orbit-2" available loaded="orbit" /></Demo>
           <Demo label="changed: Unavailable"><UidDemo init="orbit" available={false} loaded="launch" /></Demo>
           <Demo label="malformed"><UidDemo init="big gap!" available={false} loaded="" /></Demo>
           <Demo label="after Duplicate"><UidDemo init="orbit-1" available loaded="orbit-1" notice="Slug changed from orbit to orbit-1" /></Demo>
-          <Demo label="refused on save"><UidDemo init="orbit" available={false} loaded="orbit" error={'Slug "orbit" is already used by another article in English'} /></Demo>
+          <Demo label="refused on save"><UidDemo init="orbit" available={false} loaded="orbit" error={'Slug "orbit" is already used by another article in English (en)'} /></Demo>
         </Section>
 
         <Section title="Blocks rich text" wide>

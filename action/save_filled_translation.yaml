@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The Save of an existing translation's form after "Fill in from another locale": the target's
+# draft (or only row) gets the form's `values`, every field not in `values` from the source's
+# draft, and its component and block trees are replaced by copies of the source's (copy_tree,
+# fresh stamps). The published row is untouched. The translation record names the source and
+# keeps the source's values as its snapshot; it is not marked translated (filling is not
+# translating). Ordinary saves stay record writes; only a save that carries a fill comes here.
+# Atomic: fields and trees land together or not at all.
+# Spec: agents/chunks/07-translations/notes/create-and-fill.md
+kind: script
+label: Save filled-in translation
+icon: Globe
+atomic: true
+params:
+  type: { type: string, label: Content type }
+  document_id: { type: string, label: Entry }
+  locale: { type: string, label: Locale }
+  from_locale: { type: string, label: Fill in from }
+  values: { type: object, required: false, label: Values }
+  filled_at: { type: timestamp, required: false, label: Filled in at }
+returns:
+  components: { type: int }
+  source_changed: { type: bool }
+body: |
+  import "content" as content;
+  let desktop = session.is_desktop();
+  if !desktop && !["super_admin", "editor", "author"].contains(session.role) {
+    fail("You may only change your own entries");
+  }
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  if !content::is_localized(t) { fail(content::type_name(t) + " isn't translated"); }
+  let values = if args.values == () { #{} } else { args.values };
+  let bad = content::unknown_field(t, values);
+  if bad != () { fail(bad); }
+  let h = #{};
+  for k in content::walk_tables() { h[k] = table(k); }
+  h.translation = table("translation");
+  let locale = args.locale;
+  if !content::is_locale(h, locale) { fail(content::unknown_locale(locale)); }
+  let doc = args.document_id;
+  if doc == () || table(t).where("document_id", doc).count() == 0 { fail("The entry to translate no longer exists"); }
+  let target = content::version_row(h, t, doc, locale);
+  if target == () { fail("This entry has no " + content::locale_name(h, locale) + " version yet"); }
+  if !desktop && !content::may_change(session.role, session.user_id, [target]) {
+    fail("You may only change your own entries");
+  }
+  if !desktop && !content::may_write_locale(session, locale) {
+    fail("You may not change entries in " + content::locale_name(h, locale));
+  }
+  let from = args.from_locale;
+  if !content::is_locale(h, from) { fail(content::unknown_locale(from)); }
+  if from == locale { fail("Pick another locale to fill in from"); }
+  let source = content::version_row(h, t, doc, from);
+  if source == () { fail("This entry has no " + content::locale_name(h, from) + " version to fill in from"); }
+  // The draft: the source's fields, the form's values on top.
+  let rec = #{};
+  for f in content::fields(t) { rec[f.name] = source[f.name]; }
+  for k in values.keys() { rec[k] = values[k]; }
+  table(t).patch(target.id, rec);
+  // Its trees: the source's, copied (the old ones go first, children first).
+  content::delete_tree(h, content::component_tree(h, t, target.id));
+  let components = content::copy_tree(h, t, source.id, target.id, false);
+  // One walk of the source: its latest change (did it move since the fill?) and its values.
+  let walk = content::translation_walk(h, t, source);
+  let changed = false;
+  if args.filled_at != () {
+    changed = walk.stamp.latest != () && walk.stamp.latest > content::as_time(args.filled_at);
+  }
+  // The record: the source is the fill's locale; the stamp stays (not marked by a fill).
+  let key = content::translation_id(t, doc, locale);
+  let snapshot = content::values_of(walk.items).to_json();
+  if h.translation.get(key) == () {
+    h.translation.insert(#{ id: key, type: t, document_id: doc, locale: locale, source_locale: from,
+                            source_updated_at: (), source_rows: (), snapshot: snapshot,
+                            translated_at: (), translated_by_id: () });
+  } else {
+    h.translation.patch(key, #{ source_locale: from, snapshot: snapshot });
+  }
+  #{ components: components, source_changed: changed }

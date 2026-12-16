@@ -49,7 +49,7 @@ Two validators, both from the schema:
 | plan | featured | bool | default false |
 | product_page | the six headings | string | max 255 |
 | product | name, description | string | max 255 |
-| product | slug | uid | target `name`; not localized (07 keeps it equal across locales) |
+| product | slug | uid | target `name`; per locale (corrected by 07: every LaunchPad field is per locale) |
 | product | price | int | whole number |
 | product | featured | bool | default false |
 | redirection | source, destination | string | max 255 |
