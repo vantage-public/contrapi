@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Duplicate an entry in one locale: a new document whose draft (or only row) copies the
+# source's editable fields, `values` on top; each slug not given gets the first free value
+# after the source's (orbit → orbit-1, orbit-1 → orbit-2; lib/content.rhai first_free_uid). Chunks 03-05 add the copies of relations, components
+# and dynamic zones here, and then make it `atomic: true`.
+# Spec: agents/chunks/02-edit-view/notes/duplicate.md
+kind: script
+label: Duplicate
+icon: Copy
+params:
+  type: { type: string, label: Content type }
+  document_id: { type: string, label: Entry }
+  locale: { type: string, required: false, label: Locale }
+  values: { type: object, required: false, label: Values }
+returns:
+  document_id: { type: string }
+  id: { type: int }
+  renamed: { type: object }
+body: |
+  import "content" as content;
+  let desktop = session.is_desktop();
+  if !desktop && !["super_admin", "editor", "author"].contains(session.role) {
+    fail("You may not create entries");
+  }
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  let values = if args.values == () { #{} } else { args.values };
+  let bad = content::unknown_field(t, values);
+  if bad != () { fail(bad); }
+  let locale = ();
+  let q = table(t).where("document_id", args.document_id);
+  if content::is_localized(t) {
+    locale = if args.locale == () || args.locale == "" { content::default_locale() } else { args.locale };
+    q = q.where("locale", locale);
+  }
+  if content::has_draft_and_publish(t) { q = q.where("published_at", "is", null()); }
+  let src = q.first();
+  if src == () { fail("The entry to duplicate no longer exists"); }
+  let rec = #{};
+  for f in content::fields(t) { rec[f.name] = src[f.name]; }
+  for k in values.keys() { rec[k] = values[k]; }
+  let renamed = #{};
+  for f in content::fields(t) {
+    if f.kind != "uid" || f.name in values { continue; }
+    let v = src[f.name];
+    if v == () || v == "" { continue; }
+    let free = content::first_free_uid(table(t), t, f.name, locale, v, ());
+    if free != v { renamed[f.name] = free; }
+    rec[f.name] = free;
+  }
+  let doc = content::new_document_id();
+  rec.document_id = doc;
+  rec.locale = locale;
+  let id = table(t).insert(rec);
+  #{ document_id: doc, id: id, renamed: renamed }

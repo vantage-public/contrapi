@@ -5,7 +5,7 @@ datasource: contrapi
 title: "/products"
 columns:
   id: { type: int, flags: [id, auto] }
-  document_id: { type: string, flags: [mandatory], label: Document ID }
+  document_id: { type: string, label: Document ID }
   locale: { type: string }
   heading: { type: string, flags: [title, searchable] }
   sub_heading: { type: string, flags: [searchable], label: Sub heading }
@@ -16,8 +16,11 @@ columns:
   published_at: { type: timestamp, label: Published }
   created_at: { type: timestamp, label: Created }
   updated_at: { type: timestamp, label: Updated }
-  created_by_id: { type: string, references: { table: admin_user, kind: has_one, name: created_by }, label: Created by }
-  updated_by_id: { type: string, references: { table: admin_user, kind: has_one, name: updated_by }, label: Updated by }
+  created_by_id: { type: string, references: { table: admin_name, kind: has_one, name: created_by }, label: Created by }
+  updated_by_id: { type: string, references: { table: admin_name, kind: has_one, name: updated_by }, label: Updated by }
+  # Who created and last changed the row, for the edit view's Information box.
+  created_by.name: { type: string, label: Created by name }
+  updated_by.name: { type: string, label: Updated by name }
   locales:
     type: string
     label: Available in
@@ -31,3 +34,13 @@ columns:
     expr: 'sql::concat_ws(" ", [sql::ident("heading"), sql::ident("sub_heading"), sql::ident("featured_heading"), sql::ident("featured_sub_heading"), sql::ident("popular_heading"), sql::ident("popular_sub_heading"), sql::ident("document_id")])'
 references:
   translations: { table: product_page, kind: has_many, keys: { document_id: document_id } }
+# Every writer (web saves, actions, the desktop, scripts): ids, stamps and the field rules,
+# in lib/content.rhai (agents/chunks/02-edit-view/notes/save-and-create.md, validation.md).
+hook:
+  normalise: |
+    import "content" as content;
+    content::normalise("product_page", record, stored, op, session, now())
+  validate: |
+    import "content" as content;
+    let refusal = content::validate("product_page", table("product_page"), record, stored, op, session);
+    if refusal != () { throw refusal; }

@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The editable fields of a content type with their rules (lib/content.rhai `fields`), so the
+# web form shows `*`, counters, hints and defaults without a copy of the rules.
+kind: script
+label: Describe fields
+icon: ListChecks
+params:
+  type: { type: string, label: Content type }
+returns:
+  fields: { type: array }
+body: |
+  import "content" as content;
+  if !content::is_type(args.type) { fail("Unknown content type"); }
+  #{ fields: content::fields(args.type) }

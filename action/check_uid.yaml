@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Is a slug free? False when it is empty, malformed, or another document's draft in the locale
+# has it (the entry's own rows don't count).
+# Spec: agents/chunks/02-edit-view/notes/uid-slug.md
+kind: script
+label: Check slug
+icon: Check
+params:
+  type: { type: string, label: Content type }
+  field: { type: string, label: Field }
+  locale: { type: string, required: false, label: Locale }
+  value: { type: string, label: Value }
+  document_id: { type: string, required: false, label: Entry }
+returns:
+  available: { type: bool }
+body: |
+  import "content" as content;
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  let f = content::field_map(t)[args.field];
+  if f == () || f.kind != "uid" { fail("`" + args.field + "` is not a UID field"); }
+  let v = args.value;
+  if v == () || v == "" || !content::uid_well_formed(v) { return #{ available: false }; }
+  let locale = ();
+  if content::is_localized(t) {
+    locale = if args.locale == () || args.locale == "" { content::default_locale() } else { args.locale };
+  }
+  #{ available: !content::uid_taken(table(t), t, args.field, locale, v, args.document_id) }

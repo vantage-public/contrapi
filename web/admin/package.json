@@ -14,13 +14,19 @@
     "@ark-ui/react": "5.40.3",
     "@vantage-ui/client": "0.7.4",
     "lucide-react": "1.93.0",
+    "prismjs": "1.30.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "react-router": "7.18.4"
+    "react-router": "7.18.4",
+    "slate": "0.147.11",
+    "slate-dom": "0.147.10",
+    "slate-history": "0.147.11",
+    "slate-react": "0.147.11"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "6.9.1",
     "@testing-library/react": "16.3.3",
+    "@types/prismjs": "1.26.6",
     "@types/react": "18.3.31",
     "@types/react-dom": "18.3.7",
     "@vitejs/plugin-react": "5.2.0",

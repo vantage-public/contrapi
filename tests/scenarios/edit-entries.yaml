@@ -1,0 +1,491 @@
+# The edit view's writes (chunk 02): create, save, duplicate, slugs, and the field rules the
+# content tables' hooks hold for every writer.
+# Saving is a record write of the changed fields (the web's client draft, `$flash()`); here it
+# is the same table patch, made under the editor's session, so the hooks run as they do live.
+# The API entity's `writable:` list is not visible to scenario tests (checked over the API).
+# Actions: create_entry, clone_entry, generate_uid, check_uid (action/*.yaml).
+# Hooks: `hook:` on each content table, rules in lib/content.rhai.
+# Spec: agents/chunks/02-edit-view/notes/ (save-and-create, validation, uid-slug, duplicate,
+# keyboard-and-live).
+#
+# Fixture two-articles: Orbit (doc0a…) has en and fr, each a draft (ids 1, 3) and a published
+# row (ids 2, 4), slugs orbit / orbite; Launch (doc0b…) has en and fr drafts only (ids 5, 6),
+# slugs launch / lancement; logos Acme (doc0c…) and Birch (doc0d…), no locale, published.
+# Fixture admin-users: usr_tester and usr_sam, two editors.
+# Dates: the fixture's rows were last updated 2026-01-02 09:00; the scenarios run on 2026-02-01.
+fixtures: [two-articles, admin-users]
+vars:
+  orbit_en_draft: { record: article, id: 1 }
+  orbit_en_pub:   { record: article, id: 2 }
+  orbit_fr_draft: { record: article, id: 3 }
+  launch_en:      { record: article, id: 5 }
+  acme:           { record: logo, id: 1 }
+  orbit_rows:     { vista: article, where: { document_id: doc0aaaaaaaaaaaaaaaaaaaaa } }
+  launch_rows:    { vista: article, where: { document_id: doc0bbbbbbbbbbbbbbbbbbbbb } }
+  launch_en_rows: { vista: article, where: { document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en } }
+  eclipse_rows:   { vista: article, where: { document_id: doc0eeeeeeeeeeeeeeeeeeeee } }
+
+scenarios:
+  # ---------------------------------------------------------------- create
+  create-draft:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor creates an English article without a description (a draft may be incomplete)
+        do:
+          action: create_entry
+          args: { type: article, locale: en, values: { title: Hello Mars, slug: hello-mars } }
+        assert:
+          - result.document_id.len() == 24
+          - result.document_id == result.document_id.to_lower()
+          - table("article").where("document_id", result.document_id).count() == 1
+          - table("article").get(result.id).published_at == ()
+          - table("article").get(result.id).locale == "en"
+          - table("article").get(result.id).title == "Hello Mars"
+          - table("article").get(result.id).slug == "hello-mars"
+          - table("article").get(result.id).created_by_id == "usr_tester"
+          - table("article").get(result.id).updated_by_id == "usr_tester"
+          - table("article").get(result.id).created_at == date("2026-02-01T10:00:00Z")
+          - table("article").get(result.id).updated_at == date("2026-02-01T10:00:00Z")
+        what_if:
+          - create-title-too-long
+          - create-slug-taken
+          - create-slug-bad-characters
+          - create-default-locale
+          - create-unknown-field
+          - create-unknown-type
+          - create-logo
+          - create-global-draft
+
+  create-title-too-long:
+    steps:
+      - step: A 256-character title is refused by the hook and nothing is written
+        do: |
+          let t = "";
+          for i in 0..256 { t += "x"; }
+          actions.create_entry(#{ type: "article", locale: "en", values: #{ title: t } })
+        fails: "Title can have at most 255 characters (this has 256)"
+
+  create-slug-taken:
+    steps:
+      - step: A slug another English draft has is refused
+        do:
+          action: create_entry
+          args: { type: article, locale: en, values: { title: Orbit again, slug: orbit } }
+        fails: 'Slug "orbit" is already used by another article in English'
+
+  create-slug-bad-characters:
+    steps:
+      - step: A slug with a space and an exclamation mark is refused
+        do:
+          action: create_entry
+          args: { type: article, locale: en, values: { title: Hello, slug: "hello mars!" } }
+        fails: "Slug can only contain letters, digits and - _ . ~"
+
+  create-default-locale:
+    steps:
+      - step: Without a locale the entry is created in the default locale, English
+        do:
+          action: create_entry
+          args: { type: article, values: { title: Hello Venus } }
+        assert:
+          - table("article").get(result.id).locale == "en"
+
+  create-unknown-field:
+    steps:
+      - step: A client can't set the publication date (or any column outside the form)
+        do:
+          action: create_entry
+          args: { type: article, locale: en, values: { title: Sneaky, published_at: "2026-02-01T10:00:00Z" } }
+        fails: "Unknown field `published_at`"
+
+  create-unknown-type:
+    steps:
+      - step: A client names a table that isn't a content type
+        do:
+          action: create_entry
+          args: { type: admin_user, values: { name: Eve } }
+        fails: "Unknown content type"
+
+  create-logo:
+    steps:
+      - step: A type without draft & publish and without locales gets one published row, no locale
+        do:
+          action: create_entry
+          args: { type: logo, locale: en, values: { company: Zenith } }
+        assert:
+          - table("logo").where("document_id", result.document_id).count() == 1
+          - table("logo").get(result.id).locale == ()
+          - table("logo").get(result.id).published_at == date("2026-02-01T10:00:00Z")
+
+  create-global-draft:
+    steps:
+      - step: A single type with draft & publish starts as a draft row
+        do:
+          action: create_entry
+          args: { type: global, locale: en, values: { admin_title: Site } }
+        assert:
+          - table("global").get(result.id).published_at == ()
+
+  # ---------------------------------------------------------------- single types
+  single-type:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor saves /blog in English for the first time
+        do:
+          action: create_entry
+          args: { type: blog_page, locale: en, values: { heading: Blog } }
+        assert:
+          - table("blog_page").count() == 1
+          - table("blog_page").get(result.id).published_at == date("2026-02-01T10:00:00Z")
+        vars:
+          blog_en: { record: blog_page, from: result.id }
+      - step: The French /blog joins the same document
+        do:
+          action: create_entry
+          args: { type: blog_page, locale: fr, values: { heading: Le blog } }
+        assert:
+          - result.document_id == blog_en.document_id
+          - table("blog_page").count() == 2
+      - step: Creating the English /blog again is refused; it is opened and saved instead
+        do:
+          action: create_entry
+          args: { type: blog_page, locale: en, values: { heading: Blog 2 } }
+        fails: "already exists in English"
+
+  # ---------------------------------------------------------------- save (the client's $flash)
+  save-draft:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor changes the title of the published English Orbit; only its draft row changes
+        do: |
+          table("article").patch(1, #{ title: "Orbit, revised" })
+        assert:
+          - orbit_en_draft.title == "Orbit, revised"
+          - orbit_en_draft.published_at == ()
+          - orbit_en_draft.updated_at == date("2026-02-01T10:00:00Z")
+          - orbit_en_draft.updated_by_id == "usr_tester"
+          - orbit_en_draft.created_at == date("2026-01-01T09:00:00Z")
+          - orbit_en_pub.title == "Orbit"
+          - orbit_en_pub.updated_at == date("2026-01-02T09:00:00Z")
+          # the draft is now newer than the published row: the status reads Modified
+          - orbit_en_draft.updated_at > orbit_en_pub.updated_at
+          - orbit_fr_draft.title == "Orbite (brouillon)"
+          - orbit_rows.count() == 4
+        what_if: [save-nothing-changed, save-slug-taken, save-published-row, save-identity]
+      - step: Saving Launch, never published, keeps it a single draft row
+        clock: +5m
+        do: |
+          table("article").patch(5, #{ description: "Our first flight" })
+        assert:
+          - launch_en.description == "Our first flight"
+          - launch_en.published_at == ()
+          - launch_en.updated_at == date("2026-02-01T10:05:00Z")
+          - launch_en_rows.count() == 1
+
+  save-nothing-changed:
+    steps:
+      - step: Writing the value already stored doesn't move updated_at, so the entry doesn't turn Modified
+        do: |
+          table("article").patch(1, #{ title: "Orbit (draft)" })
+        assert:
+          - orbit_en_draft.updated_at == date("2026-01-02T09:00:00Z")
+          - orbit_en_draft.updated_at == orbit_en_pub.updated_at
+
+  save-slug-taken:
+    steps:
+      - step: Giving Launch the slug Orbit's English draft has is refused
+        do: |
+          table("article").patch(5, #{ slug: "orbit" })
+        fails: 'Slug "orbit" is already used by another article in English'
+
+  save-published-row:
+    steps:
+      - step: The published version can't be edited; only publishing (chunk 06) changes it
+        do: |
+          table("article").patch(2, #{ title: "Orbit, sneaky" })
+        fails: "The published version can't be edited"
+
+  save-identity:
+    steps:
+      - step: An entry's locale can't be changed by a save
+        do: |
+          table("article").patch(1, #{ locale: "fr" })
+        fails: "An entry's document and locale can't change"
+
+  save-stale-copy:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Tester and Sam open Launch; Tester saves a new title
+        do: |
+          table("article").patch(5, #{ title: "Launch day" })
+        assert:
+          - launch_en.title == "Launch day"
+          - launch_en.updated_by_id == "usr_tester"
+      - step: Sam, who changed only the description, saves; Tester's title survives
+        clock: +1m
+        as: { app: admin, user_id: usr_sam, user_name: Sam Second, role: editor }
+        do: |
+          table("article").patch(5, #{ description: "Countdown notes" })
+        assert:
+          - launch_en.title == "Launch day"
+          - launch_en.description == "Countdown notes"
+          - launch_en.updated_by_id == "usr_sam"
+          - launch_en.updated_at == date("2026-02-01T10:01:00Z")
+      - step: Sam also changes the title and saves after Tester; the later save wins
+        clock: +1m
+        as: { app: admin, user_id: usr_sam, user_name: Sam Second, role: editor }
+        do: |
+          table("article").patch(5, #{ title: "Launch day, final" })
+        assert:
+          - launch_en.title == "Launch day, final"
+          - launch_en.description == "Countdown notes"
+          - launch_en.updated_by_id == "usr_sam"
+          - launch_en_rows.count() == 1
+
+  # Authors change only the entries they created (lib/content.rhai may_change, as delete_entries).
+  author-edits-own:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ann, an author, saves her own Orbit draft
+        do: |
+          table("article").patch(1, #{ title: "Orbit by Ann" })
+        assert:
+          - orbit_en_draft.title == "Orbit by Ann"
+          - orbit_en_draft.updated_by_id == "usr_author0001"
+        what_if: [author-edits-others]
+
+  author-edits-others:
+    steps:
+      - step: Ann tries to save Ed's Launch; nothing changes
+        do: |
+          table("article").patch(5, #{ title: "Launch by Ann" })
+        fails: "You may only change your own entries"
+
+  save-logo:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Saving a logo (no draft & publish) updates its only row and its publication date
+        do: |
+          table("logo").patch(1, #{ company: "Acme Rockets" })
+        assert:
+          - acme.company == "Acme Rockets"
+          - acme.locale == ()
+          - acme.updated_at == date("2026-02-01T10:00:00Z")
+          - acme.published_at == date("2026-02-01T10:00:00Z")
+          - acme.updated_by_id == "usr_tester"
+          - table("logo").count() == 2
+
+  # ---------------------------------------------------------------- the hooks, for every writer
+  hook-guards:
+    session: desktop
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: A draft row with a 256-character title is refused, whoever writes it
+        do: |
+          let t = "";
+          for i in 0..256 { t += "x"; }
+          table("article").record().set(#{ document_id: "doc0eeeeeeeeeeeeeeeeeeeee", locale: "en", title: t }).flash()
+        fails: "Title can have at most 255 characters"
+      - step: A published row without a description is refused (what publishing hits in chunk 06)
+        do: |
+          table("article").record().set(#{ document_id: "doc0eeeeeeeeeeeeeeeeeeeee", locale: "en", title: "Eclipse", published_at: now() }).flash()
+        fails: "Description is required"
+      - step: The same entry as a draft without a description is accepted
+        do: |
+          table("article").record().set(#{ document_id: "doc0eeeeeeeeeeeeeeeeeeeee", locale: "en", title: "Eclipse", slug: "eclipse" }).flash()
+        assert:
+          - eclipse_rows.count() == 1
+      - step: A second English draft with the slug orbit is refused
+        do: |
+          table("article").record().set(#{ document_id: "doc0fffffffffffffffffffff", locale: "en", title: "Orbit 2", slug: "orbit" }).flash()
+        fails: 'Slug "orbit" is already used by another article in English'
+      - step: The slug orbit is free among the French drafts
+        do: |
+          table("article").record().set(#{ document_id: "doc0fffffffffffffffffffff", locale: "fr", title: "Orbit", slug: "orbit" }).flash()
+        assert:
+          - table("article").where("locale", "fr").where("slug", "orbit").count() == 1
+      - step: A slug with a space is refused
+        do: |
+          table("article").record().set(#{ document_id: "doc0ggggggggggggggggggggg", locale: "en", title: "Gap", slug: "big gap" }).flash()
+        fails: "Slug can only contain letters, digits and - _ . ~"
+      - step: Rich text that isn't a list of blocks is refused
+        do: |
+          table("article").record().set(#{ document_id: "doc0ggggggggggggggggggggg", locale: "en", title: "Gap", content: "[{\"children\": []}]" }).flash()
+        fails: "Content isn't valid rich text"
+      - step: Editing the published row without publishing is refused, on the desktop too
+        do: |
+          table("article").patch(2, #{ title: "Orbit, edited in place" })
+        fails: "The published version can't be edited"
+      - step: Publishing (a new published_at) may write the published row once the entry is complete
+        do: |
+          table("article").patch(2, #{ title: "Orbit", description: "To the stars", published_at: now() })
+        assert:
+          - orbit_en_pub.description == "To the stars"
+          - orbit_en_pub.published_at == date("2026-02-01T10:00:00Z")
+      - step: A row written without a document id gets a 24-character one
+        do: |
+          table("article").record().set(#{ locale: "en", title: "Nova" }).flash()
+        assert:
+          - table("article").get(result).document_id.len() == 24
+      - step: A logo written with a locale is stored without one (logos aren't translated)
+        do: |
+          table("logo").record().set(#{ document_id: "doc0hhhhhhhhhhhhhhhhhhhhh", locale: "en", company: "Halo", published_at: now() }).flash()
+        assert:
+          - table("logo").get(result).locale == ()
+
+  # ---------------------------------------------------------------- duplicate
+  duplicate:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor duplicates the English Launch; the copy is a new draft with a free slug
+        do:
+          action: clone_entry
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en }
+        assert:
+          - result.document_id != "doc0bbbbbbbbbbbbbbbbbbbbb"
+          - result.document_id.len() == 24
+          - result.renamed.slug == "launch-1"
+          # only the English draft is copied
+          - table("article").where("document_id", result.document_id).count() == 1
+          - table("article").get(result.id).locale == "en"
+          - table("article").get(result.id).published_at == ()
+          - table("article").get(result.id).title == "Launch"
+          - table("article").get(result.id).slug == "launch-1"
+          - table("article").get(result.id).created_by_id == "usr_tester"
+          - table("article").get(result.id).created_at == date("2026-02-01T10:00:00Z")
+          - launch_rows.count() == 2
+          - launch_en.slug == "launch"
+        what_if: [duplicate-taken-slug-override, duplicate-published-source, duplicate-logo, duplicate-missing, duplicate-a-copy]
+
+  duplicate-a-copy:
+    steps:
+      - step: Duplicating the copy counts on from its number (launch-1 → launch-2), it doesn't stack (launch-1-1)
+        do: |
+          let copy = actions.clone_entry(#{ type: "article", document_id: "doc0bbbbbbbbbbbbbbbbbbbbb", locale: "en" });
+          actions.clone_entry(#{ type: "article", document_id: copy.document_id, locale: "en" })
+        assert:
+          - result.renamed.slug == "launch-2"
+          - table("article").get(result.id).slug == "launch-2"
+
+  duplicate-taken-slug-override:
+    steps:
+      - step: A slug given for the copy that another draft has is refused
+        do:
+          action: clone_entry
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en, values: { slug: orbit } }
+        fails: 'Slug "orbit" is already used by another article in English'
+
+  duplicate-published-source:
+    steps:
+      - step: Duplicating the published Orbit copies its draft and makes a draft
+        do:
+          action: clone_entry
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en }
+        assert:
+          - table("article").where("document_id", result.document_id).count() == 1
+          - table("article").get(result.id).title == "Orbit (draft)"
+          - table("article").get(result.id).slug == "orbit-1"
+          - table("article").get(result.id).published_at == ()
+
+  duplicate-logo:
+    steps:
+      - step: Duplicating a logo gives a new published logo without a locale
+        do:
+          action: clone_entry
+          args: { type: logo, document_id: doc0ccccccccccccccccccccc }
+        assert:
+          - table("logo").count() == 3
+          - table("logo").get(result.id).company == "Acme"
+          - table("logo").get(result.id).locale == ()
+          - table("logo").get(result.id).published_at == date("2026-02-01T10:00:00Z")
+
+  duplicate-missing:
+    steps:
+      - step: The entry to duplicate was deleted meanwhile
+        do:
+          action: clone_entry
+          args: { type: article, document_id: doc0zzzzzzzzzzzzzzzzzzzzz, locale: en }
+        fails: "The entry to duplicate no longer exists"
+
+  # ---------------------------------------------------------------- slugs
+  uid:
+    session: desktop
+    steps:
+      - step: A slug from a title with a colon and a camel-case word
+        do:
+          action: generate_uid
+          args: { type: article, field: slug, locale: en, values: { title: "Case Study: How AstroContent Launched" } }
+        assert:
+          - result.value == "case-study-how-astro-content-launched"
+      - step: Accents become plain letters and the dot in Next.js a dash
+        do:
+          action: generate_uid
+          args: { type: article, field: slug, locale: fr, values: { title: Pas un guide pour intégrer Strapi avec Next.js } }
+        assert:
+          - result.value == "pas-un-guide-pour-integrer-strapi-avec-next-js"
+      - step: A slug another English draft has gets the next free number
+        do:
+          action: generate_uid
+          args: { type: article, field: slug, locale: en, values: { title: Orbit } }
+        assert:
+          - result.value == "orbit-1"
+      - step: The same slug is free in French (orbite doesn't count)
+        do:
+          action: generate_uid
+          args: { type: article, field: slug, locale: fr, values: { title: Orbit } }
+        assert:
+          - result.value == "orbit"
+      - step: Orbit's own draft doesn't block its own slug
+        do:
+          action: generate_uid
+          args: { type: article, field: slug, locale: en, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, values: { title: Orbit } }
+        assert:
+          - result.value == "orbit"
+      - step: An empty title falls back to the type's name
+        do:
+          action: generate_uid
+          args: { type: article, field: slug, locale: en, values: { title: "" } }
+        assert:
+          - result.value == "article"
+      - step: A page's slug has no target and starts from its default
+        do:
+          action: generate_uid
+          args: { type: page, field: slug, locale: en, values: {} }
+        assert:
+          - result.value == "slug"
+      - step: orbit isn't available in English
+        do:
+          action: check_uid
+          args: { type: article, field: slug, locale: en, value: orbit }
+        assert:
+          - result.available == false
+      - step: orbit is available to Orbit itself
+        do:
+          action: check_uid
+          args: { type: article, field: slug, locale: en, value: orbit, document_id: doc0aaaaaaaaaaaaaaaaaaaaa }
+        assert:
+          - result.available
+      - step: A malformed slug is never available
+        do:
+          action: check_uid
+          args: { type: article, field: slug, locale: en, value: "orbit two" }
+        assert:
+          - result.available == false
+      - step: A title ending in a number that is taken counts on rather than stacking (orbit-1 free here, so it stays)
+        do:
+          action: generate_uid
+          args: { type: article, field: slug, locale: en, values: { title: Orbit 1 } }
+        assert:
+          - result.value == "orbit-1"
+      - step: Only UID fields can be generated
+        do:
+          action: generate_uid
+          args: { type: article, field: title, locale: en, values: { title: Orbit } }
+        fails: "is not a UID field"

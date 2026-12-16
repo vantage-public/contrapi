@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The name of each admin user, and nothing else: what an entry's "Created by" / "Updated by"
+# shows. A query table over admin_user, because admin_user is the session identity table and
+# only the session built-ins may read it; this one exposes no email, role or password hash.
+# Spec: agents/chunks/02-edit-view/notes/edit-form.md (Information box).
+datasource: contrapi
+title: Admin name
+id_column: id
+columns:
+  id: { type: string, flags: [id] }
+  name: { type: string, flags: [title] }
+postgres:
+  rhai: |
+    sql::select().from("admin_user").field("id").field("name")
