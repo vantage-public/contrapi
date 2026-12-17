@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# What this person may do on a release page (chunk 14): `manage` (edit, delete, add and remove
+# entries: may publish in some language) and `publish` (Publish: may publish every entry's
+# language). The web shows its buttons from this answer (09: an API row action's `when:` can't read
+# the session, FEEDBACK.md); the actions check the same in their bodies. `locales` lists the
+# entries' languages the caller may not publish, for the disabled Publish's reason.
+# Spec: agents/chunks/14-releases/notes/rights.md ("Where it goes")
+kind: script
+label: Release rights
+icon: ShieldCheck
+params:
+  release_id: { type: int, required: false, label: Release }
+returns:
+  manage: { type: bool }
+  publish: { type: bool }
+  refusal: { type: string, required: false }
+body: |
+  import "content" as content;
+  import "release" as release;
+  let desktop = session.is_desktop();
+  let manage = desktop || content::may_publish(session);
+  if !manage { return #{ manage: false, publish: false, refusal: "You may not publish entries" }; }
+  if args.release_id == () || desktop { return #{ manage: true, publish: true }; }
+  let lh = #{ locale: table("locale") };
+  let seen = #{};
+  for a in table("release_action").where("release_id", args.release_id).list() {
+    let key = if a.locale == () { "" } else { a.locale };
+    if key in seen { continue; }
+    seen[key] = true;
+    let refusal = release::locale_refusal(lh, session, a.locale);
+    if refusal != () { return #{ manage: true, publish: false, refusal: refusal }; }
+  }
+  #{ manage: true, publish: true }

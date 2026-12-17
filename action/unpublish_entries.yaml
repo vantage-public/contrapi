@@ -71,19 +71,12 @@ body: |
       if draft != () { content::restore_draft(h, t, draft, pub, user_id); }
     }
   }
-  // Collect each published row's trees while the row exists, delete the rows, then the trees
-  // (children first; the component hooks allow it once the entry row is gone).
-  let tree = [];
-  for pub in published { tree += content::component_tree(h, t, pub.id); }
-  for pub in published { table(t).delete(pub.id); }
-  content::delete_tree(h, tree);
-  // Chunk 13: one version per document × locale (event unpublished, status draft), of the draft
-  // as it is now (replaced or not), inside this transaction.
+  // Chunk 14: the writes of each unpublish are lib/content.rhai unpublish_version's (shared with
+  // release_publish): the published row, then its trees, then a version of the draft as it is now
+  // (event unpublished, status draft; chunk 13), inside this transaction.
   h.history_version = table("history_version");
   let history = #{ author: content::version_author(session, desktop), days: app.history_retention_days,
                    now: now(), restored_from: () };
-  for pub in published {
-    let draft = content::draft_row(h[t], t, pub.document_id, pub.locale);
-    if draft != () { content::write_snapshot(h, t, draft, "unpublished", history); }
-  }
-  #{ unpublished: published.len(), components: tree.len() }
+  let components = 0;
+  for pub in published { components += content::unpublish_version(h, t, pub.document_id, pub.locale, history); }
+  #{ unpublished: published.len(), components: components }

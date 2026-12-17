@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Switch an entry of a planned release between Publish and Unpublish (chunk 14): the release
+# page's Publish / Unpublish toggle. Readiness follows on the next read (an unpublish is always
+# ready). Rights as remove_from_release. One write.
+# Spec: agents/chunks/14-releases/notes/entries.md
+kind: script
+label: Publish or unpublish
+icon: ArrowLeftRight
+params:
+  action_id: { type: int, label: Release entry }
+  action_type: { type: string, label: Publish or unpublish }
+returns:
+  type: { type: string }
+body: |
+  import "content" as content;
+  import "release" as release;
+  let a = table("release_action").get(args.action_id);
+  if a == () { fail("This entry is no longer in the release"); }
+  let kind = args.action_type;
+  if kind != "publish" && kind != "unpublish" { fail("Pick Publish or Unpublish"); }
+  if !session.is_desktop() {
+    if !content::may_publish(session) { fail("You may not publish entries"); }
+    let refusal = release::locale_refusal(#{ locale: table("locale") }, session, a.locale);
+    if refusal != () { fail(refusal); }
+  }
+  let rel = table("release").get(a.release_id);
+  if rel != () && rel.state != "planned" { fail("This release has already run"); }
+  if a.type != kind { table("release_action").patch(a.id, #{ type: kind }); }
+  #{ type: kind }

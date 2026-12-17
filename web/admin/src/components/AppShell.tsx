@@ -1,6 +1,8 @@
 import { Tooltip } from "@ark-ui/react/tooltip";
 import { Portal } from "@ark-ui/react/portal";
-import { FileText, House, Image, LogOut, PenLine, Search, type LucideIcon } from "lucide-react";
+import { FileText, House, Image, LogOut, PackageCheck, PenLine, Search, type LucideIcon } from "lucide-react";
+import { mayPublish, usePerson } from "../person";
+import { releasesPath } from "../releases";
 import type { ReactNode } from "react";
 import { NavLink, Outlet } from "react-router";
 import { useConnection } from "@vantage-ui/client/react";
@@ -23,6 +25,7 @@ const base = "flex h-9 w-9 items-center justify-center rounded-md transition-col
 export function AppShell() {
   const db = useDb();
   const { principal } = useConnection();
+  const person = usePerson();
   const signedIn = principal !== null && principal !== "dev" && principal !== "anonymous";
 
   async function signOut() {
@@ -40,6 +43,9 @@ export function AppShell() {
         {RAIL.map((item) => (
           <RailLink key={item.to} item={item} />
         ))}
+        {/* Chunk 14: Releases, for people who may publish in some language (authors see their
+            entries' releases in the edit view only, Q1). */}
+        {mayPublish(person) && <RailLink item={{ to: releasesPath, label: "Releases", icon: PackageCheck }} />}
         <Tip label="Search (⌘K)">
           <button type="button" aria-label="Search (⌘K)" onClick={openPalette} className={`${base} text-neutral-500 hover:bg-neutral-100`}>
             <Search size={18} />

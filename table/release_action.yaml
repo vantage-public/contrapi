@@ -1,0 +1,89 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One entry of a release (chunk 14): publish or unpublish one document in one locale (NULL on types
+# without locales), of a draft & publish type. An entry may be in several releases, once in each.
+# `entry_title` is the entry's label when added, refreshed by the run, so a frozen release still
+# names an entry deleted since. `outcome` and `reason` are written by the run; NULL while planned.
+# Rules in lib/release.rhai: no duplicate in a release, a draft & publish type, the locale rules,
+# at most 100 entries, nothing changes once the release has run (the desktop admin passes).
+# Spec: agents/chunks/14-releases/notes/model.md, entries.md
+datasource: contrapi
+title: Release entry
+columns:
+  id: { type: int, flags: [id, auto] }
+  release_id: { type: int, flags: [mandatory], references: { table: release, kind: has_one, name: release }, label: Release }
+  release.name: { type: string, label: Release name }
+  type:
+    type: string
+    enum: [publish, unpublish]
+    flags: [mandatory]
+    default: publish
+    label: Action
+  entry_type: { type: string, flags: [mandatory], label: Content type }
+  document_id: { type: string, flags: [mandatory, searchable], label: Document ID }
+  locale: { type: string, label: Locale }
+  entry_title: { type: string, flags: [title, searchable], label: Entry }
+  outcome:
+    type: string
+    enum: [published, unpublished, skipped_invalid, skipped_held, skipped_error, skipped_missed, skipped_not_allowed]
+    label: Outcome
+  reason: { type: string, label: Reason }
+  created_at: { type: timestamp, label: Added }
+  created_by_id: { type: string, references: { table: admin_name, kind: has_one, name: created_by }, label: Added by }
+postgres:
+  listen: [release_action, release]
+hook:
+  normalise: |
+    if op == "insert" {
+      if record.created_at == () { record.created_at = now(); }
+      if session != () && session.user_id != () && record.created_by_id == () { record.created_by_id = session.user_id; }
+    }
+    if record.locale == "" { record.locale = (); }
+    record
+  validate: |
+    import "release" as release;
+    let h = #{ release: table("release"), release_action: table("release_action"), locale: table("locale") };
+    let refusal = release::action_validate(h, record, stored, op, session);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "release" as release;
+    let refusal = release::action_delete_refusal(#{ release: table("release") }, row, session);
+    if refusal != () { throw refusal; }
+# Who reads and changes release entries (chunk 14, rights.md). This table's own rule on `locale`
+# replaces the editorial rule's script here (datasource/contrapi.yaml): `locale` means the entry's
+# language, but the rights are publishing's, not writing's. Whoever may publish in some language
+# reads every entry of every release and adds, switches or removes entries in the languages they
+# may publish (09's may_publish_locale: Super Admin any; Editor and Reviewer within their
+# languages, all when they have none; a Translator only theirs, never one without a locale).
+# Anyone else reads none (authors see their own entries' releases through entry_release, Q1) and
+# changes none. The desktop's own session skips the rule.
+invariants:
+  locale:
+    script: |
+      let roles = session.roles;
+      let mine = session.locales;
+      let admin = roles.contains("super_admin");
+      let publisher = roles.contains("editor") || roles.contains("reviewer");
+      let translator = roles.contains("translator") && mine.len() > 0;
+      if !(admin || publisher || translator) {
+        table.where("release_id", 0);
+        table.before_insert(|record| throw "You may not manage releases");
+        table.before_update(|record, stored| throw "You may not manage releases");
+        table.before_delete(|id, row| throw "You may not manage releases");
+      } else if !admin {
+        let may = |row| {
+          if publisher && (row.locale == () || mine.len() == 0 || mine.contains(row.locale)) { return true; }
+          if translator && row.locale != () && mine.contains(row.locale) { return true; }
+          false
+        };
+        let why = |row| if row.locale == () { "You may not publish entries" } else { `You may not publish entries in ${row.locale}` };
+        table.before_save(|record, stored| {
+          if !may.call(record) { throw why.call(record); }
+          if stored != () && !may.call(stored) { throw why.call(stored); }
+        });
+        table.before_delete(|id, row| { if !may.call(row) { throw why.call(row); } });
+      }
+    exceptions:
+      # An author deleting their own entry (delete_entries, under the editorial rule's author
+      # exception) removes it from planned releases (entries.md). The body is the boundary
+      # (content::delete_scope) and deletes only the deleted entry's planned release entries.
+      - { type: action, name: delete_entries, when: 'session.roles.contains("author")' }

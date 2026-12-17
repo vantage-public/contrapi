@@ -18,6 +18,8 @@ import { Home } from "./pages/Home";
 import { ReviewQueue } from "./pages/ReviewQueue";
 import { HistoryPage } from "./pages/HistoryPage";
 import { PersonProvider } from "./person";
+import { ReleasesPage } from "./pages/ReleasesPage";
+import { ReleaseDetail } from "./pages/ReleaseDetail";
 // Built from src/tailwind.css by the Tailwind CLI (see README note in tailwind.css).
 import "./tailwind.gen.css";
 
@@ -50,6 +52,9 @@ const router = createBrowserRouter([
           { path: "single-types/:type/history", element: <HistoryPage /> },
         ],
       },
+      // Releases (chunk 14): the Planned / Done list and one release, Strapi's routes.
+      { path: "/plugins/content-releases", element: <ReleasesPage /> },
+      { path: "/plugins/content-releases/:releaseId", element: <ReleaseDetail /> },
       // The edit view's components with sample data, every state (no server rows).
       { path: "/gallery", element: <Gallery /> },
       { path: "*", element: <Navigate to="/" replace /> },

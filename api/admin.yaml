@@ -424,6 +424,35 @@ entities:
       columns: [entry_type, document_id, locale, status, event, taken_at, author_id, author_name, changed_fields, restored_from, expires_at]
       filter: [entry_type, document_id, locale, author_id]
       default_sort: -taken_at
+  # Chunk 14: releases, read-only for clients (every write goes through the release actions
+  # below). The table rules (table/release.yaml, release_action.yaml) show them to whoever may
+  # publish in some language; authors read none, and see their own entries' planned releases
+  # through entry_releases (Q1). Readiness isn't stored: check_release and release_readiness
+  # work it out when the page asks. Spec: agents/chunks/14-releases/notes/screens.md
+  - name: releases
+    observe: release
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [name, state, release_mode, released_at, published_count, unpublished_count, skipped_count, entry_count, created_at, updated_at, created_by_id, created_by.name]
+      filter: [state, release_mode]
+      default_sort: -updated_at
+  - name: release_actions
+    observe: release_action
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [release_id, type, entry_type, document_id, locale, entry_title, outcome, reason, created_at]
+      filter: [release_id, entry_type, document_id, locale, outcome, type]
+      default_sort: created_at
+  # The planned releases an entry is in: the edit view's Releases box, the list's "To be
+  # released in" column and the Add to release dialog. The editorial rule narrows it for pure
+  # authors to their own entries.
+  - name: entry_releases
+    observe: entry_release
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [release_id, release_name, type, entry_type, document_id, locale]
+      filter: [entry_type, document_id, locale, release_id]
+      default_sort: release_name
 
 # delete_entries: the list's row and bulk delete for every content type (the type is checked
 # against lib/content.rhai inside the action).
@@ -447,11 +476,17 @@ entities:
 # Chunk 13: snapshot_version (the edit view after each Save, rate-limited), restore_version and
 # version_preview (the History page). record_history_baseline and purge_expired_history are
 # desktop only and not listed.
+# Chunk 14: releases. save_release, delete_release (manage), add_to_release, remove_from_release,
+# set_release_action_type (entries, per language), release_publish (the run), release_from_skipped;
+# check_release and release_readiness (readiness, read-time) and release_rights (which buttons).
+# Every one checks the caller's rights in its body (rights.md).
 actions: [sign_in, sign_out, me, record_actions, delete_entries, check_delete, create_entry, clone_entry, generate_uid, check_uid, describe_fields,
           publish_entries, unpublish_entries, discard_draft, check_publish,
           create_translation, save_filled_translation, mark_translated, translation_diff,
           move_stage, assign_entry, review_options, assignee_options,
-          snapshot_version, restore_version, version_preview]
+          snapshot_version, restore_version, version_preview,
+          save_release, delete_release, add_to_release, remove_from_release, set_release_action_type,
+          release_publish, check_release, release_readiness, release_rights, release_from_skipped]
 
 auth:
   local: session

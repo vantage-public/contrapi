@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Delete a planned release with its entries (chunk 14; the release page's menu, "Are you sure you
+# want to delete this release?"). A release that ran stays as a record (the hooks refuse it; the
+# desktop admin may delete it from the desktop page). Whoever may publish every entry's language.
+# Spec: agents/chunks/14-releases/notes/screens.md §2, rights.md
+kind: script
+label: Delete release
+icon: Trash2
+# atomic: the release and its entries go together; a half-done delete would leave entries of a
+# release that no longer exists.
+atomic: true
+params:
+  release_id: { type: int, label: Release }
+returns:
+  deleted: { type: int }
+body: |
+  import "content" as content;
+  import "release" as release;
+  let desktop = session.is_desktop();
+  if !desktop && !content::may_publish(session) { fail("You may not manage releases"); }
+  let rel = table("release").get(args.release_id);
+  if rel == () { fail("This release no longer exists"); }
+  if rel.state != "planned" && !desktop { fail("This release has already run and stays as a record"); }
+  let actions = table("release_action").where("release_id", rel.id).list();
+  if !desktop {
+    let lh = #{ locale: table("locale") };
+    for a in actions {
+      let refusal = release::locale_refusal(lh, session, a.locale);
+      if refusal != () { fail(refusal); }
+    }
+  }
+  for a in actions { table("release_action").delete(a.id); }
+  table("release").delete(rel.id);
+  #{ deleted: actions.len() }

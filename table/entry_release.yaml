@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The planned releases an entry is in (chunk 14): one row per entry of a planned release, with the
+# release's name. Feeds the edit view's Releases box and the list's "To be released in" column
+# with one query for the entries on screen, and the Add to release dialog (the releases that
+# already hold the entry). Read-only. `created_by_id` is the entry's creator (its draft row's), so
+# the editorial rule (datasource/contrapi.yaml, keyed on `locale`) shows a pure author only their
+# own entries' releases (Q1), as it does for the entries themselves.
+# Spec: agents/chunks/14-releases/notes/model.md ("entry_release"), screens.md §4-6
+datasource: contrapi
+title: Entry in a release
+id_column: action_id
+columns:
+  action_id: { type: int, flags: [id], label: Release entry }
+  release_id: { type: int, label: Release }
+  release_name: { type: string, flags: [title], label: Release name }
+  type: { type: string, enum: [publish, unpublish], label: Action }
+  entry_type: { type: string, label: Content type }
+  document_id: { type: string, label: Document ID }
+  locale: { type: string, label: Locale }
+  created_by_id: { type: string, label: Entry created by }
+postgres:
+  listen: [release, release_action]
+  rhai: |
+    sql::select().from_as("release_action", "a")
+      .left_join("release", "r", sql::expr("r.id = a.release_id"))
+      .left_join("content_entry", "e", sql::expr("e.type = a.entry_type AND e.document_id = a.document_id" +
+        " AND e.locale IS NOT DISTINCT FROM a.locale AND e.published_at IS NULL"))
+      .where(sql::expr("r.state = 'planned'"))
+      .expression(sql::expr("a.id").alias("action_id"))
+      .expression(sql::expr("a.release_id").alias("release_id"))
+      .expression(sql::expr("r.name").alias("release_name"))
+      .expression(sql::expr("a.type").alias("type"))
+      .expression(sql::expr("a.entry_type").alias("entry_type"))
+      .expression(sql::expr("a.document_id").alias("document_id"))
+      .expression(sql::expr("a.locale").alias("locale"))
+      .expression(sql::expr("e.created_by_id").alias("created_by_id"))

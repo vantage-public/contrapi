@@ -1,0 +1,97 @@
+# tests/access/release_action.yaml (chunk 14): the entries of releases. The table's own rule on
+# `locale` (table/release_action.yaml) replaces the editorial rule here: whoever may publish in
+# some language reads every entry and adds, switches or removes entries only in the languages they
+# may publish (09's may_publish_locale: Super Admin any; Editor and Reviewer within their
+# languages; a Translator only theirs); anyone else reads and writes none. The hook refuses
+# duplicates and changes to a release that ran. Clients write only through the release actions.
+# Demo data: Launch day (release 2, planned) holds the English plan ysf6c3nbf9n2ik07vr572kve (Pro
+# Rocket); Lancement FR holds the French article p6khbwj0s2g1y8xgtl8rpsys; "Desktop check" ran.
+# Spec: agents/chunks/14-releases/notes/rights.md, entries.md
+app: admin
+table: release_action
+cases:
+  - name: an editor lists every release entry
+    as: staff.editor
+    list: { count: { min: 3 } }
+  - name: a French translator lists every release entry
+    as: staff.translator
+    list: { count: { min: 3 } }
+  - name: a reviewer lists every release entry
+    as: staff.reviewer
+    list: { count: { min: 3 } }
+  - name: a pure author lists no release entry
+    as: staff.author
+    list: { count: 0 }
+  - name: nobody with no role lists any
+    as: odd.no_roles
+    list: { count: 0 }
+  - name: a pure author can't read Launch day's plan
+    as: staff.author
+    record: { document_id: ysf6c3nbf9n2ik07vr572kve, locale: en, release_id: 2 }
+    read: { visible: false }
+  - name: a reviewer switches an English entry to Unpublish
+    as: staff.reviewer
+    record: { document_id: ysf6c3nbf9n2ik07vr572kve, locale: en, release_id: 2 }
+    patch: { type: unpublish }
+    expect: allowed
+  - name: a French translator can't switch an English entry
+    as: staff.translator
+    record: { document_id: ysf6c3nbf9n2ik07vr572kve, locale: en, release_id: 2 }
+    patch: { type: unpublish }
+    expect: { refused: You may not publish entries in en }
+  - name: a French translator switches a French entry
+    as: staff.translator
+    record: { document_id: p6khbwj0s2g1y8xgtl8rpsys, locale: fr }
+    patch: { type: unpublish }
+    expect: allowed
+  - name: an English-only editor can't switch a French entry
+    as: odd.editor_en
+    record: { document_id: p6khbwj0s2g1y8xgtl8rpsys, locale: fr }
+    patch: { type: unpublish }
+    expect: refused
+  - name: a pure author can't switch an entry
+    as: staff.author
+    record: { document_id: ysf6c3nbf9n2ik07vr572kve, locale: en, release_id: 2 }
+    patch: { type: unpublish }
+    expect: refused
+  - name: a French translator removes a French entry
+    as: staff.translator
+    record: { document_id: p6khbwj0s2g1y8xgtl8rpsys, locale: fr }
+    delete: true
+    expect: allowed
+  - name: a French translator can't remove an English entry
+    as: staff.translator
+    record: { document_id: ysf6c3nbf9n2ik07vr572kve, locale: en, release_id: 2 }
+    delete: true
+    expect: refused
+  # Release 2 is Launch day (planned) in the demo data.
+  - name: a French translator adds a French entry
+    as: staff.translator
+    insert: { release_id: 2, type: publish, entry_type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: fr, entry_title: Pas un guide }
+    expect: allowed
+  - name: a French translator can't add an English entry
+    as: staff.translator
+    insert: { release_id: 2, type: publish, entry_type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en, entry_title: Not a Guide }
+    expect: refused
+  - name: a pure author can't add an entry
+    as: staff.author
+    insert: { release_id: 2, type: publish, entry_type: article, document_id: p6khbwj0s2g1y8xgtl8rpsys, locale: en, entry_title: Reasons }
+    expect: refused
+  - name: an editor can't add an entry twice
+    as: staff.editor
+    insert: { release_id: 2, type: unpublish, entry_type: plan, document_id: ysf6c3nbf9n2ik07vr572kve, locale: en, entry_title: Pro Rocket }
+    expect: { refused: This entry is already in the release }
+  - name: an editor can't add a type without draft & publish
+    as: staff.editor
+    insert: { release_id: 2, type: publish, entry_type: category, document_id: anything, locale: en, entry_title: A category }
+    expect: { refused: has no draft & publish }
+  - name: an editor can't change an entry of a release that ran
+    as: staff.editor
+    record: { entry_title: Enterprise Shuttle, outcome: published }
+    patch: { type: unpublish }
+    expect: { refused: This release has already run }
+  - name: an editor can't remove an entry of a release that ran
+    as: staff.editor
+    record: { entry_title: Enterprise Shuttle, outcome: published }
+    delete: true
+    expect: { refused: This release has already run }

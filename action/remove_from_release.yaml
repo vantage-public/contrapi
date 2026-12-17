@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Remove an entry from a planned release (chunk 14): the release page's row menu and the edit
+# view's Releases box. Only while the release is planned; only in a language the caller may
+# publish (rights.md). One delete.
+# Spec: agents/chunks/14-releases/notes/entries.md
+kind: script
+label: Remove from release
+icon: CircleMinus
+params:
+  action_id: { type: int, label: Release entry }
+returns:
+  removed: { type: int }
+body: |
+  import "content" as content;
+  import "release" as release;
+  let a = table("release_action").get(args.action_id);
+  if a == () { fail("This entry is no longer in the release"); }
+  if !session.is_desktop() {
+    if !content::may_publish(session) { fail("You may not publish entries"); }
+    let refusal = release::locale_refusal(#{ locale: table("locale") }, session, a.locale);
+    if refusal != () { fail(refusal); }
+  }
+  let rel = table("release").get(a.release_id);
+  if rel != () && rel.state != "planned" { fail("This release has already run"); }
+  table("release_action").delete(a.id);
+  #{ removed: 1 }

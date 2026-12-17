@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# A release's readiness, worked out now from the current drafts (chunk 14): for each entry whether
+# it is ready and, if not, its first problem as a sentence (a publish's draft through
+# content::publish_problem and, off the desktop, the stage required to publish (chunk 12); an
+# unpublish is always ready; an entry deleted since is "This entry no longer exists"); then the
+# release's readiness (empty / ready / blocked, Strapi's rule per release mode). For a release that
+# already ran it returns the stored outcomes instead. Writes nothing; whoever may read the release.
+# Spec: agents/chunks/14-releases/notes/model.md ("Read-time readiness")
+kind: script
+label: Check release
+icon: ListChecks
+params:
+  release_id: { type: int, label: Release }
+returns:
+  state: { type: string }
+  readiness: { type: string }
+  total: { type: int }
+  ready: { type: int }
+  entries: { type: array }
+body: |
+  import "content" as content;
+  import "release" as release;
+  let rel = table("release").get(args.release_id);
+  if rel == () { fail("This release no longer exists"); }
+  let desktop = session.is_desktop();
+  let h = #{};
+  for k in release::release_tables() { h[k] = table(k); }
+  let entries = [];
+  let ready = 0;
+  for a in table("release_action").where("release_id", rel.id).sort("id", "asc").list() {
+    let t = a.entry_type;
+    let e = #{ action_id: a.id, type: a.type, entry_type: t, document_id: a.document_id, locale: a.locale,
+               title: a.entry_title, outcome: a.outcome, reason: a.reason, status: (), ready: false, problem: (), gone: false };
+    if rel.state == "planned" {
+      let s = release::entry_state(h, a, desktop);
+      e.ready = s.ready;
+      e.problem = s.problem;
+      e.gone = s.gone;
+      if s.draft != () {
+        e.title = content::entry_label(t, s.draft);
+        e.status = s.draft.status;
+      }
+    } else {
+      e.ready = a.outcome == "published" || a.outcome == "unpublished";
+      e.gone = content::is_type(t) && content::draft_row(h[t], t, a.document_id, a.locale) == ();
+    }
+    if e.ready { ready += 1; }
+    entries.push(e);
+  }
+  let readiness = if rel.state == "planned" { release::readiness(rel.release_mode, entries.len(), ready) } else { rel.state };
+  #{ state: rel.state, readiness: readiness, total: entries.len(), ready: ready, entries: entries }

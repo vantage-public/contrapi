@@ -9,6 +9,7 @@
 # through. The published row's updated_by is who published ("Published … by", ours).
 # Chunk 13: each published document × locale gets a history version (event published) of its
 # draft, written in the same transaction (lib/content.rhai write_snapshot).
+# Chunk 14: the writes are lib/content.rhai publish_draft, which release_publish runs too.
 # Relations (chunk 03, paused) will copy the draft's link rows between the tree copy and the
 # closing patch, and the link tables' hooks get the same "open for publishing" rule.
 # Spec: agents/chunks/06-draft-publish/notes/publish.md, bulk.md,
@@ -85,30 +86,7 @@ body: |
   h.history_version = table("history_version");
   let history = #{ author: content::version_author(session, desktop), days: app.history_retention_days,
                    now: now(), restored_from: () };
+  // The writes of each publish are lib/content.rhai publish_draft's (shared with release_publish).
   let components = 0;
-  for draft in drafts {
-    let rec = #{};
-    for f in content::fields(t) { rec[f.name] = draft[f.name]; }
-    rec.updated_at = draft.updated_at;
-    rec.published_at = now();
-    rec.publishing = true;
-    if user_id != () { rec.updated_by_id = user_id; }
-    let pub = content::published_row(h[t], t, draft.document_id, draft.locale);
-    let pub_id = ();
-    if pub == () {
-      rec.document_id = draft.document_id;
-      rec.locale = draft.locale;
-      rec.created_at = draft.created_at;
-      rec.created_by_id = draft.created_by_id;
-      pub_id = table(t).insert(rec);
-    } else {
-      pub_id = pub.id;
-      table(t).patch(pub_id, rec);
-      // The old published trees go (the row is open, so the component hooks let it through).
-      content::delete_tree(h, content::component_tree(h, t, pub_id));
-    }
-    components += content::copy_tree(h, t, draft.id, pub_id, true);
-    table(t).patch(pub_id, #{ publishing: false });
-    content::write_snapshot(h, t, draft, "published", history);
-  }
+  for draft in drafts { components += content::publish_draft(h, t, draft, user_id, history); }
   #{ published: drafts.len(), components: components }

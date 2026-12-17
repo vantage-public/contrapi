@@ -1,0 +1,200 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Publish a release now, by hand (chunk 14; scheduling is postponed). Every entry is checked
+# first, writing nothing: a blocked release is refused with its first entry's problem ("Launch
+# (English (en)): Description is required"). Then, in run order (lib/release.rhai run_order):
+#   - "Require every entry to be ready" (all_or_nothing): one transaction for every entry. If any
+#     write fails (a rule the check couldn't foresee), everything rolls back; the release freezes
+#     as failed, the entry being written gets skipped_error with the reason, the others
+#     skipped_held, and the answer says "Nothing was released: …".
+#   - "Release all ready entries" (allow_partial): entries not ready are skipped (skipped_invalid,
+#     with their problem); each ready entry publishes in its own transaction (a failure skips only
+#     it); done, partial, or failed when nothing went out.
+# Each entry is written by lib/content.rhai publish_draft / unpublish_version, the same writes as
+# publish_entries / unpublish_entries: the stage required to publish (chunk 12) is checked, and
+# each published or unpublished entry gets its history version (chunk 13). Rights as publishing
+# by hand (09): the caller must be allowed to publish every entry's language, or nothing runs.
+# One run at a time: the run locks the release row, re-reads it and raises `epoch`; a second run
+# of the same release waits for the first, then finds it ran ("This release has already run").
+# The desktop admin skips the rights and the stage only (agents/README.md).
+# Spec: agents/chunks/14-releases/notes/release-run.md, rights.md
+kind: script
+label: Publish
+icon: Send
+# Not atomic: true. The body holds its own transaction(s), so the rollback arm can record a failed
+# run outside it.
+params:
+  release_id: { type: int, label: Release }
+# A run with state gets the larger operation budget a 100-entry release needs (every draft checked,
+# then every tree copied), and the desktop shows its progress.
+state:
+  progress: { type: int }
+  total: { type: int }
+returns:
+  state: { type: string }
+  published: { type: int }
+  unpublished: { type: int }
+  skipped: { type: int }
+  message: { type: string }
+body: |
+  import "content" as content;
+  import "release" as release;
+  let desktop = session.is_desktop();
+  if !desktop && !content::may_publish(session) { fail("You may not publish entries"); }
+  let releases = table("release");
+  let rel = releases.get(args.release_id);
+  if rel == () { fail("This release no longer exists"); }
+  if rel.state != "planned" || rel.released_at != () { fail("This release has already run"); }
+  let h = #{};
+  for k in release::release_tables() { h[k] = table(k); }
+  let actions = h.release_action.where("release_id", rel.id).list();
+  // Rights, all or nothing: one entry in a language the caller may not publish refuses the run.
+  if !desktop {
+    for a in actions {
+      let refusal = release::locale_refusal(h, session, a.locale);
+      if refusal != () { fail(refusal); }
+    }
+  }
+  if actions.len() == 0 { fail("This release is empty"); }
+  // Check every entry before anything is written.
+  let items = [];
+  let ready = 0;
+  for a in release::run_order(actions) {
+    let s = release::entry_state(h, a, desktop);
+    let title = if s.draft == () { a.entry_title } else { content::entry_label(a.entry_type, s.draft) };
+    items.push(#{ a: a, s: s, title: title });
+    if s.ready { ready += 1; }
+  }
+  if release::readiness(rel.release_mode, items.len(), ready) == "blocked" {
+    for it in items {
+      if !it.s.ready { fail(release::entry_problem(h, it.a, it.title, it.s.problem)); }
+    }
+  }
+  state.total = items.len();
+  let user_id = if desktop { () } else { session.user_id };
+  let history = #{ author: content::version_author(session, desktop), days: app.history_retention_days,
+                   now: now(), restored_from: () };
+  let n = items.len();
+
+  if rel.release_mode != "allow_partial" {
+    // ------------------------------------------------ all or nothing: one transaction
+    let current = ();
+    let lost = false;
+    let failure = ();
+    let published = 0;
+    let unpublished = 0;
+    try {
+      // atomic: every entry's publish or unpublish, its outcome and the release's frozen state land
+      // together; a half-done run would leave a release that says Planned with some of its entries
+      // already public.
+      atomic {
+        // The lock: the first write takes the release row until the run ends; a second run waits
+        // here, then sees what this one wrote.
+        releases.patch(rel.id, #{ updated_at: now() });
+        let again = releases.get(rel.id);
+        if again == () || again.state != "planned" || again.released_at != () || again.epoch != rel.epoch {
+          lost = true;
+          fail("This release has already run");
+        }
+        releases.patch(rel.id, #{ epoch: rel.epoch + 1 });
+        for it in items {
+          let a = it.a;
+          current = a.id;
+          if a.type == "publish" {
+            content::publish_draft(h, a.entry_type, it.s.draft, user_id, history);
+            h.release_action.patch(a.id, #{ outcome: "published", reason: (), entry_title: it.title });
+            published += 1;
+          } else {
+            content::unpublish_version(h, a.entry_type, a.document_id, a.locale, history);
+            h.release_action.patch(a.id, #{ outcome: "unpublished", reason: (), entry_title: it.title });
+            unpublished += 1;
+          }
+          state.progress = published + unpublished;
+        }
+        current = ();
+        releases.patch(rel.id, #{ state: "done", released_at: now(), published_count: published,
+                                  unpublished_count: unpublished, skipped_count: 0 });
+      } rollback (e) {
+        // Outside the transaction: record what broke the run (unless another run had it).
+        if !lost {
+          failure = release::error_text(e);
+          for it in items {
+            let a = it.a;
+            if current != () && content::same_id(a.id, current) {
+              h.release_action.patch(a.id, #{ outcome: "skipped_error", reason: failure, entry_title: it.title });
+            } else {
+              h.release_action.patch(a.id, #{ outcome: "skipped_held", reason: (), entry_title: it.title });
+            }
+          }
+          releases.patch(rel.id, #{ state: "failed", released_at: now(), epoch: rel.epoch + 1, published_count: 0,
+                                    unpublished_count: 0, skipped_count: n });
+        }
+      };
+    } catch (err) {
+      if lost || failure == () { fail(release::error_text(err)); }
+      let held = items.filter(|it| current != () && content::same_id(it.a.id, current));
+      let what = if held.len() > 0 { release::entry_problem(h, held[0].a, held[0].title, failure) } else { failure };
+      return #{ state: "failed", published: 0, unpublished: 0, skipped: n, message: release::run_message("failed", 0, n, n, what) };
+    }
+    return #{ state: "done", published: published, unpublished: unpublished, skipped: 0,
+              message: release::run_message("done", n, n, 0, ()) };
+  }
+
+  // ------------------------------------------------ release all ready entries
+  // The claim: lock the row, check nobody ran it, raise the epoch and stamp released_at (it stays
+  // planned until the totals land): a second run is refused from here on.
+  let lost = false;
+  try {
+    // atomic: the check and the claim land together, or a second run could claim it too.
+    atomic {
+      releases.patch(rel.id, #{ updated_at: now() });
+      let again = releases.get(rel.id);
+      if again == () || again.state != "planned" || again.released_at != () || again.epoch != rel.epoch {
+        lost = true;
+        fail("This release has already run");
+      }
+      releases.patch(rel.id, #{ epoch: rel.epoch + 1, released_at: now() });
+    };
+  } catch (err) {
+    fail(if lost { "This release has already run" } else { release::error_text(err) });
+  }
+  let published = 0;
+  let unpublished = 0;
+  let skipped = 0;
+  for it in items {
+    let a = it.a;
+    if !it.s.ready {
+      h.release_action.patch(a.id, #{ outcome: "skipped_invalid", reason: it.s.problem, entry_title: it.title });
+      skipped += 1;
+      state.progress = published + unpublished + skipped;
+      continue;
+    }
+    let ok = true;
+    try {
+      // atomic: one entry's publish (or unpublish) and its outcome land together.
+      atomic {
+        if a.type == "publish" {
+          content::publish_draft(h, a.entry_type, it.s.draft, user_id, history);
+          h.release_action.patch(a.id, #{ outcome: "published", reason: (), entry_title: it.title });
+        } else {
+          content::unpublish_version(h, a.entry_type, a.document_id, a.locale, history);
+          h.release_action.patch(a.id, #{ outcome: "unpublished", reason: (), entry_title: it.title });
+        }
+      } rollback (e) {
+        h.release_action.patch(a.id, #{ outcome: "skipped_error", reason: release::error_text(e), entry_title: it.title });
+      };
+    } catch (err) {
+      ok = false;
+    }
+    if !ok { skipped += 1; }
+    else if a.type == "publish" { published += 1; }
+    else { unpublished += 1; }
+    state.progress = published + unpublished + skipped;
+  }
+  let done = published + unpublished;
+  let final_state = if skipped == 0 { "done" } else if done == 0 { "failed" } else { "partial" };
+  releases.patch(rel.id, #{ state: final_state, released_at: now(), published_count: published,
+                            unpublished_count: unpublished, skipped_count: skipped });
+  let first = items.filter(|it| !it.s.ready);
+  let why = if first.len() > 0 { release::entry_problem(h, first[0].a, first[0].title, first[0].s.problem) } else { () };
+  #{ state: final_state, published: published, unpublished: unpublished, skipped: skipped,
+     message: release::run_message(final_state, done, n, skipped, why) }

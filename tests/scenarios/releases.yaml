@@ -1,0 +1,380 @@
+# Releases (chunk 14): what the release actions write, refuse and compute. Published by hand
+# only: scheduling is postponed (the user, 2026-12-17: no background worker); its scenarios are
+# parked in agents/chunks/14-releases/scenarios/releases-scheduled.yaml (not run).
+# Spec: agents/chunks/14-releases/notes/ (model.md, release-run.md, scheduling.md, entries.md,
+# rights.md, screens.md).
+#
+# Fixtures:
+# - locales: en (default), fr, es.
+# - two-articles: Orbit doc0aaaaaaaaaaaaaaaaaaaaa (Ann's): en draft 1 / published 2, fr draft 3 /
+#   published 4. Launch doc0bbbbbbbbbbbbbbbbbbbbb (Ed's): en draft 5, fr draft 6, never
+#   published, no description (article.description is required to publish).
+# - components: plan Starter doc0planstarter000000000 (Ed's), en draft 1 / published 2;
+#   publishable.
+# - admin-users, editorial-people: Ann (author), Ed (editor), Rae (reviewer), Fran (translator,
+#   fr), Theo (author + translator, fr).
+# - releases (new, in this folder): 1 "Spring launch" planned, unscheduled: publish Starter en
+#   (action 1), unpublish Orbit en (2). 2 "Launch day" planned: publish Starter en (3), publish
+#   Launch en (4, not ready). 5 "January" ran and failed on 2026-01-15: Launch fr skipped_invalid (6), Starter en skipped_held (7).
+fixtures: [locales, two-articles, admin-users, components, editorial-people, releases]
+vars:
+  spring:        { record: release, id: 1 }
+  launch_day:    { record: release, id: 2 }
+  january:       { record: release, id: 5 }
+  spring_actions:  { vista: release_action, where: { release_id: 1 } }
+  launch_actions:  { vista: release_action, where: { release_id: 2 } }
+  orbit_en:      { vista: article, where: { document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en } }
+  launch_en:     { vista: article, where: { document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en } }
+  starter_en:    { vista: plan, where: { document_id: doc0planstarter000000000, locale: en } }
+
+scenarios:
+  # ------------------------------------------------------------ release now, all or nothing
+  release-now:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ed checks Spring launch and every entry is ready
+        do: { action: check_release, args: { release_id: 1 } }
+        assert:
+          - result.readiness == "ready"
+          - result.ready == 2
+          - result.total == 2
+      - step: Ed publishes Spring launch, a plan and an unpublish of an article, all at once
+        do: { action: release_publish, args: { release_id: 1 } }
+        assert:
+          - result.state == "done"
+          - result.published == 1
+          - result.unpublished == 1
+          - result.skipped == 0
+          - spring.state == "done"
+          - spring.released_at != ()
+          - spring.published_count == 1 && spring.unpublished_count == 1 && spring.skipped_count == 0
+          - table("release_action").get(1).outcome == "published"
+          - table("release_action").get(2).outcome == "unpublished"
+          - orbit_en.count() == 1                     # its published row went
+          - starter_en.count() == 2                   # draft + published (rewritten)
+          # Chunk 13: each published or unpublished entry gets its history version.
+          - table("history_version").where("entry_type", "plan").where("event", "published").count() == 1
+          - table("history_version").where("entry_type", "article").where("event", "unpublished").count() == 1
+        what_if: [release-twice, release-now-run-fails, translator-cant-run-english, release-held-by-stage]
+
+  # Chunk 12: a type in a review workflow publishes only from its required stage, in a release too.
+  release-held-by-stage:
+    steps:
+      - step: Plans need the "Reviewed" stage and Starter is still in "To do", so Spring launch is refused
+        before: |
+          set("review_workflow", 1, #{ name: "Default", required_stage_id: 2 });
+          set("review_stage", 1, #{ workflow_id: 1, name: "To do", color: "#4945FF", position: 1 });
+          set("review_stage", 2, #{ workflow_id: 1, name: "Reviewed", color: "#328048", position: 2 });
+          set("review_workflow_type", "plan", #{ workflow_id: 1 });
+        do: { action: release_publish, args: { release_id: 1 } }
+        fails: 'Starter (English (en)): Not in "Reviewed" yet'
+
+  release-twice:
+    steps:
+      - step: Rae presses Publish on Spring launch a second later, after Ed's run
+        before: |
+          set("release", 1, #{ state: "done", released_at: "2026-02-01T10:00:00Z" })
+        as: { app: admin, user_id: usr_reviewer0001, user_name: Rae Reviewer, roles: [reviewer], locales: [] }
+        do: { action: release_publish, args: { release_id: 1 } }
+        fails: "This release has already run"
+
+  # A write fails inside the transaction after the first entry was written (a rule the check
+  # couldn't foresee): everything rolls back, the release freezes as failed, the failing entry
+  # gets skipped_error with its sentence and the others skipped_held. Provoked with data the
+  # check doesn't look at: a second CTA on Starter's draft (a one-only place; set() skips the
+  # hook that would refuse it), so the copy of its tree is refused at the second button, after
+  # Orbit's unpublish (articles run before plans) was already written.
+  release-now-run-fails:
+    steps:
+      - step: Starter's draft has a second CTA, so its publish fails halfway; nothing is released
+        before: |
+          set("button", "btn_t_99", #{ plan_id: 1, position: 2, text: "Again", url: "/again", variant: "primary",
+                                       updated_at: "2026-01-02T09:00:00Z", created_by_id: "usr_editor0001", locale: "en" })
+        do: { action: release_publish, args: { release_id: 1 } }
+        assert:
+          - result.state == "failed"
+          - result.published == 0 && result.unpublished == 0 && result.skipped == 2
+          - result.message.contains("Nothing was released") && result.message.contains("CTA is already there")
+          - spring.state == "failed"
+          - spring.released_at != ()
+          - spring.skipped_count == 2
+          - table("release_action").get(1).outcome == "skipped_error"
+          - table("release_action").get(1).reason == "CTA is already there; edit it instead"
+          - 'result.message == "Nothing was released: Starter (English (en)): CTA is already there; edit it instead"'
+          - table("release_action").get(2).outcome == "skipped_held"
+          - orbit_en.count() == 2                     # Orbit's unpublish was rolled back
+          - starter_en.count() == 2                   # Starter's published row as it was
+
+  # ------------------------------------------------------------ blocked: refused with reasons
+  release-now-blocked:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Launch day is blocked by Launch, which has no description
+        do: { action: check_release, args: { release_id: 2 } }
+        assert:
+          - result.readiness == "blocked"
+          - result.ready == 1
+          - result.entries.filter(|e| !e.ready).len() == 1
+          - result.entries.filter(|e| !e.ready)[0].problem.contains("Description is required")
+      - step: Ed presses Publish anyway and is refused with Launch's reason; nothing is written
+        do: { action: release_publish, args: { release_id: 2 } }
+        fails: "Description is required"
+        what_if: [release-partial, entry-edited]
+      - step: Launch day is still planned and the plan still unpublished by it
+        do: { action: check_release, args: { release_id: 2 } }
+        assert:
+          - launch_day.state == "planned"
+          - launch_day.released_at == ()
+          - launch_actions.list().all(|a| a.outcome == ())
+
+  release-partial:
+    steps:
+      - step: In "release all ready entries" mode Launch day publishes the plan and skips Launch
+        before: |
+          set("release", 2, #{ release_mode: "allow_partial" })
+        do: { action: release_publish, args: { release_id: 2 } }
+        assert:
+          - result.state == "partial"
+          - result.published == 1
+          - result.skipped == 1
+          - table("release_action").get(3).outcome == "published"
+          - table("release_action").get(4).outcome == "skipped_invalid"
+          - table("release_action").get(4).reason.contains("Description is required")
+          - launch_en.count() == 1                    # Launch still only a draft
+
+  entry-edited:
+    steps:
+      - step: Ed adds Launch's description, and Launch day is ready without anything else changing
+        before: |
+          set("article", 5, #{ description: "We are going to orbit." })
+        do: { action: release_publish, args: { release_id: 2 } }
+        assert:
+          - result.state == "done"
+          - result.published == 2
+          - launch_en.count() == 2
+
+  # ------------------------------------------------------------ entries in a release
+  add-entries:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ed adds Orbit and Launch in French to Spring launch, to publish
+        do:
+          action: add_to_release
+          args: { release_id: 1, type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa, doc0bbbbbbbbbbbbbbbbbbbbb], locale: fr, action_type: publish }
+        assert:
+          - result.added == 2
+          - result.already_in_release == 0
+          - spring_actions.count() == 4
+          - spring_actions.list().filter(|a| a.locale == "fr").all(|a| a.type == "publish")
+          - spring_actions.list().filter(|a| a.document_id == "doc0bbbbbbbbbbbbbbbbbbbbb")[0].entry_title == "Lancement"
+      - step: Adding Orbit in French again counts it as already in the release
+        do:
+          action: add_to_release
+          args: { release_id: 1, type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locale: fr, action_type: unpublish }
+        assert:
+          - result.added == 0
+          - result.already_in_release == 1
+          - spring_actions.count() == 4
+        what_if: [add-to-frozen, add-type-without-draft-publish, add-to-full-release]
+      - step: Ed adds the English Starter plan to Launch day, which already holds it (an entry may be in several releases, once per release)
+        do:
+          action: add_to_release
+          args: { release_id: 2, type: plan, document_ids: [doc0planstarter000000000], locale: en, action_type: unpublish }
+        assert:
+          - result.already_in_release == 1           # Launch day already holds it (action 3)
+
+  add-to-frozen:
+    steps:
+      - step: January already ran; nothing can be added to it
+        do:
+          action: add_to_release
+          args: { release_id: 5, type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locale: en, action_type: publish }
+        fails: "This release has already run"
+
+  add-type-without-draft-publish:
+    steps:
+      - step: Categories have no draft & publish, so they can't go into a release
+        do:
+          action: add_to_release
+          args: { release_id: 1, type: category, document_ids: [doc0category0000000000000], locale: en, action_type: publish }
+        fails: "has no draft & publish"
+
+  # Q8: the 101st entry is refused.
+  add-to-full-release:
+    steps:
+      - step: Spring launch already holds 100 entries, so a 101st is refused
+        before: |
+          for i in 0..98 {
+            set("release_action", 1000 + i, #{ release_id: 1, type: "publish", entry_type: "article",
+                                                document_id: `docfill${i}`, locale: "en", entry_title: `Filler ${i}` });
+          }
+        do:
+          action: add_to_release
+          args: { release_id: 1, type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locale: fr, action_type: publish }
+        fails: "A release holds at most 100 entries"
+
+  remove-and-switch:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ed switches Launch in Launch day from Publish to Unpublish, which makes the release ready
+        do: { action: set_release_action_type, args: { action_id: 4, action_type: unpublish } }
+        assert:
+          - table("release_action").get(4).type == "unpublish"
+      - step: Launch day is now ready
+        do: { action: check_release, args: { release_id: 2 } }
+        assert:
+          - result.readiness == "ready"
+      - step: Ed removes Launch from Launch day
+        do: { action: remove_from_release, args: { action_id: 4 } }
+        assert:
+          - launch_actions.count() == 1
+          - table("release_action").get(4) == ()
+
+  entry-deleted:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ed deletes Launch in every language; it leaves Launch day, and January keeps its record
+        do:
+          action: delete_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], all_locales: true }
+        assert:
+          - table("release_action").get(4) == ()
+          - launch_actions.count() == 1
+          - table("release_action").get(6) != ()     # frozen January still names "Lancement"
+          - table("release_action").get(6).entry_title == "Lancement"
+        what_if: [entry-deleted-one-language]
+      - step: Launch day is now ready and publishes the plan
+        do: { action: release_publish, args: { release_id: 2 } }
+        assert:
+          - result.state == "done"
+          - result.published == 1
+
+  # Deleting only the French Launch removes only French planned entries (none in Launch day;
+  # the English action 4 stays and still blocks).
+  entry-deleted-one-language:
+    steps:
+      - step: Ed deletes only the French Launch; the English one stays in Launch day
+        do:
+          action: delete_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], locale: fr }
+        assert:
+          - table("release_action").get(4) != ()
+          - launch_actions.count() == 2
+          - table("release_action").get(6) != ()     # frozen January keeps its French record
+      - step: Launch day is still blocked by the English Launch
+        do: { action: check_release, args: { release_id: 2 } }
+        assert:
+          - result.readiness == "blocked"
+
+  entry-deleted-on-desktop:
+    session: desktop
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The admin deletes Launch's English draft from the desktop binder, not through an action
+        do: |
+          table("article").delete(5)
+        assert:
+          - table("release_action").get(4) != ()     # left in place
+      - step: Launch day now reports the entry as gone and is blocked
+        do: { action: check_release, args: { release_id: 2 } }
+        assert:
+          - result.readiness == "blocked"
+          - result.entries.filter(|e| !e.ready)[0].problem == "This entry no longer exists"
+
+  from-skipped:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ed starts a new release with what January skipped (Q11)
+        do: { action: release_from_skipped, args: { release_id: 5, name: "January - skipped entries" } }
+        assert:
+          - table("release").get(result.id).state == "planned"
+          - table("release_action").where("release_id", result.id).count() == 2
+          - january.state == "failed"                # the source is untouched
+
+  # ------------------------------------------------------------ release rules (hooks)
+  release-rules:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ed creates "Summer", published by hand, every entry required
+        do:
+          action: save_release
+          args: { name: Summer, release_mode: all_or_nothing }
+        assert:
+          - table("release").get(result.id).state == "planned"
+          - table("release").get(result.id).release_mode == "all_or_nothing"
+        what_if: [duplicate-name, change-frozen]
+
+  duplicate-name:
+    steps:
+      - step: Another planned release is already called Spring launch
+        do:
+          action: save_release
+          args: { name: Spring launch, release_mode: all_or_nothing }
+        fails: 'A planned release is already called "Spring launch"'
+
+  change-frozen:
+    steps:
+      - step: January already ran and can't be renamed
+        do:
+          action: save_release
+          args: { id: 5, name: "January (again)", release_mode: all_or_nothing }
+        fails: "This release has already run and can't be changed"
+
+  # ------------------------------------------------------------ rights (rights.md)
+  author-cant-manage:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ann can't create a release
+        do:
+          action: save_release
+          args: { name: "Ann's", release_mode: all_or_nothing }
+        fails: "You may not manage releases"
+      - step: Ann can't add her Orbit to a release
+        do:
+          action: add_to_release
+          args: { release_id: 1, type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locale: en, action_type: publish }
+        fails: "You may not publish entries"
+      - step: Ann can't publish a release
+        do: { action: release_publish, args: { release_id: 1 } }
+        fails: "You may not publish entries"
+
+  translator-cant-run-english:
+    steps:
+      - step: Fran (French only) can't publish Spring launch, which holds English entries
+        as: { app: admin, user_id: usr_transl0001, user_name: Fran Translator, roles: [translator], locales: [fr] }
+        do: { action: release_publish, args: { release_id: 1 } }
+        fails: "You may not publish entries in English (en)"
+
+  translator-adds-french:
+    session: { app: admin, user_id: usr_transl0001, user_name: Fran Translator, roles: [translator], locales: [fr] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Fran creates "Lancement FR" and adds the French Orbit to it
+        do:
+          action: save_release
+          args: { name: Lancement FR, release_mode: all_or_nothing }
+        vars:
+          fr_release: { record: release, from: result.id }
+      - step: Fran adds the French Orbit
+        do: |
+          actions.add_to_release(#{ release_id: fr_release.id, type: "article",
+            document_ids: ["doc0aaaaaaaaaaaaaaaaaaaaa"], locale: "fr", action_type: "publish" })
+        assert:
+          - table("release_action").where("release_id", fr_release.id).count() == 1
+        what_if: [translator-adds-english]
+
+  translator-adds-english:
+    steps:
+      - step: Fran can't add the English Orbit
+        do: |
+          actions.add_to_release(#{ release_id: fr_release.id, type: "article",
+            document_ids: ["doc0aaaaaaaaaaaaaaaaaaaaa"], locale: "en", action_type: "publish" })
+        fails: "You may not publish entries in English (en)"

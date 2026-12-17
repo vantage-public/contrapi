@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Releases (chunk 14), the desktop admin's page: every release, planned and frozen, with its
+# entries in the Actions tab. Add, edit and delete are the binder's own (the hooks hold the rules;
+# the desktop passes the state locks: it may edit or delete a release that ran). "Publish now"
+# runs release_publish (the desktop skips the rights and the stage only); "Create release from
+# skipped" on a partial or failed release. People use the web's Releases page.
+# Spec: agents/chunks/14-releases/notes/screens.md ("Desktop")
+title: Releases
+body:
+  - kind: binder
+    name: releases
+    observe: release
+    params:
+      search: true
+      default_sort: { column: updated_at, direction: desc }
+      filter: [state, release_mode]
+      columns:
+        name: { label: Name, pin: true }
+        state:
+          label: State
+          color: { info: [planned], success: [done], warning: [partial], red: [failed] }
+          labels: { planned: Planned, done: Done, partial: Partial, failed: Failed }
+        release_mode:
+          label: Release mode
+          labels: { all_or_nothing: All required, allow_partial: Allow partial }
+        entry_count: { label: Entries }
+        released_at: { label: Released, render: relative }
+        published_count: { label: Published }
+        unpublished_count: { label: Unpublished }
+        skipped_count: { label: Skipped }
+        created_by.name: { label: Created by }
+        updated_at: { label: Updated, render: relative }
+      row_actions:
+        - label: Publish now
+          icon: Send
+          when: 'row.state == "planned"'
+          action: |
+            let r = actions.release_publish(#{ release_id: row.id });
+            toast(r.message, if r.state == "done" { "success" } else { "warning" });
+        - label: Create release from skipped
+          icon: Copy
+          when: 'row.state == "partial" || row.state == "failed"'
+          action: |
+            let r = actions.release_from_skipped(#{ release_id: row.id });
+            toast(`New release with ${r.added} entries`, "success");

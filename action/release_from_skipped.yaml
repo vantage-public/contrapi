@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# "Create release from skipped" (chunk 14, Q11): a new planned release holding what a partial or
+# failed release skipped (every skipped outcome, or the ones named in `action_ids`), each with the
+# same action, for entries that still exist. The release that ran is left as it is.
+# Rights as add_to_release (rights.md): every copied entry's language must be one the caller may
+# publish.
+# Spec: agents/chunks/14-releases/notes/screens.md §3
+kind: script
+label: Create release from skipped
+icon: Copy
+# atomic: the new release and its entries land together; a half-done copy would leave an empty or
+# partial release named after the skipped entries.
+atomic: true
+params:
+  release_id: { type: int, label: Release }
+  name: { type: string, required: false, label: Release name }
+  action_ids: { type: array, required: false, label: Entries }
+returns:
+  id: { type: int }
+  added: { type: int }
+body: |
+  import "content" as content;
+  import "release" as release;
+  let desktop = session.is_desktop();
+  if !desktop && !content::may_publish(session) { fail("You may not manage releases"); }
+  let src = table("release").get(args.release_id);
+  if src == () { fail("This release no longer exists"); }
+  if src.state != "partial" && src.state != "failed" { fail("Only a release that skipped entries has any to copy"); }
+  let name = if args.name == () || args.name == "" { src.name + " - skipped entries" } else { args.name };
+  let wanted = if args.action_ids == () { () } else { args.action_ids.map(|i| i.to_string()) };
+  let lh = #{ locale: table("locale") };
+  let copy = [];
+  for a in table("release_action").where("release_id", src.id).sort("id", "asc").list() {
+    if a.outcome == () || !a.outcome.starts_with("skipped") { continue; }
+    if wanted != () && !wanted.contains(a.id.to_string()) { continue; }
+    if !content::is_type(a.entry_type) { continue; }
+    let draft = content::draft_row(table(a.entry_type), a.entry_type, a.document_id, a.locale);
+    if draft == () { continue; }
+    if !desktop {
+      let refusal = release::locale_refusal(lh, session, a.locale);
+      if refusal != () { fail(refusal); }
+    }
+    copy.push(#{ a: a, title: content::entry_label(a.entry_type, draft) });
+  }
+  if copy.len() == 0 { fail("None of the skipped entries exists any more"); }
+  let id = table("release").insert(#{ name: name, release_mode: src.release_mode, state: "planned", epoch: 0 });
+  for c in copy {
+    table("release_action").insert(#{ release_id: id, type: c.a.type, entry_type: c.a.entry_type,
+                                       document_id: c.a.document_id, locale: c.a.locale, entry_title: c.title });
+  }
+  #{ id: id, added: copy.len() }

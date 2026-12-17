@@ -1,0 +1,101 @@
+# Scheduled releases (chunk 14): POSTPONED (the user, 2026-12-17: no background worker in
+# scope). Not built, not run. Kept for when the worker comes back: then merge into
+# releases.yaml, add releases-scheduled.json to its fixtures, and apply Q3's answer: a release
+# whose worker comes back late is **published late and marked late** (`released_late`), not
+# failed as below (scenario scheduled-release-missed must be rewritten to that).
+# Spec: notes/scheduling.md.
+fixtures: [locales, two-articles, admin-users, components, editorial-people, releases, releases-scheduled]
+vars:
+  spring:        { record: release, id: 1 }
+  launch_day:    { record: release, id: 2 }
+  weekly:        { record: release, id: 3 }
+  nothing_yet:   { record: release, id: 4 }
+  starter_en:    { vista: plan, where: { document_id: doc0planstarter000000000, locale: en } }
+
+scenarios:
+  # ------------------------------------------------------------ scheduled
+  scheduled-release:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T11:59:00Z
+    steps:
+      - step: One minute before noon the scheduler finds nothing due
+        do: { workflow: release_due }
+        assert:
+          - weekly.state == "planned"
+          - nothing_yet.state == "planned"
+      - step: Thirty seconds after noon Weekly plans goes out and the empty release ends done
+        clock: +90s
+        do: { workflow: release_due }
+        assert:
+          - weekly.state == "done"
+          - weekly.published_count == 1
+          - table("release_action").get(5).outcome == "published"
+          - nothing_yet.state == "done"
+          - nothing_yet.skipped_count == 0
+          - spring.state == "planned"                 # unscheduled releases are never picked
+          - launch_day.state == "planned"
+          - starter_en.list().filter(|r| r.published_at != ()).len() == 1
+          - starter_en.list().filter(|r| r.published_at != ())[0].updated_by_id == "usr_editor0001"   # on behalf of who scheduled (Q4, Q5)
+        what_if: [scheduled-release-blocked, scheduled-release-missed, scheduled-by-lost-rights]
+
+  scheduled-release-blocked:
+    steps:
+      - step: Weekly plans also holds Launch, not ready at noon, so nothing goes out and it fails
+        before: |
+          set("release_action", 99, #{ release_id: 3, type: "publish", entry_type: "article",
+              document_id: "doc0bbbbbbbbbbbbbbbbbbbbb", locale: "en", entry_title: "Launch" })
+        clock: +90s
+        do: { workflow: release_due }
+        assert:
+          - weekly.state == "failed"
+          - table("release_action").get(99).outcome == "skipped_invalid"
+          - table("release_action").get(5).outcome == "skipped_held"
+          - weekly.published_count == 0
+          - weekly.skipped_count == 2
+          - starter_en.list().filter(|r| r.published_at != ())[0].updated_at == "2026-01-02T09:00:00Z"   # untouched
+
+  scheduled-release-missed:
+    steps:
+      - step: The worker was down and comes back at two o'clock; Weekly plans missed its time (Q3)
+        clock: +2h
+        do: { workflow: release_due }
+        assert:
+          - weekly.state == "failed"
+          - weekly.failure_reason == "missed_schedule"
+          - table("release_action").get(5).outcome == "skipped_missed"
+          - weekly.skipped_count == 1
+          - nothing_yet.state == "done"               # an empty release missed nothing
+
+  # Q4: Ed lost the editor role before noon; Weekly plans' entries are skipped as not allowed
+  # and the release fails. Written once the user answers Q4.
+  # (scheduled-by-lost-rights: named in a what_if, not written yet; yellow.)
+
+  # ------------------------------------------------------------ schedule rules (hooks)
+  release-rules-scheduled:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ed creates "Summer" scheduled for tomorrow 09:00 London time
+        do:
+          action: save_release
+          args: { name: Summer, scheduled_at: "2026-02-02T09:00:00Z", timezone: Europe/London, release_mode: all_or_nothing }
+        assert:
+          - table("release").get(result.id).scheduled_by_id == "usr_editor0001"
+        what_if: [schedule-in-the-past, no-timezone]
+
+  schedule-in-the-past:
+    steps:
+      - step: A time that has already passed is refused
+        do:
+          action: save_release
+          args: { name: Summer, scheduled_at: "2026-02-01T09:00:00Z", timezone: Europe/London, release_mode: all_or_nothing }
+        fails: "The scheduled time has already passed"
+
+  no-timezone:
+    steps:
+      - step: A date without a timezone is refused
+        do:
+          action: save_release
+          args: { name: Summer, scheduled_at: "2026-02-02T09:00:00Z", release_mode: all_or_nothing }
+        fails: "Pick a timezone"
+

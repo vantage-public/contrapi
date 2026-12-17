@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Releases (chunk 14): a named group of publish / unpublish actions on entries, published together
+# by hand (release_publish). Only what freezes is stored: `state` (planned until it runs; then
+# done, partial or failed), when it ran, the totals and the lock (`epoch`). Whether a planned
+# release is empty, ready or blocked is worked out when read (check_release, release_readiness),
+# never stored. Scheduling is postponed (no worker): no schedule columns yet.
+# Rules in lib/release.rhai: a name, unique among planned releases; frozen once run (the desktop
+# admin passes, agents/README.md); a frozen release can't be deleted but from the desktop.
+# Spec: agents/chunks/14-releases/notes/model.md
+datasource: contrapi
+title: Release
+columns:
+  id: { type: int, flags: [id, auto] }
+  name: { type: string, flags: [title, mandatory, searchable], label: Name }
+  state:
+    type: string
+    enum: [planned, done, partial, failed]
+    default: planned
+    label: State
+  release_mode:
+    type: string
+    enum: [all_or_nothing, allow_partial]
+    default: all_or_nothing
+    label: Release mode
+  released_at: { type: timestamp, label: Released }
+  published_count: { type: int, label: Published }
+  unpublished_count: { type: int, label: Unpublished }
+  skipped_count: { type: int, label: Skipped }
+  # The run's lock: its first write raises it (release-run.md).
+  epoch: { type: int, default: 0, label: Epoch }
+  created_at: { type: timestamp, label: Created }
+  updated_at: { type: timestamp, label: Updated }
+  created_by_id: { type: string, references: { table: admin_name, kind: has_one, name: created_by }, label: Created by }
+  updated_by_id: { type: string, references: { table: admin_name, kind: has_one, name: updated_by }, label: Updated by }
+  created_by.name: { type: string, label: Created by name }
+  # How many entries it holds (the list's "x of y ready" / "n entries").
+  entry_count: { type: int, label: Entries, rollup: { relation: actions, op: count } }
+references:
+  actions: { table: release_action, kind: has_many, foreign_key: release_id }
+postgres:
+  listen: [release, release_action]
+hook:
+  normalise: |
+    import "release" as release;
+    release::normalise(record, stored, op, session, now())
+  validate: |
+    import "release" as release;
+    let refusal = release::validate(#{ release: table("release") }, record, stored, op, session);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "release" as release;
+    let refusal = release::delete_refusal(row, session);
+    if refusal != () { throw refusal; }
+# Who reads and changes releases (chunk 14, rights.md): whoever may publish in some language
+# (Super Admin, Editor, Reviewer, a Translator with languages) reads and manages every release; a
+# release belongs to no one. Anyone else reads none (authors see the releases of their own entries
+# through entry_release, read-only, Q1) and changes none. The desktop's own session skips the rule.
+# Actions check the same in their bodies (lib/content.rhai may_publish) for named refusals.
+invariants:
+  id:
+    script: |
+      let roles = session.roles;
+      let mine = session.locales;
+      let manage = roles.contains("super_admin") || roles.contains("editor") || roles.contains("reviewer")
+        || (roles.contains("translator") && mine.len() > 0);
+      if !manage {
+        table.where("id", 0);
+        table.before_insert(|record| throw "You may not manage releases");
+        table.before_update(|record, stored| throw "You may not manage releases");
+        table.before_delete(|id, row| throw "You may not manage releases");
+      }
+    exceptions:
+      # An author deleting their own entry removes it from the planned releases it is in
+      # (entries.md): delete_entries reads which releases are planned. The body is the boundary
+      # (content::delete_scope); it reads releases only to delete the deleted entry's actions.
+      - { type: action, name: delete_entries, when: 'session.roles.contains("author")' }

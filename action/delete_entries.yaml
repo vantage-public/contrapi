@@ -116,4 +116,21 @@ body: |
   // Spec: agents/chunks/13-content-history/notes/retention.md
   h.history_version = table("history_version");
   content::expire_versions_of(h, args.type, doomed, now(), app.history_retention_days);
+  // Chunk 14: each deleted document × locale leaves the planned releases it is in (one locale,
+  // or every locale); releases that already ran keep their record (entry_title names it).
+  // Spec: agents/chunks/14-releases/notes/entries.md ("Entry deleted")
+  let planned = #{};
+  for key in reviews.keys() {
+    let p = key.split(":");
+    let q = table("release_action").where("entry_type", args.type).where("document_id", p[1]);
+    q = if p[2] == "" { q.where("locale", "is", null()) } else { q.where("locale", p[2]) };
+    for a in q.list() {
+      let rk = a.release_id.to_string();
+      if !(rk in planned) {
+        let r = table("release").get(a.release_id);
+        planned[rk] = r != () && r.state == "planned";
+      }
+      if planned[rk] { table("release_action").delete(a.id); }
+    }
+  }
   #{ deleted: doomed.len(), documents: documents, components: tree.len() }
