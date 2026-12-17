@@ -64,3 +64,12 @@ items:
       - { page: locales, label: Locales, icon: Earth }
       - { page: locale_settings, label: Locale settings, icon: Globe }
       - { page: translations, label: Translations, icon: ListChecks }
+  # Review workflows (chunk 12): configured on the desktop only.
+  - section: Review workflows
+    icon: GitBranch
+    children:
+      - { page: review_workflows, label: Workflows, icon: Kanban }
+      - { page: review_stages, label: Stages, icon: ListOrdered }
+      - { page: review_stage_roles, label: Stage roles, icon: ShieldCheck }
+      - { page: review_workflow_types, label: Content types, icon: Layers }
+      - { page: review_history, label: Review history, icon: Clock }

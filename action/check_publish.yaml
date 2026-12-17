@@ -24,17 +24,25 @@ body: |
   if ids.len() > 100 { fail("Check at most 100 entries at once"); }
   let h = #{};
   for k in content::walk_tables() { h[k] = table(k); }
+  for k in content::review_tables() { h[k] = table(k); }
   let sel = content::locale_pairs(h, t, ids, args.locale, args.locales, "check");
   if sel.error != () { fail(sel.error); }
   if sel.pairs.len() > 100 { fail("Check at most 100 entries at once"); }
+  // Chunk 12: the stage required to publish comes first (publish_entries' order), named as
+  // `Not in "Reviewed" yet`; each item carries its current stage (`stage_name`, () without a
+  // workflow). The desktop may publish from any stage, so it reports no stage problem.
+  let desktop = session.is_desktop();
   let entries = [];
   for pair in sel.pairs {
     let draft = content::draft_row(h[t], t, pair.document_id, pair.locale);
     if draft == () {
-      entries.push(#{ document_id: pair.document_id, locale: pair.locale, title: (), problem: "This entry no longer exists" });
+      entries.push(#{ document_id: pair.document_id, locale: pair.locale, title: (), problem: "This entry no longer exists", stage_name: () });
     } else {
+      let st = content::review_state(h, t, pair.document_id, pair.locale);
+      let problem = if !desktop && !st.ready_to_publish { content::capitalised(content::stage_problem(h, t, draft)) } else { () };
+      if problem == () { problem = content::publish_problem(h, t, draft); }
       entries.push(#{ document_id: pair.document_id, locale: pair.locale, title: content::entry_label(t, draft),
-                      problem: content::publish_problem(h, t, draft) });
+                      problem: problem, stage_name: if st.stage == () { () } else { st.stage.name } });
     }
   }
   #{ entries: entries }

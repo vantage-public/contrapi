@@ -2,6 +2,14 @@
 -- Replaces every row. Never load it over real data.
 BEGIN;
 DELETE FROM admin_session;
+-- Review workflows (chunk 12): the entries' stages, then the configuration.
+DELETE FROM entry_review;
+DELETE FROM review_workflow_type;
+DELETE FROM review_stage_role;
+UPDATE review_workflow SET required_stage_id = NULL;
+DELETE FROM review_stage;
+DELETE FROM review_workflow;
+DELETE FROM review_log;
 DELETE FROM person;
 DELETE FROM perk;
 DELETE FROM button;
@@ -1053,4 +1061,38 @@ JOIN (SELECT e.type, e.document_id,
       FROM localized_entry e WHERE e.locale = 'en' AND (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'product_page'))) s
   ON s.type = t.type AND s.document_id = t.document_id
 WHERE t.locale <> 'en' AND (t.published_at IS NULL OR t.type IN ('blog_page', 'category', 'faq', 'product_page'));
+-- review workflows (chunk 12, agents/chunks/12-review-workflows/seed/)
+INSERT INTO review_workflow (id, name, created_at, updated_at) VALUES (1, 'Default', '2026-01-01T09:00:00Z', '2026-01-01T09:00:00Z');
+INSERT INTO review_stage (id, workflow_id, name, color, position) VALUES (1, 1, 'To do', '#4945FF', 1);
+INSERT INTO review_stage (id, workflow_id, name, color, position) VALUES (2, 1, 'In progress', '#EE5E52', 2);
+INSERT INTO review_stage (id, workflow_id, name, color, position) VALUES (3, 1, 'Ready to review', '#9736E8', 3);
+INSERT INTO review_stage (id, workflow_id, name, color, position) VALUES (4, 1, 'Reviewed', '#328048', 4);
+UPDATE review_workflow SET required_stage_id = 4 WHERE id = 1;
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (1, 'to', 'author');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (1, 'to', 'editor');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (1, 'from', 'author');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (1, 'from', 'editor');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (1, 'from', 'translator');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (2, 'to', 'author');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (2, 'to', 'editor');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (2, 'to', 'translator');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (2, 'to', 'reviewer');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (2, 'from', 'author');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (2, 'from', 'editor');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (2, 'from', 'translator');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (3, 'to', 'author');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (3, 'to', 'editor');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (3, 'to', 'translator');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (3, 'to', 'reviewer');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (3, 'from', 'editor');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (3, 'from', 'reviewer');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (4, 'to', 'editor');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (4, 'to', 'reviewer');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (4, 'from', 'editor');
+INSERT INTO review_stage_role (stage_id, direction, role) VALUES (4, 'from', 'reviewer');
+INSERT INTO review_workflow_type (type, workflow_id) VALUES ('article', 1);
+INSERT INTO review_workflow_type (type, workflow_id) VALUES ('page', 1);
+INSERT INTO entry_review (id, type, document_id, locale, stage_id, assignee_id, created_by_id, stage_changed_at, stage_changed_by_id) VALUES ('article:p6khbwj0s2g1y8xgtl8rpsys:en', 'article', 'p6khbwj0s2g1y8xgtl8rpsys', 'en', 3, 'usr_reviewer', 'usr_author', '2026-02-18T10:00:00Z', 'usr_author');
+SELECT setval(pg_get_serial_sequence('review_workflow', 'id'), (SELECT max(id) FROM review_workflow));
+SELECT setval(pg_get_serial_sequence('review_stage', 'id'), (SELECT max(id) FROM review_stage));
 COMMIT;

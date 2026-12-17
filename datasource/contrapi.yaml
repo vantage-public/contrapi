@@ -22,7 +22,8 @@ invariants:
       // This runs for every build of every guarded table (a component hook builds ~46), so it
       // does as little as it can: one `switch` to place the table, then nothing more for a
       // super admin. Owned tables: rows say who created them (created_by_id): the 12 content
-      // tables, the 31 component tables and `block` (Q3 stamps), and the worklists.
+      // tables, the 31 component tables and `block` (Q3 stamps), the worklists, and entry_review
+      // (chunk 12: an entry's stage and assignee, created_by_id copied from its draft).
       let owned = switch table_name {
         "article" | "blog_page" | "category" | "faq" | "global" | "logo" | "page" | "plan"
           | "product_page" | "product" | "redirection" | "testimonial" => true,
@@ -32,7 +33,7 @@ invariants:
           | "related_articles_block" | "related_products_block" | "form_section_block"
           | "globe_card" | "ray_card" | "graph_card" | "social_media_card" | "step" | "launch"
           | "form" | "section" | "social_icon_link" | "form_input" | "graph_top_item" | "ray_items" => true,
-        "entry_queue" | "waiting_by_type" | "translation_todo" => true,
+        "entry_queue" | "waiting_by_type" | "translation_todo" | "entry_review" => true,
         "localized_entry" | "translation" => false,
         _ => throw `table ${table_name} has a locale this rule doesn't know; list it in datasource/contrapi.yaml or give it its own rule`
       };
@@ -114,3 +115,9 @@ invariants:
       # check_delete reads who made the other versions (rows an author can't see) for that
       # confirmation; it returns only their language and creator's name.
       - { type: action, name: check_delete, when: 'session.roles.contains("author")' }
+      # Chunk 12: reviewers change no content but move review stages and assignees; these two
+      # actions write only entry_review, after their bodies check the stage roles and the
+      # language (lib/content.rhai may_review_locale, may_leave_stage, may_enter_stage).
+      # Spec: agents/chunks/12-review-workflows/notes/entry-stage-and-assignee.md
+      - { type: action, name: move_stage, when: 'session.roles.contains("reviewer")' }
+      - { type: action, name: assign_entry, when: 'session.roles.contains("reviewer")' }

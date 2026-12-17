@@ -14,3 +14,6 @@ deny: { actions: [insert, update, delete] }
 columns:
   id: { type: string, flags: [id] }
   name: { type: string, flags: [title] }
+  # Chunk 12: who may be assigned (assign_entry, assignee_options): switched-off people can't.
+  # Fixtures without it read () and count as switched on.
+  active: { type: bool, label: Active }

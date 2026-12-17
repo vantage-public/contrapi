@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Who may move entries into (`to`) and out of (`from`) a review stage (chunk 12): one row per
+# stage, direction and role; a person's roles add up. Super Admin is never listed: always allowed.
+# A link table: the id is `<stage_id>:<direction>:<role>`, computed by the database.
+# Spec: agents/chunks/12-review-workflows/notes/stage-permissions.md
+datasource: contrapi
+title: Stage role
+columns:
+  id: { type: string, flags: [id], expr: 'sql::concat([sql::expr("stage_id::text"), ":", sql::ident("direction"), ":", sql::ident("role")])' }
+  stage_id: { type: int, flags: [mandatory], label: Stage, references: { table: review_stage, kind: has_one, name: stage } }
+  stage.name: { type: string, label: Stage name }
+  direction:
+    type: string
+    flags: [mandatory]
+    label: Direction
+    # to: "May move entries here"; from: "May move entries out" (the page's value labels)
+    enum: [to, from]
+  role:
+    type: string
+    flags: [title, mandatory]
+    label: Role
+    enum: [super_admin, editor, author, reviewer, translator]
+postgres:
+  listen: [review_stage_role, review_stage]
+log_changes: { into: review_log }

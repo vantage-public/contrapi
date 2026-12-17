@@ -21,4 +21,6 @@ body: |
   let sessions = session.revoke_all("roles", args.role);
   // Row by row: the link table refuses bulk deletes (deny: delete_all).
   for r in rows { table("admin_user_role").delete(r.id); }
+  // Chunk 12: the retired role no longer moves entries into or out of any review stage.
+  for r in table("review_stage_role").where("role", args.role).list() { table("review_stage_role").delete(r.id); }
   #{ people: people, sessions: sessions }

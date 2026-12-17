@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: edit view, Review Workflows panel (12)</title>
+<style>
+  /* Wireframe only: layout, no styling work. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #222; background: #fff; }
+  .state-label { background: #ffe; border: 1px dashed #aa8; padding: 6px 10px; margin: 24px 16px 0; font-size: 12px; }
+  .note { font-size: 12px; color: #555; margin: 4px 16px; }
+  .screen { border: 1px solid #999; margin: 8px 16px 24px; display: grid; grid-template-columns: 1fr 300px; min-height: 300px; }
+  .form { padding: 12px 16px; border-right: 1px solid #999; }
+  .side { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  .panel { border: 1px solid #999; padding: 10px; }
+  .panel h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; color: #666; }
+  h1 { font-size: 20px; margin: 4px 0; }
+  .field { margin: 8px 0; }
+  .field label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 2px; }
+  .input { border: 1px solid #888; padding: 4px 8px; min-height: 18px; }
+  .select { border: 1px solid #555; padding: 4px 8px; display: flex; justify-content: space-between; }
+  .select::after { content: "▾"; }
+  .select.disabled { color: #999; border-color: #bbb; background: #f6f6f6; }
+  .options { border: 1px solid #555; border-top: 0; }
+  .options div { padding: 4px 8px; border-top: 1px solid #ddd; }
+  .options .cur { color: #999; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid #555; margin-right: 6px; vertical-align: middle; }
+  .hint { font-size: 12px; color: #666; margin-top: 3px; }
+  .err { font-size: 12px; color: #a00; margin-top: 3px; }
+  .btn { border: 1px solid #555; padding: 4px 10px; background: #f4f4f4; display: inline-block; text-align: center; }
+  .btn.primary { background: #ddd; font-weight: bold; }
+  .btn.disabled { color: #999; border-color: #bbb; }
+  .tabs span { border: 1px solid #888; padding: 2px 10px; margin-right: 4px; font-size: 12px; }
+  .tabs .on { background: #ddd; font-weight: bold; }
+  .pill { border: 1px solid #777; border-radius: 10px; padding: 0 8px; font-size: 12px; }
+  .muted { color: #777; font-size: 12px; }
+  .tooltip { border: 1px solid #555; background: #333; color: #fff; font-size: 12px; padding: 3px 6px; display: inline-block; margin-top: 4px; }
+  .toast { border: 2px solid #555; padding: 6px 10px; background: #f6f6f6; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<p class="note">Wireframe for approval (12). The edit view of 02/06/07 with a new <b>Review Workflows</b> panel
+in the right column, under the Entry panel, for content types that have a review workflow (Articles and Pages
+in the seed, Q3), on the Draft tab only. Stage dots use the stage's colour (Default: To do #4945FF, In progress
+#EE5E52, Ready to review #9736E8, Reviewed #328048). Required stage to publish: Reviewed. Words in quotes are
+Strapi's where Strapi has them.</p>
+
+<!-- ============================================================ STATE 1 -->
+<div class="state-label">State 1: Edna Editor on "Launch" (en), stage Ready to review, select open. She may move it to
+any other stage. Publish is disabled until the entry is in Reviewed (tooltip shown).</div>
+<div class="screen">
+  <div class="form">
+    <div class="tabs"><span class="on">Draft</span><span>Published</span> <span class="muted">· English (en) ▾</span></div>
+    <h1>Launch <span class="pill">Draft</span></h1>
+    <div class="field"><label>title *</label><div class="input">Launch</div></div>
+    <div class="field"><label>description *</label><div class="input">Our first rocket</div></div>
+    <div class="field"><label>slug</label><div class="input">launch</div></div>
+    <p class="muted">… the rest of the form (02) …</p>
+  </div>
+  <div class="side">
+    <div class="panel"><h4>Entry</h4>
+      <div class="btn primary disabled" style="width:100%">Publish</div>
+      <div class="tooltip">Move this entry to "Reviewed" to publish it</div>
+      <div class="btn" style="width:100%;margin-top:6px">Save</div>
+      <div class="muted" style="margin-top:6px">Publishing needs the "Reviewed" stage</div>
+      <div class="muted">⋯ Publish Multiple Locales · Unpublish Multiple Locales (07)</div>
+    </div>
+    <div class="panel"><h4>Review Workflows</h4>
+      <div class="field"><label>Review stage</label>
+        <div class="select"><span><span class="dot" style="background:#9736E8"></span>Ready to review</span></div>
+        <div class="options">
+          <div><span class="dot" style="background:#4945FF"></span>To do</div>
+          <div><span class="dot" style="background:#EE5E52"></span>In progress</div>
+          <div class="cur"><span class="dot" style="background:#9736E8"></span>Ready to review (current)</div>
+          <div><span class="dot" style="background:#328048"></span>Reviewed</div>
+        </div>
+        <div class="hint">In Ready to review since 2 days · moved by Arthur Author</div>
+      </div>
+      <div class="field"><label>Assignee</label>
+        <div class="select"><span>Rita Reviewer</span><span class="muted">✕ Clear assignee</span></div>
+      </div>
+    </div>
+    <div class="panel"><h4>Information</h4><div class="muted">Created … by … · Last update … (02)</div></div>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 2 -->
+<div class="state-label">State 2: Edna picked Reviewed. Toast; Publish is enabled.</div>
+<div class="screen" style="min-height:auto">
+  <div class="form"><div class="toast">Review stage updated.</div></div>
+  <div class="side">
+    <div class="panel"><h4>Entry</h4><div class="btn primary" style="width:100%">Publish</div><div class="btn" style="width:100%;margin-top:6px">Save</div></div>
+    <div class="panel"><h4>Review Workflows</h4>
+      <div class="field"><label>Review stage</label>
+        <div class="select"><span><span class="dot" style="background:#328048"></span>Reviewed</span></div>
+        <div class="hint">In Reviewed since just now · moved by Edna Editor</div></div>
+      <div class="field"><label>Assignee</label><div class="select"><span>Rita Reviewer</span><span class="muted">✕</span></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 3 -->
+<div class="state-label">State 3: Arthur Author on his own draft "(Draft) 5 Reasons…", moved to Ready to review. He may not
+move entries out of that stage, nor reassign them; Publish isn't shown at all (authors don't publish, 09).</div>
+<div class="screen" style="min-height:auto">
+  <div class="form"><h1>(Draft) 5 Reasons Why Your Content Needs to Go Orbital <span class="pill">Draft</span></h1></div>
+  <div class="side">
+    <div class="panel"><h4>Entry</h4><div class="btn" style="width:100%">Save</div></div>
+    <div class="panel"><h4>Review Workflows</h4>
+      <div class="field"><label>Review stage</label>
+        <div class="select disabled"><span><span class="dot" style="background:#9736E8"></span>Ready to review</span></div>
+        <div class="hint">You may not move entries out of "Ready to review"</div>
+        <div class="hint">In Ready to review since 3 minutes · moved by Arthur Author</div></div>
+      <div class="field"><label>Assignee</label>
+        <div class="select disabled"><span>Rita Reviewer</span></div>
+        <div class="hint">You may not change the assignee while the entry is in "Ready to review"</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 4 -->
+<div class="state-label">State 4: the Assignee combobox, typing "ri". Active people who can open this entry, by name, at
+most 20; their roles after the name. A pure author who didn't create the entry isn't offered (Q6).</div>
+<div class="screen" style="min-height:auto">
+  <div class="form"></div>
+  <div class="side">
+    <div class="panel"><h4>Review Workflows</h4>
+      <div class="field"><label>Assignee</label>
+        <div class="input">ri|</div>
+        <div class="options">
+          <div>Rita Reviewer <span class="muted">Reviewer</span></div>
+          <div>Theo Writer <span class="muted">Author, Translator (fr)</span></div>
+          <div class="muted">No one else matches.</div>
+        </div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 5 -->
+<div class="state-label">State 5: Fran Translator (fr) on the English version: the language isn't hers. Same panel on the French
+version lets her move To do → In progress → Ready to review.</div>
+<div class="screen" style="min-height:auto">
+  <div class="form"><div class="tabs"><span class="on">Draft</span> <span class="muted">· English (en) ▾</span></div></div>
+  <div class="side">
+    <div class="panel"><h4>Review Workflows</h4>
+      <div class="field"><label>Review stage</label>
+        <div class="select disabled"><span><span class="dot" style="background:#4945FF"></span>To do</span></div>
+        <div class="hint">You may not change the review stage of entries in English (en)</div></div>
+      <div class="field"><label>Assignee</label><div class="select disabled"><span class="muted">Unassigned</span></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 6 -->
+<div class="state-label">State 6: a new entry, or a locale not created yet (Strapi's words). After the first save the entry is in
+To do.</div>
+<div class="screen" style="min-height:auto">
+  <div class="form"><h1>Create an entry</h1></div>
+  <div class="side">
+    <div class="panel"><h4>Review Workflows</h4><div class="hint">Save this entry to set a review stage.</div></div>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 7 -->
+<div class="state-label">State 7: a workflow with one stage (an admin's set-up on the desktop).</div>
+<div class="screen" style="min-height:auto">
+  <div class="form"></div>
+  <div class="side">
+    <div class="panel"><h4>Review Workflows</h4>
+      <div class="field"><label>Review stage</label>
+        <div class="select disabled"><span><span class="dot" style="background:#4945FF"></span>Translate</span></div>
+        <div class="hint">This workflow has only one stage. Add stages to move entries between them.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 8 -->
+<div class="state-label">State 8: the move was refused by the server (someone changed the stage's roles meanwhile). The message
+under the field; the select shows the stored stage again.</div>
+<div class="screen" style="min-height:auto">
+  <div class="form"></div>
+  <div class="side">
+    <div class="panel"><h4>Review Workflows</h4>
+      <div class="field"><label>Review stage</label>
+        <div class="select"><span><span class="dot" style="background:#EE5E52"></span>In progress</span></div>
+        <div class="err">You may not move entries to "Reviewed"</div></div>
+    </div>
+  </div>
+</div>
+
+<p class="note">Not shown: the Published tab (panel hidden, as in Strapi); types without a workflow (no panel, Publish as in
+06); the connection lost (06's banner).</p>
+
+</body>
+</html>

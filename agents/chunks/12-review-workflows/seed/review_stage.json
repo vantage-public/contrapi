@@ -1,0 +1,30 @@
+[
+ {
+  "id": 1,
+  "workflow_id": 1,
+  "name": "To do",
+  "color": "#4945FF",
+  "position": 1
+ },
+ {
+  "id": 2,
+  "workflow_id": 1,
+  "name": "In progress",
+  "color": "#EE5E52",
+  "position": 2
+ },
+ {
+  "id": 3,
+  "workflow_id": 1,
+  "name": "Ready to review",
+  "color": "#9736E8",
+  "position": 3
+ },
+ {
+  "id": 4,
+  "workflow_id": 1,
+  "name": "Reviewed",
+  "color": "#328048",
+  "position": 4
+ }
+]

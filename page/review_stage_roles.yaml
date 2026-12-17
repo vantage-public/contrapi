@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Stage roles (chunk 12): which roles may move entries into ("to") or out of ("from") each
+# review stage. Super Admin is never listed: always allowed. A stage nobody is given can only be
+# reached or left by a Super Admin (or the desktop).
+# Spec: agents/chunks/12-review-workflows/notes/stage-permissions.md
+title: Stage roles
+body:
+  - kind: binder
+    name: stage_roles
+    observe: review_stage_role
+    params:
+      columns:
+        stage.name: { label: Stage }
+        direction:
+          label: Direction
+          labels: { to: May move entries here, from: May move entries out }
+        role:
+          label: Role
+          labels: { super_admin: Super Admin, editor: Editor, author: Author, reviewer: Reviewer, translator: Translator }
+      default_sort: { column: stage_id, direction: asc }
+      filter: [stage_id, direction, role]

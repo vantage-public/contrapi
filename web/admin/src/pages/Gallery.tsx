@@ -16,6 +16,7 @@ import { ComponentSections } from "./ComponentGallery";
 import { ZoneSections } from "./ZoneGallery";
 import { TranslationSections } from "./TranslationGallery";
 import { RolesSections } from "./RolesGallery";
+import { ReviewSections } from "./ReviewGallery";
 
 /*
  * /gallery: the edit view's components on sample data, in every state (empty, filled, error,
@@ -106,6 +107,7 @@ export function Gallery() {
 
         <TranslationSections Section={Section} Demo={Demo} />
         <RolesSections Section={Section} Demo={Demo} />
+        <ReviewSections Section={Section} Demo={Demo} />
 
         <Section title="Slug (uid)">
           <Demo label="follows the title (new entry)"><UidDemo init="hello-mars" linked available /></Demo>

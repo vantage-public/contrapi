@@ -1,0 +1,134 @@
+[
+ {
+  "id": "1:to:author",
+  "stage_id": 1,
+  "direction": "to",
+  "role": "author"
+ },
+ {
+  "id": "1:to:editor",
+  "stage_id": 1,
+  "direction": "to",
+  "role": "editor"
+ },
+ {
+  "id": "1:from:author",
+  "stage_id": 1,
+  "direction": "from",
+  "role": "author"
+ },
+ {
+  "id": "1:from:editor",
+  "stage_id": 1,
+  "direction": "from",
+  "role": "editor"
+ },
+ {
+  "id": "1:from:translator",
+  "stage_id": 1,
+  "direction": "from",
+  "role": "translator"
+ },
+ {
+  "id": "2:to:author",
+  "stage_id": 2,
+  "direction": "to",
+  "role": "author"
+ },
+ {
+  "id": "2:to:editor",
+  "stage_id": 2,
+  "direction": "to",
+  "role": "editor"
+ },
+ {
+  "id": "2:to:translator",
+  "stage_id": 2,
+  "direction": "to",
+  "role": "translator"
+ },
+ {
+  "id": "2:to:reviewer",
+  "stage_id": 2,
+  "direction": "to",
+  "role": "reviewer"
+ },
+ {
+  "id": "2:from:author",
+  "stage_id": 2,
+  "direction": "from",
+  "role": "author"
+ },
+ {
+  "id": "2:from:editor",
+  "stage_id": 2,
+  "direction": "from",
+  "role": "editor"
+ },
+ {
+  "id": "2:from:translator",
+  "stage_id": 2,
+  "direction": "from",
+  "role": "translator"
+ },
+ {
+  "id": "3:to:author",
+  "stage_id": 3,
+  "direction": "to",
+  "role": "author"
+ },
+ {
+  "id": "3:to:editor",
+  "stage_id": 3,
+  "direction": "to",
+  "role": "editor"
+ },
+ {
+  "id": "3:to:translator",
+  "stage_id": 3,
+  "direction": "to",
+  "role": "translator"
+ },
+ {
+  "id": "3:to:reviewer",
+  "stage_id": 3,
+  "direction": "to",
+  "role": "reviewer"
+ },
+ {
+  "id": "3:from:editor",
+  "stage_id": 3,
+  "direction": "from",
+  "role": "editor"
+ },
+ {
+  "id": "3:from:reviewer",
+  "stage_id": 3,
+  "direction": "from",
+  "role": "reviewer"
+ },
+ {
+  "id": "4:to:editor",
+  "stage_id": 4,
+  "direction": "to",
+  "role": "editor"
+ },
+ {
+  "id": "4:to:reviewer",
+  "stage_id": 4,
+  "direction": "to",
+  "role": "reviewer"
+ },
+ {
+  "id": "4:from:editor",
+  "stage_id": 4,
+  "direction": "from",
+  "role": "editor"
+ },
+ {
+  "id": "4:from:reviewer",
+  "stage_id": 4,
+  "direction": "from",
+  "role": "reviewer"
+ }
+]

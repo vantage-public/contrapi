@@ -104,4 +104,11 @@ body: |
       table("translation").patch(tr.id, #{ source_locale: (), source_updated_at: () });
     }
   }
+  // Chunk 12: the review stage and assignee of each deleted document × locale (one locale, or
+  // every locale) go with it. Spec: agents/chunks/12-review-workflows/notes/entry-stage-and-assignee.md
+  let reviews = #{};
+  for r in doomed { reviews[content::review_key(args.type, r.document_id, r.locale)] = true; }
+  for key in reviews.keys() {
+    if table("entry_review").get(key) != () { table("entry_review").delete(key); }
+  }
   #{ deleted: doomed.len(), documents: documents, components: tree.len() }

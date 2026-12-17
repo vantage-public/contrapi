@@ -14,16 +14,26 @@ import { RowMenu } from "../components/RowMenu";
 import { DeleteDialog, type DeleteRequest } from "../components/DeleteDialog";
 import { BulkPublishDialog, BulkUnpublishDialog } from "../components/BulkPublish";
 import { showToast } from "../components/Toaster";
+import { StageLabel, useReviewFilterInfo } from "../review";
 
-type Col = ListColumn & { sortable: boolean; kind: "title" | "plain" | "locales" | "status" | "updated" };
+type Col = ListColumn & { sortable: boolean; kind: "title" | "plain" | "locales" | "status" | "updated" | "stage" | "assignee" };
 
-function listColumns(t: ContentType): Col[] {
+function listColumns(t: ContentType, review: boolean): Col[] {
   const cols: Col[] = [
     { name: t.titleColumn, label: t.fields.find((f) => f.name === t.titleColumn)?.label ?? t.titleColumn, sortable: true, kind: "title" },
     ...t.columns.map((c) => ({ ...c, sortable: true, kind: "plain" as const })),
   ];
-  if (t.localized) cols.push({ name: "locales", label: "Available in", sortable: false, kind: "locales" });
+  const locales: Col = { name: "locales", label: "Available in", sortable: false, kind: "locales" };
+  if (t.localized && !review) cols.push(locales);
   if (t.draftAndPublish) cols.push({ name: "status", label: "Status", sortable: true, kind: "status" });
+  // Chunk 12: types in a review workflow show the stage (sorted by its place in the workflow,
+  // ours) and the assignee right after Status, then Available in (lists-home-queue.md,
+  // mockups/list-review-columns.html, approved).
+  if (review) {
+    cols.push({ name: "review_stage_position", label: "Review stage", sortable: true, kind: "stage" });
+    cols.push({ name: "assignee_name", label: "Assignee", sortable: true, kind: "assignee" });
+    if (t.localized) cols.push(locales);
+  }
   cols.push({ name: "updated_at", label: "Updated", sortable: true, kind: "updated" });
   return cols;
 }
@@ -39,6 +49,8 @@ const TITLE_MIN_REM = 16;
 function colRem(c: Col): number {
   if (c.kind === "status") return 7.5;
   if (c.kind === "locales") return 7.5;
+  if (c.kind === "stage") return 10.5;
+  if (c.kind === "assignee") return 9.5;
   if (c.kind === "updated" || c.format === "relative") return 8.5;
   if (c.format === "money") return 6.5;
   if (c.format === "bool") return 5.5;
@@ -50,6 +62,7 @@ const tableMinRem = (cols: Col[]) =>
 
 /** The full value on hover, for text a narrow cell cuts off. */
 function cellTitle(c: Col, row: ContentRow): string | undefined {
+  if (c.kind === "stage") return String(row.review_stage_name ?? "") || undefined;
   if (c.kind === "locales" || c.kind === "status" || c.kind === "updated" || c.format === "relative") return undefined;
   const v = row[c.name];
   return v === null || v === undefined || v === "" ? undefined : formatValue(v, c.format);
@@ -68,7 +81,9 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
   const person = usePerson();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const { locale, sortCol, sortDir, q, fields, filters, where } = listQuery(t, params, useLocales().defaultCode);
+  const review = useReviewFilterInfo(t.key);
+  const { locale, sortCol, sortDir, q, fields, filters, where, assignedToMe } =
+    listQuery(t, params, useLocales().defaultCode, { review, me: person?.id ?? null });
   const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
   const pageSizeParam = Number(params.get("pageSize") ?? 10);
   const pageSize = PAGE_SIZES.includes(pageSizeParam) ? pageSizeParam : 10;
@@ -107,7 +122,7 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
   const { count } = useCount(collection);
   const total = count ?? (win.lengthExact ? win.length : null);
 
-  const allCols = listColumns(t);
+  const allCols = listColumns(t, review !== null);
   const toggleable = allCols.filter((c) => c.kind !== "title");
   const cols = allCols.filter((c) => !hidden.includes(c.name));
 
@@ -130,10 +145,10 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
   const toggle = (doc: string) => setSelected((s) => (s.includes(doc) ? s.filter((x) => x !== doc) : [...s, doc]));
 
   // A new page, locale, search or filter starts with nothing ticked.
-  const viewKey = `${locale}|${q}|${params.get("filters")}|${page}|${pageSize}`;
+  const viewKey = `${locale}|${q}|${params.get("filters")}|${params.get("assigned")}|${page}|${pageSize}`;
   useEffect(() => setSelected([]), [viewKey]);
 
-  const filtered = Boolean(q) || filters.length > 0;
+  const filtered = Boolean(q) || filters.length > 0 || assignedToMe;
 
   // Duplicate (Q5): one click makes the copy and opens it.
   async function duplicate(row: ContentRow) {
@@ -223,7 +238,15 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
               fields={fields}
               filters={filters}
               onChange={(f) => update({ filters: serializeFilters(f), page: null })}
+              me={person?.id ? { id: person.id, name: person.name } : null}
             />
+            {/* Chunk 12 (ours): the most common filter in one click, on types with a workflow. */}
+            {review && (
+              <button type="button" aria-pressed={assignedToMe} onClick={() => update({ assigned: assignedToMe ? null : "me", page: null })}
+                className={`flex items-center gap-1 rounded-full border px-3 py-1 text-sm ${assignedToMe ? "border-neutral-500 bg-neutral-150 font-semibold text-neutral-800" : "border-neutral-200 bg-neutral-0 text-neutral-800 hover:border-neutral-500"}`}>
+                Assigned to me {assignedToMe && <X size={12} aria-hidden />}
+              </button>
+            )}
           </>
         )}
         <div className="flex-1" />
@@ -345,12 +368,18 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
         {win.settled && !win.error && rows.length === 0 && (
           <div className="flex flex-col items-center gap-3 py-14 text-neutral-600">
             <FileX size={48} className="text-primary-200" />
-            {filtered ? (
+            {assignedToMe && !q && filters.length === 0 ? (
+              <>
+                <p className="font-semibold text-neutral-800">No {t.displayName.toLowerCase()} are assigned to you</p>
+                <p>Clear the filter to see every {t.displayName.toLowerCase().replace(/s$/, "")}.</p>
+                <button type="button" onClick={() => update({ assigned: null, page: null })} className="text-primary-600 hover:underline">Clear the filter</button>
+              </>
+            ) : filtered ? (
               <>
                 <p className="font-semibold text-neutral-800">No entries match</p>
                 <button
                   type="button"
-                  onClick={() => { setQInput(""); update({ q: null, filters: null, page: null }); }}
+                  onClick={() => { setQInput(""); update({ q: null, filters: null, assigned: null, page: null }); }}
                   className="text-primary-600 hover:underline"
                 >
                   Clear filters
@@ -436,6 +465,10 @@ const Cell = observer(({ col, row }: { col: Col; row: ContentRow }) => {
       return <LocaleChips locales={v} />;
     case "status":
       return <StatusBadge status={v} />;
+    case "stage":
+      return <StageLabel name={row.review_stage_name as string | null} color={row.review_stage_color as string | null} />;
+    case "assignee":
+      return <>{(v as string | null) || <span className="text-neutral-500">–</span>}</>;
     case "updated":
       return (
         <Tip label={fullDate(v as string)}>

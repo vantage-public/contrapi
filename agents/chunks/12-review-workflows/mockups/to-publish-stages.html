@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: To publish with review stages (12)</title>
+<style>
+  /* Wireframe only: layout, no styling work. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #222; background: #fff; }
+  .state-label { background: #ffe; border: 1px dashed #aa8; padding: 6px 10px; margin: 24px 16px 0; font-size: 12px; }
+  .note { font-size: 12px; color: #555; margin: 4px 16px; }
+  .screen { border: 1px solid #999; margin: 8px 16px 24px; display: grid; grid-template-columns: 200px 1fr; min-height: 340px; }
+  .menu { border-right: 1px solid #999; padding: 10px; font-size: 13px; }
+  .menu div { padding: 3px 0; }
+  .menu .on { font-weight: bold; }
+  .main { padding: 12px 16px; }
+  h1 { font-size: 20px; margin: 4px 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+  .tabs span { border: 1px solid #888; border-bottom: 0; padding: 4px 12px; margin-right: 4px; }
+  .tabs .on { background: #ddd; font-weight: bold; }
+  .chip { border: 1px solid #888; border-radius: 12px; padding: 2px 10px; font-size: 12px; }
+  .chip.on { background: #ddd; font-weight: bold; }
+  .pill { border: 1px solid #777; border-radius: 10px; padding: 0 8px; font-size: 12px; }
+  .select { border: 1px solid #555; padding: 3px 8px; display: inline-block; }
+  .select::after { content: " ▾"; }
+  .btn { border: 1px solid #555; padding: 2px 8px; background: #f4f4f4; font-size: 12px; }
+  .bulk { border: 1px solid #555; background: #f0f0f0; padding: 6px 10px; display: flex; gap: 10px; align-items: center; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #bbb; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #eee; font-size: 12px; }
+  .muted { color: #777; font-size: 12px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid #555; margin-right: 6px; vertical-align: middle; }
+  .menu-pop { border: 2px solid #555; background: #fff; display: inline-block; font-size: 13px; }
+  .menu-pop div { padding: 4px 10px; border-top: 1px solid #ddd; }
+  .empty { border: 1px dashed #888; padding: 30px; text-align: center; margin-top: 12px; }
+</style>
+</head>
+<body>
+
+<p class="note">Wireframe for approval (12). 09's approved "To publish" page (<code>/content-manager/review</code>) gets two
+tabs (Q7). <b>Ready to publish</b> is 09's queue, limited to entries that may be published now: types without a workflow as
+before, workflow types only in the required stage (Reviewed). <b>In review</b> lists draft and modified entries of
+workflow types that aren't there yet, across types, with their stage and assignee; its "Move to…" menu offers only the
+moves this person may make. Both live: a row changes tab when its stage changes. Italic rows are examples.</p>
+
+<!-- ============================================================ STATE 1 -->
+<div class="state-label">State 1: Rita Reviewer, Ready to publish.</div>
+<div class="screen">
+  <nav class="menu"><div>Articles</div><div>…</div><div style="margin-top:8px">Translations</div><div class="on">To publish <span class="pill">2</span></div></nav>
+  <main class="main">
+    <h1>To publish</h1>
+    <div class="tabs"><span class="on">Ready to publish (2)</span><span>In review (3)</span></div>
+    <div class="muted" style="margin-top:8px">Articles and Pages need the "Reviewed" stage before publishing.</div>
+    <div class="row">
+      <span class="chip on">All (2)</span><span class="chip">Draft (1)</span><span class="chip">Modified (1)</span>
+      <span style="flex:1"></span><span class="select">All content types</span> <span class="select">All locales</span>
+    </div>
+    <table>
+      <tr><th></th><th>Entry</th><th>Content type</th><th>Locale</th><th>Status</th><th>Review stage</th><th>Last edited</th><th>Created by</th><th></th></tr>
+      <tr class="muted"><td>☐</td><td><i>Why Strapi 5 is a game changer</i></td><td>Articles</td><td>en</td><td><span class="pill">Modified</span></td><td><span class="dot" style="background:#328048"></span>Reviewed</td><td>yesterday · Edna Editor</td><td>—</td><td><span class="btn">Publish</span> <span class="btn">Open</span></td></tr>
+      <tr class="muted"><td>☐</td><td><i>Pro plan</i></td><td>Plans</td><td>fr</td><td><span class="pill">Draft</span></td><td class="muted">—</td><td>3 hours ago · Fran Translator</td><td>—</td><td><span class="btn">Publish</span> <span class="btn">Open</span></td></tr>
+    </table>
+    <p class="muted">Plans have no workflow: "—" in Review stage, published as in 09.</p>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 2 -->
+<div class="state-label">State 2: Rita Reviewer, In review, "Ready to review" chip on, the Move to… menu open on Arthur's draft.</div>
+<div class="screen">
+  <nav class="menu"><div>Articles</div><div>…</div><div class="on">To publish <span class="pill">2</span></div></nav>
+  <main class="main">
+    <h1>To publish</h1>
+    <div class="tabs"><span>Ready to publish (2)</span><span class="on">In review (3)</span></div>
+    <div class="row" style="margin-top:8px">
+      <span class="chip">All (3)</span>
+      <span class="chip"><span class="dot" style="background:#4945FF"></span>To do (1)</span>
+      <span class="chip"><span class="dot" style="background:#EE5E52"></span>In progress (1)</span>
+      <span class="chip on"><span class="dot" style="background:#9736E8"></span>Ready to review (1)</span>
+      <span class="chip">Assigned to me (1)</span>
+      <span style="flex:1"></span><span class="select">All content types</span> <span class="select">All locales</span>
+    </div>
+    <table>
+      <tr><th>Entry</th><th>Content type</th><th>Locale</th><th>Status</th><th>Review stage</th><th>Assignee</th><th>In stage since ▼</th><th>Last edited</th><th></th></tr>
+      <tr><td>(Draft) 5 Reasons Why Your Content Needs to Go Orbital</td><td>Articles</td><td>en</td><td><span class="pill">Draft</span></td><td><span class="dot" style="background:#9736E8"></span>Ready to review</td><td>Rita Reviewer</td><td>2 days · Arthur Author</td><td>17 Feb · Arthur Author</td>
+        <td><span class="btn">Move to… ▾</span> <span class="btn">Open</span><br>
+          <div class="menu-pop"><div><span class="dot" style="background:#EE5E52"></span>In progress</div><div><span class="dot" style="background:#328048"></span>Reviewed</div></div></td></tr>
+    </table>
+    <p class="muted">No bulk bar here (a move is one entry at a time, as in Strapi). Sorted by time in the stage, longest first.
+    After "Reviewed" the row moves to Ready to publish with toast "Review stage updated." A refused move shows its
+    message as a toast. Rita's menu has no "To do": reviewers may not move entries there (Q4).</p>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 3 -->
+<div class="state-label">State 3: Arthur Author (may not publish): the page is "Review" in his menu and shows the In review tab
+only, with his own entries (the rule narrows them). His Move to… on an entry In progress offers To do and Ready to review.</div>
+<div class="screen" style="min-height:auto">
+  <nav class="menu"><div>Articles</div><div>…</div><div class="on">Review</div></nav>
+  <main class="main">
+    <h1>Review</h1>
+    <div class="row"><span class="chip on">All (1)</span><span class="chip">In progress (1)</span><span class="chip">Assigned to me (0)</span></div>
+    <table>
+      <tr><th>Entry</th><th>Content type</th><th>Locale</th><th>Status</th><th>Review stage</th><th>Assignee</th><th>In stage since</th><th></th></tr>
+      <tr class="muted"><td><i>Orbit notes</i></td><td>Articles</td><td>en</td><td><span class="pill">Draft</span></td><td><span class="dot" style="background:#EE5E52"></span>In progress</td><td>–</td><td>1 hour · Arthur Author</td><td><span class="btn">Move to… ▾</span> <span class="btn">Open</span></td></tr>
+    </table>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 4 -->
+<div class="state-label">State 4: empty states.</div>
+<div class="screen" style="min-height:auto">
+  <nav class="menu"><div class="on">To publish</div></nav>
+  <main class="main">
+    <div class="tabs"><span>Ready to publish (0)</span><span class="on">In review (0)</span></div>
+    <div class="empty"><strong>Nothing is in review</strong><p class="muted">Entries appear here when they are saved in a content type with a review workflow.</p></div>
+    <p class="muted">Ready to publish, empty: 09's "Nothing is waiting to be published", plus "3 entries are still in review" with a link
+    to the other tab when there are some.</p>
+  </main>
+</div>
+
+</body>
+</html>

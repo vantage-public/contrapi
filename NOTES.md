@@ -135,6 +135,33 @@ No query repeated within an open; no query per row. Per-record rights come in on
 content tables) with the tree status from `entry_tree_row`, as 06's `status` does; on the seed
 both stay under 100 ms.
 
+## Chunk 12: review workflows (list stage column, edit view panel, To publish tabs)
+
+Measured 2026-12-17, local profile, seed data (Default workflow, Articles and Pages in it),
+Chromium at 1440 px, signed in as a throwaway editor, query log on; each screen opened fresh from
+`about:blank`, then left 15-20 s. Counts are queries on `contrapi`; every open also has the
+session re-check gets on `people`.
+
+| screen | queries on open | slowest query | changed |
+|---|---|---|---|
+| Articles list (en), sorted by Review stage | 1 article window (the six review columns are subqueries on the view `entry_review_state` inside the same SELECT) + 1 count + 1 `record_actions` list + menu dots + `locale` + `translation_todo` pill + 1 `review_stage` + 1 `review_workflow_type` (both instant entities) | 17 ms (the rights list); the window 10-16 ms | `review_workflow_types` got a `default_sort` (without one its instant load and the `.all` collection were two reads); `useStages` reads the instant `review_stages.all` instead of a second sorted collection |
+| Article edit view (Ready to review, en) | 06's reads (record, count, next/previous window, component lists) + menu dots + the `review_options` run: 1 `review_workflow_type` get, 1 `review_workflow` get, 1 stage list, 1 `entry_review` get, **1 `review_stage_role` list**, 1 draft read, 2 `admin_name` gets (assignee, mover) | 21 ms (the run's draft read) | stage roles read once per run for the whole workflow (`review_state.roles`); it had been one list per stage checked (5) |
+| To publish, Ready to publish tab | 1 `entry_queue` window + 5 `entry_queue` counts (Ready tab, In review tab, Draft chip, Modified chip; the menu's figure is now summed from the dots' `waiting_by_type`, see below) + menu dots + `locale` + stages + types + `translation_todo` pill | 78 ms (a count over `entry_queue`) | the In review count is counted once for the page (tab label, Ready's empty-state link, In review's All chip); it had been asked twice |
+| To publish, In review tab (switching) | 1 `entry_queue` window (by time in stage) + 4 counts (three stage chips, Assigned to me) | 55 ms | All reuses the tab's count |
+| Idle, To publish open (60 s) | 0 on `contrapi`; the 30 s session re-check only | — | none |
+
+No query per row: the list's stage and assignee are columns of the list's own SELECT, the queue's
+come from the left join in `entry_queue`. V4 (spec): `EXPLAIN ANALYZE` of a 25-row page list with
+the six columns sorted by stage: 2.8 ms execution on the seed (the view's `type = 'page'` prunes
+the other 11 UNION ALL branches), so no lateral-join rewrite was needed.
+
+The menu's To publish figure is summed from `waiting_by_type.ready` (the dots' live collection)
+instead of an `entry_queue` count: on the edit view no `entry_queue` collection is open, and the
+count alone was not asked again after a stage move there (it was on the queue page). FEEDBACK.md.
+
+First open of a table after the API (re)starts reads one unfiltered 100-row window of it
+(`entry_queue`, `block`, `seo`, `translation_todo`), as noted for chunk 05: not repeated on later opens.
+
 ## What is left, and why
 
 - **Each save re-reads every open collection of the table twice**: once after the API's own
