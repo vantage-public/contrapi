@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Restore a history version onto its entry × locale's draft (the same row, same id): the
+# fields from the snapshot (fields added since become empty, removed ones are skipped) and the
+# whole component and block tree, as new rows; then a "restored" version pointing at it. The
+# published row and its tree are never touched: a published entry becomes Modified, a
+# never-published one stays Draft. Atomic: a hook's refusal (a slug now taken) rolls back the
+# fields, the tree and the version, and its sentence reaches the person.
+# Who: whoever may save that entry × locale (09): Super Admin, Editor within their languages,
+# an Author on their own entries, a Translator in theirs; reviewers never. A pure author can't
+# read other people's versions ("This version no longer exists").
+# Not a row action: an API row action's `when:` can't read the session (FEEDBACK.md); the web
+# reads `record_actions` of the entry's draft instead (save_entry = may edit).
+# Spec: agents/chunks/13-content-history/notes/restore.md
+kind: script
+label: Restore
+icon: RotateCcw
+atomic: true
+params:
+  version_id: { type: string, label: Version }
+returns:
+  components: { type: int }
+  version_id: { type: string }
+body: |
+  import "content" as content;
+  let desktop = session.is_desktop();
+  let h = #{};
+  for k in content::history_tables() { h[k] = table(k); }
+  let v = if args.version_id == () || args.version_id == "" { () } else { h.history_version.get(args.version_id) };
+  // Gone, or not readable by this person (09 Q8: one message for both).
+  if v == () { fail("This version no longer exists"); }
+  let t = v.entry_type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  // Rights first, for a plain message. Translators run this under the editorial rule's
+  // exception (the tree's rows are deleted and re-made, which the rule refuses them), so
+  // restore_refusal is what holds for them, ownership included.
+  if !desktop {
+    let refusal = content::restore_refusal(h, session, v.locale, v.created_by_id);
+    if refusal != () { fail(refusal); }
+  }
+  let draft = content::version_row(h, t, v.document_id, v.locale);
+  if draft == () {
+    fail(if v.locale == () { "This entry no longer exists" } else { "This entry no longer exists in " + content::locale_name(h, v.locale) });
+  }
+  // The same rights again on the live draft row (its own locale and creator), still before any
+  // write: under the translators' exception nothing else stands between this body and the row.
+  if !desktop {
+    let refusal = content::restore_refusal(h, session, draft.locale, draft.created_by_id);
+    if refusal != () { fail(refusal); }
+  }
+  let newest = content::newest_version(h, t, v.document_id, v.locale);
+  if newest != () && newest.id == v.id && content::version_matches(v, content::indexed_stamp(h, content::place_index(), t, draft)) {
+    fail("This is already the current version");
+  }
+  let now = now();
+  let user_id = if desktop { () } else { session.user_id };
+  let n = content::restore_snapshot(h, t, draft, parse_json(v.data), user_id, now);
+  let w = content::write_snapshot(h, t, content::version_row(h, t, v.document_id, v.locale), "restored",
+    #{ author: content::version_author(session, desktop), days: app.history_retention_days, now: now, restored_from: v.id });
+  #{ components: n, version_id: w.id }

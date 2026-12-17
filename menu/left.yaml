@@ -64,6 +64,8 @@ items:
       - { page: locales, label: Locales, icon: Earth }
       - { page: locale_settings, label: Locale settings, icon: Globe }
       - { page: translations, label: Translations, icon: ListChecks }
+      # Content history (chunk 13): every version of every entry.
+      - { page: history, label: Content history, icon: Clock, args: { heading: '"Content history"' } }
   # Review workflows (chunk 12): configured on the desktop only.
   - section: Review workflows
     icon: GitBranch

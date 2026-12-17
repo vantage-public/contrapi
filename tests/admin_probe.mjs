@@ -59,14 +59,20 @@ const COMPONENTS = ["seos", "navbars", "footers", "links", "buttons", "perks", "
 equal("the schema lists the 12 content entities, the 32 component tables and the menu's waiting counts",
   tables.map((t) => t.name).sort(),
   [...LISTS.map(([t]) => t).filter((t, i, a) => a.indexOf(t) === i), ...COMPONENTS, "waiting_by_type",
-    "locales", "translation_todo", "entry_queue", "review_stages", "review_workflow_types"].sort());
+    "locales", "translation_todo", "entry_queue", "review_stages", "review_workflow_types", "history_versions"].sort());
 const actionNames = (() => { try { return (JSON.parse(schema).actions ?? []).map((a) => a.name).sort(); } catch { return []; } })();
 // Chunk 09: me, record_actions (who may do what, per record) and check_delete. No action about
 // people (roles, languages, sessions) is served: they are managed on the desktop.
 equal("the schema's actions", actionNames,
   ["assign_entry", "assignee_options", "check_delete", "check_publish", "check_uid", "clone_entry", "create_entry", "create_translation", "delete_entries", "describe_fields",
-    "discard_draft", "generate_uid", "mark_translated", "me", "move_stage", "publish_entries", "record_actions", "review_options", "save_filled_translation", "sign_in", "sign_out",
-    "translation_diff", "unpublish_entries"]);
+    "discard_draft", "generate_uid", "mark_translated", "me", "move_stage", "publish_entries", "record_actions", "restore_version", "review_options", "save_filled_translation", "sign_in", "sign_out",
+    "snapshot_version", "translation_diff", "unpublish_entries", "version_preview"]);
+// Chunk 13: versions are read-only for clients and never carry their snapshot (`data`);
+// record_history_baseline and purge_expired_history are desktop only (not in the list above).
+const historyTable = tables.find((t) => t.name === "history_versions");
+check("history versions are read-only and served without their snapshot",
+  historyTable?.read_only === true && !(historyTable?.columns ?? []).some((c) => c.name === "data"),
+  JSON.stringify({ read_only: historyTable?.read_only, columns: (historyTable?.columns ?? []).map((c) => c.name) }));
 // Chunk 12: the review configuration is read-only for clients, and an entry's stage row isn't
 // served at all (only move_stage and assign_entry change it).
 check("review stages and workflow types are read-only, entry_review isn't served",
@@ -549,6 +555,7 @@ if (signedOutOnly) {
   equal("…created by the seed's author", rows(waiting).map((r) => r.created_by_id), ["usr_author"]);
 
   await rolesProbe(token);
+  await historyProbe(token);
 
   // delete_entries: its refusals only, so the seeded data stays as it is (the deletes
   // themselves are covered by tests/scenarios/delete-entries.yaml).
@@ -764,4 +771,123 @@ async function rolesProbe(adminToken) {
   equal("…both versions (published rows were unpublished)", gone.result?.deleted, 2);
   refused("…and its review state is gone with it", await admin.invoke("review_options", { type: "article", document_id: doc, locale: "en" }), /no longer exists/);
   admin.close();
+}
+
+/*
+ * Chunk 13: content history over the API, on a throwaway plan the CI admin makes and deletes
+ * again: the creating action's version, a Save's snapshot (merged into it: same person within
+ * 10 s), idempotent snapshots, publish's version, a later save's version naming what changed,
+ * the preview, refusals by a reviewer and an author (each changing nothing), a restore round trip
+ * and the current version's refusal; client writes to versions refused; deleting the plan gives
+ * its last version an expiry date. Spec: agents/chunks/13-content-history/notes/
+ */
+async function historyProbe(adminToken) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const emailOf = (role) => authorEmail.replace(/^ci-author@/, `ci-${role}@`);
+  const c = await connect(api, adminToken);
+  let n = 0;
+  // Each read with a filter of its own, so an open list never answers with old rows.
+  const list = async (conn, table, where) => rows(await conn.send({ t: "open_table", table, where: [...where, ["document_id", "not_in", [`zz-h-${++n}`]]], limit: 100 }));
+  const stamp = `zz-probe-history-${Date.now().toString(36)}`;
+  const made = await c.invoke("create_entry", { type: "plan", locale: "en", values: { name: stamp } });
+  ok("create_entry a throwaway plan (history)", made);
+  const doc = made.result?.document_id ?? "zz";
+  const planId = String(made.result?.id ?? "zz");
+  const versionsAs = async (conn) => (await list(conn, "history_versions", [["entry_type", "eq", "plan"], ["document_id", "eq", doc], ["locale", "eq", "en"]]))
+    .sort((a, b) => String(b.taken_at).localeCompare(String(a.taken_at)));
+  const versions = () => versionsAs(c);
+  const nameNow = async () => (await list(c, "plans", [["document_id", "eq", doc], ["is_list_row", "eq", true]]))[0]?.name;
+  let vs = await versions();
+  equal("the creating action recorded the first version", vs.map((v) => [v.event, v.status, v.author_name !== null]), [["created", "draft", true]]);
+  check("…served without its snapshot", vs[0] && !("data" in vs[0]), JSON.stringify(Object.keys(vs[0] ?? {})));
+
+  // A Save in the web: the row and a perk written, then snapshot_version.
+  ok("save: rename the plan", await c.send({ t: "flash", table: "plans", rid: planId, patch: { name: `${stamp} v2` } }));
+  ok("save: add a perk", await c.send({ t: "flash", table: "perks", patch: { text: `${stamp} perk`, plan_perks_id: Number(planId) } }));
+  const snap = await c.invoke("snapshot_version", { type: "plan", document_id: doc, locale: "en" });
+  ok("snapshot_version after the save", snap);
+  equal("…merged into the creating version (same person, within 10 s)", [snap.result?.created, snap.result?.replaced, (await versions()).map((v) => v.event)], [true, true, ["created"]]);
+  const again = await c.invoke("snapshot_version", { type: "plan", document_id: doc, locale: "en" });
+  equal("snapshot_version again writes nothing (idempotent)", [again.result?.created, (await versions()).length], [false, 1]);
+  ok("publish_entries the plan", await c.invoke("publish_entries", { type: "plan", document_ids: [doc], locale: "en" }));
+  vs = await versions();
+  equal("publish recorded a version of its own", vs.map((v) => [v.event, v.status]), [["published", "published"], ["created", "draft"]]);
+  equal("…and a snapshot right after it writes nothing", (await c.invoke("snapshot_version", { type: "plan", document_id: doc, locale: "en" })).result?.created, false);
+  ok("save: rename the plan again", await c.send({ t: "flash", table: "plans", rid: planId, patch: { name: `${stamp} v3` } }));
+  const saved = await c.invoke("snapshot_version", { type: "plan", document_id: doc, locale: "en" });
+  equal("a save after a publish is a version of its own (a publish is never replaced)", [saved.result?.created, saved.result?.replaced], [true, false]);
+  vs = await versions();
+  equal("…a \"saved\" version naming what changed; older ones get an expiry date",
+    [vs.map((v) => v.event), vs[0]?.status, vs[0]?.changed_fields, vs[0]?.expires_at, vs.slice(1).every((v) => v.expires_at !== null)],
+    [["saved", "published", "created"], "modified", "Name", null, true]);
+  const first = vs[2];
+  const newest = vs[0];
+
+  // The preview.
+  const prev = await c.invoke("version_preview", { version_id: first?.id ?? "zz" });
+  ok("version_preview of the first version", prev);
+  const field = (r, path) => (r.result?.fields ?? []).find((f) => f.path === path);
+  equal("…shows its values, not current", [field(prev, "name")?.value, field(prev, "perks[0].text")?.value, prev.result?.current, prev.result?.entry?.title],
+    [`${stamp} v2`, `${stamp} perk`, false, `${stamp} v2`]);
+  const cur = await c.invoke("version_preview", { version_id: newest?.id ?? "zz" });
+  equal("the newest version's preview is current and marks the name changed", [cur.result?.current, field(cur, "name")?.changed], [true, true]);
+  refused("version_preview of an unknown version (must be refused)", await c.invoke("version_preview", { version_id: "zz-nothing" }), /This version no longer exists/);
+
+  // Refusals: a reviewer and an author; each changes nothing.
+  async function as(role) {
+    await sleep(700);
+    const anonC = await connect(api);
+    const r = await anonC.invoke("sign_in", { email: emailOf(role), password });
+    anonC.close();
+    ok(`sign_in as the throwaway ${role} (history)`, r);
+    return connect(api, r.result?.token);
+  }
+  const rv = await as("reviewer");
+  equal("the reviewer reads the plan's versions", (await versionsAs(rv)).length, 3);
+  refused("the reviewer's restore (must be refused)", await rv.invoke("restore_version", { version_id: first?.id ?? "zz" }), /Reviewers publish entries; they don't change them/);
+  refused("the reviewer's snapshot_version (must be refused)", await rv.invoke("snapshot_version", { type: "plan", document_id: doc, locale: "en" }), /You may not change entries in English \(en\)/);
+  rv.close();
+  const au = await as("author");
+  equal("the author doesn't see the CI admin's plan's versions", (await versionsAs(au)).length, 0);
+  refused("the author's restore of it (must be refused: not theirs)", await au.invoke("restore_version", { version_id: first?.id ?? "zz" }), /This version no longer exists/);
+  // The author's own plan: a later save (over 10 s on, so not merged) and a restore, each
+  // writing a version and stamping the one before it (an author's session is narrowed).
+  const mine = await au.invoke("create_entry", { type: "plan", locale: "en", values: { name: `${stamp} author's` } });
+  ok("the author creates a plan of their own (history)", mine);
+  const mineDoc = mine.result?.document_id ?? "zz";
+  const mineVersions = async () => (await list(au, "history_versions", [["entry_type", "eq", "plan"], ["document_id", "eq", mineDoc], ["locale", "eq", "en"]]))
+    .sort((a, b) => String(b.taken_at).localeCompare(String(a.taken_at)));
+  await sleep(10500);
+  ok("…saves it again", await au.send({ t: "flash", table: "plans", rid: String(mine.result?.id ?? "zz"), patch: { name: `${stamp} author's v2` } }));
+  const mineSnap = await au.invoke("snapshot_version", { type: "plan", document_id: mineDoc, locale: "en" });
+  ok("…and the snapshot after it", mineSnap);
+  let mv = await mineVersions();
+  equal("…two versions, the older one stamped to expire", [mv.map((v) => v.event), mv[1]?.expires_at !== null], [["saved", "created"], true]);
+  ok("…restores the first", await au.invoke("restore_version", { version_id: mv[1]?.id ?? "zz" }));
+  mv = await mineVersions();
+  equal("…a restored version on top", [mv.map((v) => v.event), mv[0]?.author_name], [["restored", "saved", "created"], "CI Author"]);
+  ok("…and deletes it", await au.invoke("delete_entries", { type: "plan", document_ids: [mineDoc], all_locales: true }));
+  au.close();
+  equal("the refusals changed nothing", [(await versions()).map((v) => v.id), await nameNow()], [vs.map((v) => v.id), `${stamp} v3`]);
+  refused("a client insert into history_versions (must be refused)",
+    await c.send({ t: "flash", table: "history_versions", patch: { entry_type: "plan", document_id: doc, locale: "en", event: "saved" } }));
+  refused("a client write of a version's expiry (must be refused)",
+    await c.send({ t: "flash", table: "history_versions", rid: String(first?.id ?? "zz"), patch: { expires_at: null } }));
+
+  // Restore round trip.
+  const restored = await c.invoke("restore_version", { version_id: first?.id ?? "zz" });
+  ok("restore_version of the first version", restored);
+  vs = await versions();
+  equal("…brings back its name and perk on the draft, and records a \"restored\" version (Modified)",
+    [restored.result?.components, await nameNow(), rows(await c.send({ t: "open_table", table: "perks", where: [["plan_perks_id", "in", [Number(planId), -7]]], limit: 100 })).map((r) => r.text),
+      vs[0]?.event, vs[0]?.restored_from, vs[0]?.status, vs.length],
+    [1, `${stamp} v2`, [`${stamp} perk`], "restored", first?.id, "modified", 4]);
+  refused("restoring the current version (must be refused)", await c.invoke("restore_version", { version_id: vs[0]?.id ?? "zz" }), /This is already the current version/);
+
+  // Cleanup: the plan goes; its versions stay until they expire (only the desktop purges them).
+  const gone = await c.invoke("delete_entries", { type: "plan", document_ids: [doc], all_locales: true });
+  ok("delete the throwaway plan (history)", gone);
+  vs = await versions();
+  check("…every version of it now has an expiry date", vs.length === 4 && vs.every((v) => v.expires_at !== null), JSON.stringify(vs.map((v) => v.expires_at)));
+  c.close();
 }

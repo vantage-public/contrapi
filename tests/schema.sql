@@ -1293,3 +1293,37 @@ CREATE OR REPLACE VIEW entry_review_state AS
   LEFT JOIN admin_user a ON a.id = r.assignee_id
   LEFT JOIN admin_user m ON m.id = r.stage_changed_by_id
   WHERE e.published_at IS NULL OR e.type NOT IN ('article', 'global', 'page', 'plan', 'product', 'redirection', 'testimonial');
+
+-- Chunk 13: content history. One row per version of an entry x locale: a snapshot of its draft
+-- row (the only row on types without draft & publish) with its whole component and block tree,
+-- as JSON text in `data`. Written by actions only (publish, unpublish, discard, restore, the
+-- creating actions, snapshot_version, record_history_baseline). Immutable but for `expires_at`
+-- (the table's hook): NULL on the newest version of each entry x locale; set when a newer one
+-- is written or the entry is deleted; expired rows are deleted on the entry's next version and by
+-- the desktop's purge_expired_history. `created_by_id` is the entry's creator (the editorial rule
+-- guards versions by it); `author_id` / `author_name` who made the version. No foreign keys: a
+-- version outlives its entry and its author.
+-- Spec: agents/chunks/13-content-history/notes/storage.md
+CREATE TABLE IF NOT EXISTS history_version (
+  id             text PRIMARY KEY,
+  entry_type     text NOT NULL,
+  document_id    text NOT NULL,
+  locale         text,
+  status         text,
+  event          text NOT NULL,
+  taken_at       timestamptz NOT NULL,
+  author_id      text,
+  author_name    text,
+  created_by_id  text,
+  tree_latest    timestamptz,
+  tree_rows      integer,
+  data           text NOT NULL,
+  changed_fields text,
+  restored_from  text,
+  expires_at     timestamptz
+);
+CREATE INDEX IF NOT EXISTS history_version_entry ON history_version (entry_type, document_id, locale, taken_at DESC);
+CREATE INDEX IF NOT EXISTS history_version_expires ON history_version (expires_at) WHERE expires_at IS NOT NULL;
+DROP TRIGGER IF EXISTS app_notify ON history_version;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON history_version
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();

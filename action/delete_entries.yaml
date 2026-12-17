@@ -111,4 +111,9 @@ body: |
   for key in reviews.keys() {
     if table("entry_review").get(key) != () { table("entry_review").delete(key); }
   }
+  // Chunk 13: the history of each deleted document × locale stays until it expires: its newest
+  // version gets an expiry date now (no newer one will come); the desktop's purge removes them.
+  // Spec: agents/chunks/13-content-history/notes/retention.md
+  h.history_version = table("history_version");
+  content::expire_versions_of(h, args.type, doomed, now(), app.history_retention_days);
   #{ deleted: doomed.len(), documents: documents, components: tree.len() }

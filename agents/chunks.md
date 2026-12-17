@@ -36,7 +36,7 @@ extracted). Re-check Strapi's own table names against `data.db` once the Docker 
 | 09 | Editorial roles: creators, reviewers, translators | reviewing (built; access tests await the user) | built | 06, 07 | 3 / 0 / 1,900 (+7,000 YAML) | #14 |
 | 10 | Strapi-compatible REST API | not started (postponed by the user) | 0/9 | 01-08 | 0 / 0 / 9,300 | |
 | 11 | Preview from the edit view | not started (postponed: needs 10) | 0/4 | 10 | 1 / 0 / 3,700 | |
-| 12 | Review workflows (stages, assignees, stage permissions) | speccing | 0/? | 06, 09 | 4 / 2 / 7,600 | |
+| 12 | Review workflows (stages, assignees, stage permissions) | reviewing (built, PR #15; access tests await the user) | built | 06, 09 | 4 / 2 / 7,600 | |
 | 13 | Content history (versions, restore) | specced (wireframe + Q2-Q7 with the user) | 0/21 | 06 | 2 / 1 / 3,400 | |
 | 14 | Releases (publish a set together, scheduled) | specced (4 wireframes + Q1-Q15 with the user) | 0/30 | 06 | 4 / 2 / 12,200 | |
 

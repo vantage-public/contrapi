@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Record first versions: every entry × locale (the draft rows of draft & publish types, every
+# row of the others) that has no history version yet gets one, event created, its status, by
+# the row's last editor (no "by" for imported rows). Run once when history is switched on
+# (after loading the seed: see ingress.sh); idempotent, a second run records nothing. Entries
+# made afterwards get their first version from the creating actions. Desktop only (not served).
+# Spec: agents/chunks/13-content-history/notes/snapshots.md ("Baseline for existing entries")
+kind: script
+label: Record first versions
+icon: Clock
+atomic: true
+returns:
+  recorded: { type: int }
+body: |
+  import "content" as content;
+  if !session.is_desktop() { fail("Only the desktop admin records first versions"); }
+  let h = #{};
+  for k in content::history_tables() { h[k] = table(k); }
+  let now = now();
+  let idx = content::place_index();
+  let names = #{};
+  let recorded = 0;
+  for t in content::types() {
+    let offset = 0;
+    loop {
+      let q = table(t);
+      if content::has_draft_and_publish(t) { q = q.where("published_at", "is", null()); }
+      let rows = q.sort("id", "asc").offset(offset).limit(500).list();
+      if rows.len() == 0 { break; }
+      offset += rows.len();
+      for row in rows {
+        if content::versions_of(h, t, row.document_id, row.locale).count() > 0 { continue; }
+        let who = row.updated_by_id;
+        let author = ();
+        if who != () {
+          if !(who in names) {
+            let a = table("admin_name").get(who);
+            names[who] = if a == () { () } else { a.name };
+          }
+          author = #{ id: who, name: names[who] };
+        }
+        content::write_snapshot(h, t, row, "created",
+          #{ author: author, days: app.history_retention_days, now: now, restored_from: (), index: idx });
+        recorded += 1;
+      }
+    }
+  }
+  #{ recorded: recorded }

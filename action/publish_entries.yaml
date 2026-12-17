@@ -7,6 +7,8 @@
 # The published row is opened with its `publishing` flag (set first, cleared last; the table
 # rule lets only this action set it) so the hooks let the rewrite of the row and its trees
 # through. The published row's updated_by is who published ("Published … by", ours).
+# Chunk 13: each published document × locale gets a history version (event published) of its
+# draft, written in the same transaction (lib/content.rhai write_snapshot).
 # Relations (chunk 03, paused) will copy the draft's link rows between the tree copy and the
 # closing patch, and the link tables' hooks get the same "open for publishing" rule.
 # Spec: agents/chunks/06-draft-publish/notes/publish.md, bulk.md,
@@ -79,6 +81,10 @@ body: |
     drafts.push(draft);
   }
   let user_id = if desktop { () } else { session.user_id };
+  // Chunk 13: one version per document × locale, status published, inside this transaction.
+  h.history_version = table("history_version");
+  let history = #{ author: content::version_author(session, desktop), days: app.history_retention_days,
+                   now: now(), restored_from: () };
   let components = 0;
   for draft in drafts {
     let rec = #{};
@@ -103,5 +109,6 @@ body: |
     }
     components += content::copy_tree(h, t, draft.id, pub_id, true);
     table(t).patch(pub_id, #{ publishing: false });
+    content::write_snapshot(h, t, draft, "published", history);
   }
   #{ published: drafts.len(), components: components }

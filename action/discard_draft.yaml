@@ -43,4 +43,9 @@ body: |
   let pub = content::published_row(h[t], t, args.document_id, locale);
   if pub == () { fail("Nothing to discard: this entry has never been published"); }
   let user_id = if desktop { () } else { session.user_id };
-  #{ components: content::restore_draft(h, t, draft, pub, user_id) }
+  let components = content::restore_draft(h, t, draft, pub, user_id);
+  // Chunk 13: a version of the draft as discarded (status published), in this transaction.
+  h.history_version = table("history_version");
+  content::write_snapshot(h, t, content::draft_row(h[t], t, args.document_id, locale), "discarded",
+    #{ author: content::version_author(session, desktop), days: app.history_retention_days, now: now(), restored_from: () });
+  #{ components: components }
