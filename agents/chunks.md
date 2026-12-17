@@ -25,10 +25,10 @@ extracted). Re-check Strapi's own table names against `data.db` once the Docker 
 
 | # | chunk | status | features | depends on | size (screens / tables / lines) | PR |
 |---|---|---|---|---|---|---|
-| 01 | Content lists (with the content model's 12 types, seed and sign-in) | building | 0/21 | | 2 / 13 / 6,650 | |
-| 02 | Edit view: fields, validation, save | building | 0/20 | 01 | 2 / 0 / 10,400 | |
-| 03 | Relations | not started | 0/7 | 02 | 1 / 8 / 3,000 | |
-| 04 | Components (single, repeatable, nested) | not started | 0/7 | 02 | 0 / 32 / 4,400 | |
+| 01 | Content lists (with the content model's 12 types, seed and sign-in) | reviewing (UX review vs Strapi and performance pass left) | 21/21 built or partly | | 2 / 13 / 6,650 | #1 #2 #7 |
+| 02 | Edit view: fields, validation, save | reviewing | 23/23 built | 01 | 2 / 0 / 10,400 | #8 |
+| 03 | Relations | specced, paused (waits for Vantage multi-key joins) | 0/19 (15 specced) | 02 | 1 / 1 (+8 in 04) / 3,000 | |
+| 04 | Components (single, repeatable, nested) | speccing | 0/7 | 02 | 0 / 32 / 4,400 | |
 | 05 | Dynamic zones | not started | 0/6 | 04 | 1 / 1 / 1,400 | |
 | 06 | Draft & publish | not started | 0/9 | 02 | 2 / 0 / 3,450 | |
 | 07 | Translations (i18n) | not started | 0/10 | 06 | 3 / 1 / 6,000 (+800 YAML) | |
@@ -111,6 +111,9 @@ The form for one entry, for both collection and single types.
   `related_articles_article`, `related_products_product`, `testimonials_testimonial`. Names are a
   proposal for the analyst. `plan.product`, `category.product`, `navbar.logo`, `footer.logo` are
   plain references (no link table).
+- Specced 2026-12-16: `agents/chunks/03-relations/` (storage.md has the key scheme that replaces
+  the multi-key `keys:` of the decision below: one hook-set `entry_key` / `draft_key` per row).
+  Component link tables move to chunk 04.
 - Source: FormInputs `Relations` 2,435, server `controllers/relations.ts` 483, part of
   document-service `transform` (1,287, shared with 04).
 - Left after Vantage: small on the desktop (references and relation tabs), medium on the web
