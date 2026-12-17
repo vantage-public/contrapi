@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The desktop content pages' "Create locale…" dialog: the locale to create and, optionally, the
+# locale to fill it in from (its fields and component trees are copied). create_translation
+# checks and writes.
+kind: form
+dialog:
+  title: Create a locale version
+  description: "A new version of ${row.document_id} in another locale: empty, or filled in from an existing one."
+  confirm_label: Create
+form:
+  fields:
+    - { name: locale, label: Locale, widget: dropdown, references: locale }
+    - { name: from_locale, label: Fill in from (optional), widget: dropdown, references: locale, required: false }

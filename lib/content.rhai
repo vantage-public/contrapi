@@ -30,12 +30,108 @@ fn is_localized(t) { localized().contains(t) }
 fn has_draft_and_publish(t) { draft_and_publish().contains(t) }
 fn is_single(t) { singles().contains(t) }
 
-// Locales until the `locale` table of chunk 07.
-fn locales() { ["en", "fr"] }
-fn default_locale() { "en" }
-fn locale_name(code) {
-    if code == "en" { "English" } else if code == "fr" { "French" } else { `${code}` }
+// ---------------------------------------------------------------- locales (chunk 07)
+// The configured locales are the `locale` table, the default is `locale_settings` row 1.
+// Helpers can't call table(): `h` is a map of table handles holding at least `locale` (and
+// `locale_settings` for the default); walk_tables() includes both.
+// Spec: agents/chunks/07-translations/notes/locales.md
+
+// The configured codes, the default first, then by when they were added.
+fn locales(h) {
+    let def = default_locale(h);
+    let out = if def == () { [] } else { [def] };
+    for r in h.locale.sort("created_at", "asc").list() {
+        if r.code != def { out.push(r.code); }
+    }
+    out
 }
+
+fn default_locale(h) {
+    let s = h.locale_settings.get(1);
+    if s == () { () } else { s.default_locale }
+}
+
+fn is_locale(h, code) {
+    if code == () || code == "" { return false; }
+    h.locale.get(code) != ()
+}
+
+// The locale's display name ("French (fr)"), or the code when it isn't configured.
+fn locale_name(h, code) {
+    if code == () { return ""; }
+    let r = h.locale.get(code);
+    if r == () || r.name == () { code.to_string() } else { r.name }
+}
+
+fn unknown_locale(code) {
+    let c = if code == () { "" } else { code.to_string() };
+    "Unknown locale `" + c + "`"
+}
+
+// The rules of a new locale (its code and display name), or (). add_locale checks both; the
+// table's hook checks the name (an insert's hooks don't see the code, the id column).
+fn locale_problem(record) {
+    let code = if record.code == () { "" } else { record.code.to_string() };
+    if !locale_code_valid(code) {
+        return "Locale code `" + code + "` isn't valid; use a code such as fr or pt-BR";
+    }
+    locale_name_problem(record.name)
+}
+
+fn locale_name_problem(value) {
+    let name = if value == () { "" } else { value.to_string() };
+    name.trim();
+    if name == "" { return "Display name is required"; }
+    if name.len() > 50 { return `Display name can have at most 50 characters (this has ${name.len()})`; }
+    ()
+}
+
+// ^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$, by hand (no regex in Rhai).
+fn locale_code_valid(code) {
+    let parts = code.split("-");
+    if parts.len() < 1 || parts.len() > 3 { return false; }
+    let lang = parts[0];
+    if lang.len() < 2 || lang.len() > 3 || !all_chars(lang, "a", "z") { return false; }
+    let i = 1;
+    if i < parts.len() && parts[i].len() == 4 {
+        let s = parts[i];
+        if !all_chars(s.sub_string(0, 1), "A", "Z") || !all_chars(s.sub_string(1), "a", "z") { return false; }
+        i += 1;
+    }
+    if i < parts.len() {
+        let r = parts[i];
+        let ok = (r.len() == 2 && all_chars(r, "A", "Z")) || (r.len() == 3 && all_chars(r, "0", "9"));
+        if !ok { return false; }
+        i += 1;
+    }
+    i == parts.len()
+}
+
+fn all_chars(s, lo, hi) {
+    for c in s.chars() {
+        let x = c.to_string();
+        if x < lo || x > hi { return false; }
+    }
+    true
+}
+
+// The `before_delete` rule of a locale row: never the default; never while entries use it
+// (delete_locale removes them first). `h`: locale and every localized() table.
+fn locale_delete_refusal(h, code, settings) {
+    if settings != () && settings.default_locale == code { return "The default locale can't be deleted"; }
+    for t in localized() {
+        if h[t].where("locale", code).count() > 0 {
+            return `${locale_name(h, code)} still has entries; delete it with Delete locale`;
+        }
+    }
+    ()
+}
+
+// Locale rights (chunk 09 fills these in; today they allow what the role checks already allow).
+// Spec: agents/chunks/07-translations/notes/for-chunk-09.md
+fn may_read_locale(session, locale) { true }
+fn may_write_locale(session, locale) { true }
+fn may_publish_locale(session, locale) { may_publish(session.role) }
 
 // How a type is named in messages: "article", "/blog".
 fn type_name(t) {
@@ -520,10 +616,19 @@ fn normalise(type_key, record, stored, op, session, now) {
     record
 }
 
-// The `validate` hook of every content table: the refusal message, or (). `t` is the table
-// handle.
-fn validate(type_key, t, record, stored, op, session) {
+// The `validate` hook of every content table: the refusal message, or (). `h`: the type's
+// table handle under its key, and `locale` (chunk 07: a localized row's locale must be
+// configured, for every writer, the desktop too: it is data integrity).
+fn validate(type_key, h, record, stored, op, session) {
+    let t = h[type_key];
     let desktop = is_desktop(session);
+    if is_localized(type_key) {
+        if record.locale == () || record.locale == "" { return "Name the entry's locale"; }
+        if !is_locale(h, record.locale) { return unknown_locale(record.locale); }
+        if session != () && !desktop && !may_write_locale(session, record.locale) {
+            return `You may not change entries in ${locale_name(h, record.locale)}`;
+        }
+    }
     if op != "insert" {
         if record.document_id != stored.document_id || record.locale != stored.locale {
             return "An entry's document and locale can't change";
@@ -550,14 +655,15 @@ fn validate(type_key, t, record, stored, op, session) {
     }
     let p = check(type_key, record);
     if p != () { return p; }
-    uid_problem(t, type_key, record)
+    uid_problem(h, type_key, record)
 }
 
 // Slugs are unique among the drafts of a locale, and among its published rows (other
 // documents). Rows of types without draft & publish count as drafts (their only row).
-fn uid_problem(t, type_key, record) {
+fn uid_problem(h, type_key, record) {
+    let t = h[type_key];
     let draft = !has_draft_and_publish(type_key) || record.published_at == ();
-    let where_ = if is_localized(type_key) { " in " + locale_name(record.locale) } else { "" };
+    let where_ = if is_localized(type_key) { " in " + locale_name(h, record.locale) } else { "" };
     for f in fields(type_key) {
         if f.kind != "uid" { continue; }
         let v = record[f.name];
@@ -611,7 +717,7 @@ fn publish_problem(h, t, draft) {
         let v = draft[f.name];
         if v == () || v == "" { continue; }
         if published_uid_taken(h[t], t, f.name, draft.locale, v, draft.document_id) {
-            let where_ = if is_localized(t) { " in " + locale_name(draft.locale) } else { "" };
+            let where_ = if is_localized(t) { " in " + locale_name(h, draft.locale) } else { "" };
             return `${f.label} "${v}" is already used by another published ${type_name(t)}${where_}`;
         }
     }
@@ -676,7 +782,8 @@ fn component_types() {
 fn is_component(k) { component_types().contains(k) }
 
 // Every table a walk from a component row to its entry may read.
-fn walk_tables() { types() + component_types() }
+// Chunk 07: also `locale` and `locale_settings`, which the locale helpers read.
+fn walk_tables() { types() + component_types() + ["locale", "locale_settings"] }
 
 // ---------------------------------------------------------------- dynamic zones (chunk 05)
 // Spec: agents/chunks/05-dynamic-zones/notes/storage.md. A zone is the `block` rows of its
@@ -1076,6 +1183,9 @@ fn entry_refusal(entry, session) {
     if session != () && !desktop && !may_change(session.role, session.user_id, [entry.row]) {
         return "You may only change your own entries";
     }
+    if session != () && !desktop && !may_write_locale(session, entry.row.locale) {
+        return "You may not change entries in this locale";
+    }
     ()
 }
 
@@ -1173,4 +1283,208 @@ fn copy_tree(h, parent_type, from_id, to_id, keep_stamps) {
         n += 1;
     }
     n
+}
+
+// ---------------------------------------------------------------- translations (chunk 07)
+// One `translation` record per (type, document, target locale); "outdated" compares the
+// source's tree stamp and row count with the ones stored when it was last marked translated;
+// the snapshot (the source's values by path) says what changed. `h` also holds `translation`.
+// Spec: agents/chunks/07-translations/notes/ (worklist-and-outdated.md, side-by-side.md).
+
+fn translation_id(t, document_id, locale) { t + ":" + document_id + ":" + locale }
+
+// The draft of a document in a locale (or the only row on types without draft & publish), or ().
+fn version_row(h, t, document_id, locale) {
+    let q = version_query(h[t], t, document_id, locale);
+    if has_draft_and_publish(t) { q = q.where("published_at", "is", null()); }
+    q.first()
+}
+
+// A stored timestamp as a datetime (rows read them back as text), or ().
+fn as_time(v) {
+    if v == () || v == "" { return (); }
+    if type_of(v) == "string" { date(v) } else { v }
+}
+
+// #{ latest, rows }: the latest change anywhere in a row's tree (the row and every component
+// and block under it) and how many component and block rows it has.
+fn tree_stamp(h, t, row) {
+    let best = as_time(row.updated_at);
+    let tree = component_tree(h, t, row.id);
+    for c in tree {
+        let u = as_time(c.row.updated_at);
+        if u != () && (best == () || u > best) { best = u; }
+    }
+    #{ latest: best, rows: tree.len() }
+}
+fn tree_latest(h, t, row) { tree_stamp(h, t, row).latest }
+fn tree_rows(h, t, row) { tree_stamp(h, t, row).rows }
+
+// The API entity (api/admin.yaml) a content or component table is served as.
+fn entity_of_table(k) {
+    let m = #{ article: "articles", blog_page: "blog_page", category: "categories", faq: "faqs",
+               global: "global", logo: "logos", page: "pages", plan: "plans",
+               product_page: "product_page", product: "products", redirection: "redirections",
+               testimonial: "testimonials" };
+    let e = m[k];
+    if e == () { component_entity(k) } else { e }
+}
+
+fn join_path(a, b) { if a == "" { b } else { a + "." + b } }
+fn join_label(a, b) { if a == "" { b } else { a + " › " + b } }
+
+// Every translatable value of an entry row, in form order: its fields, then its component and
+// block trees. Each item: #{ path, label, kind, table, id, field, value }. Paths:
+// `title`, `seo.meta_title`, `perks[2].text` (0-based by position among its siblings),
+// `dynamic_zone[0]:hero_block.ctas[1].text`.
+fn translation_items(h, t, row) { translation_walk(h, t, row).items }
+
+// translation_items and the row's tree stamp (tree_stamp) from one walk of the tree:
+// #{ items, stamp: #{ latest, rows } }. Every component and block row is read once.
+fn translation_walk(h, t, row) {
+    let out = [];
+    for f in fields(t) {
+        out.push(#{ path: f.name, label: f.label, kind: f.kind, values: f.values, table: t,
+                    id: as_parent_id(t, row.id), field: f.name, value: row[f.name] });
+    }
+    let w = tree_items(h, t, row.id, row, "", "");
+    let latest = as_time(row.updated_at);
+    if w.latest != () && (latest == () || w.latest > latest) { latest = w.latest; }
+    #{ items: out + w.items, stamp: #{ latest: latest, rows: w.rows } }
+}
+
+// The items under one row, with how many rows the subtree has and its latest stamp.
+fn tree_items(h, kind, id, row, path, label) {
+    let out = [];
+    let rows = 0;
+    let latest = ();
+    for cp in child_places_of(kind, row) {
+        let i = 0;
+        for r in h[cp.table].where(cp.column, as_parent_id(cp.parent, id)).sort("position").list() {
+            let p = path;
+            let l = label;
+            if kind == "block" {
+                // a block's content row: its fields sit under the block's own path
+            } else if cp.table == "block" {
+                p = join_path(path, cp.field + "[" + i + "]:" + r.component);
+                l = join_label(label, cp.label + " " + (i + 1) + " (" + component_label(r.component) + ")");
+            } else if cp.single {
+                p = join_path(path, cp.field);
+                l = join_label(label, cp.label);
+            } else {
+                p = join_path(path, cp.field + "[" + i + "]");
+                l = join_label(label, cp.label + " " + (i + 1));
+            }
+            let own = [];
+            for f in component_fields(cp.table) {
+                own.push(#{ path: p + "." + f.name, label: l + " › " + f.label, kind: f.kind, values: f.values,
+                            table: cp.table, id: r.id, field: f.name, value: r[f.name] });
+            }
+            let kids = tree_items(h, cp.table, r.id, r, p, l);
+            if children_first(cp.table) { out += kids.items; out += own; } else { out += own; out += kids.items; }
+            rows += 1 + kids.rows;
+            let u = as_time(r.updated_at);
+            if u != () && (latest == () || u > latest) { latest = u; }
+            if kids.latest != () && (latest == () || kids.latest > latest) { latest = kids.latest; }
+            i += 1;
+        }
+    }
+    #{ items: out, rows: rows, latest: latest }
+}
+
+// The values of translation_items as a map path → value.
+fn translation_values(h, t, row) { values_of(translation_items(h, t, row)) }
+fn values_of(items) {
+    let m = #{};
+    for it in items { m[it.path] = it.value; }
+    m
+}
+
+// The snapshot of a source row as stored in `translation.snapshot` (JSON text).
+fn translation_snapshot(h, t, row) { translation_values(h, t, row).to_json() }
+
+// Where a translation stands: #{ state, tr, target, source, source_locale, stamp, source_items }.
+// state: missing (no target version), not_translated (never marked), no_source (the source
+// locale has no version), outdated (the source's tree is newer, or has another row count, than
+// when marked), up_to_date. `from_locale` () = the record's source, else the default locale.
+// The same rule as table/translation_todo.yaml; keep both in step.
+fn translation_status(h, t, document_id, locale, from_locale) {
+    let tr = h.translation.get(translation_id(t, document_id, locale));
+    let src_locale = from_locale;
+    if src_locale == () || src_locale == "" {
+        src_locale = if tr != () && tr.source_locale != () { tr.source_locale } else { default_locale(h) };
+    }
+    let target = version_row(h, t, document_id, locale);
+    let source = version_row(h, t, document_id, src_locale);
+    // One walk of the source's tree: its stamp now, and its items for the diff and the snapshot.
+    let walk = if source == () { () } else { translation_walk(h, t, source) };
+    let stamp = if walk == () { () } else { walk.stamp };
+    let state = if target == () { "missing" }
+        else if tr == () || tr.source_updated_at == () { "not_translated" }
+        else if source == () { "no_source" }
+        else if stamp.latest > as_time(tr.source_updated_at) || stamp.rows != tr.source_rows { "outdated" }
+        else { "up_to_date" };
+    #{ state: state, tr: tr, target: target, source: source, source_locale: src_locale, stamp: stamp,
+       source_items: if walk == () { () } else { walk.items } }
+}
+
+// translation_status plus the refusals mark_translated and translation_diff share: the status
+// map with `error` set to the message, or () when the target and its source both exist.
+fn translation_check(h, t, document_id, locale, from_locale) {
+    if !is_locale(h, locale) { return #{ error: unknown_locale(locale) }; }
+    let from = if from_locale == "" { () } else { from_locale };
+    if from != () && !is_locale(h, from) { return #{ error: unknown_locale(from) }; }
+    let s = translation_status(h, t, document_id, locale, from);
+    s.error = ();
+    if s.source_locale == locale {
+        s.error = locale_name(h, locale) + " is the source; pick a translation";
+    } else if s.target == () {
+        s.error = "This entry has no " + locale_name(h, locale) + " version yet";
+    } else if s.source == () {
+        s.error = "This entry has no " + locale_name(h, s.source_locale) + " version to translate from";
+    }
+    s
+}
+
+fn translation_state(h, t, document_id, locale) { translation_status(h, t, document_id, locale, ()).state }
+fn translation_outdated(h, t, document_id, locale) { translation_state(h, t, document_id, locale) == "outdated" }
+
+// The (document, locale) pairs an action over `ids` works on, documents first, then locales
+// in the order given: #{ pairs, locales } or #{ error }. Exactly one of `locale` / `locales`
+// on a localized type; each code configured; duplicates ignored. `verb` names the action in
+// "Name the locale to publish". Types without locales get one pair per document, locale ().
+// Spec: agents/chunks/07-translations/notes/multi-locale-publish.md
+fn locale_pairs(h, t, ids, locale, locales_arg, verb) {
+    let codes = [];
+    if is_localized(t) {
+        let one = locale != () && locale != "";
+        let many = locales_arg != ();
+        if one && many { return #{ error: "Give either locale or locales" }; }
+        if one { codes.push(locale); }
+        if many {
+            for c in locales_arg { if !codes.contains(c) { codes.push(c); } }
+        }
+        if codes.len() == 0 { return #{ error: `Name the locale to ${verb}` }; }
+        for c in codes {
+            if !is_locale(h, c) { return #{ error: unknown_locale(c) }; }
+        }
+    } else {
+        codes.push(());
+    }
+    let pairs = [];
+    for d in ids {
+        for c in codes { pairs.push(#{ document_id: d, locale: c }); }
+    }
+    #{ pairs: pairs, locales: codes }
+}
+
+// A refusal about one (document, locale) pair, worded for the call: the problem alone for one
+// document in one locale; "French (fr): …" for one document in several; "Orbit: …" for several
+// documents, with " (French (fr))" after the label when several locales are given.
+fn pair_problem(h, t, draft, problem, documents, locale_count) {
+    if documents == 1 && locale_count == 1 { return problem; }
+    if documents == 1 { return locale_name(h, draft.locale) + ": " + problem; }
+    let label = entry_label(t, draft);
+    if locale_count > 1 { label += " (" + locale_name(h, draft.locale) + ")"; }
+    label + ": " + problem
 }

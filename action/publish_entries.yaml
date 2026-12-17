@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# Publish entries (documents) of one draft & publish type in one locale: each draft and its
+# Publish entries (documents) of one draft & publish type in one locale, or in several at once
+# (`locales`, chunk 07: every document × locale pair, all or nothing): each draft and its
 # component and block trees are copied over the published row, which keeps its id (inserted on
 # the first publish). One action for the edit view (one document) and the list's bulk publish
 # (several); all or nothing (06 Q1): every draft is checked before anything is written.
@@ -8,7 +9,8 @@
 # through. The published row's updated_by is who published ("Published … by", ours).
 # Relations (chunk 03, paused) will copy the draft's link rows between the tree copy and the
 # closing patch, and the link tables' hooks get the same "open for publishing" rule.
-# Spec: agents/chunks/06-draft-publish/notes/publish.md, bulk.md
+# Spec: agents/chunks/06-draft-publish/notes/publish.md, bulk.md,
+# agents/chunks/07-translations/notes/multi-locale-publish.md
 kind: script
 label: Publish
 icon: Send
@@ -17,6 +19,7 @@ params:
   type: { type: string, label: Content type }
   document_ids: { type: array, label: Entries }
   locale: { type: string, required: false, label: Locale }
+  locales: { type: array, required: false, label: Locales }
 returns:
   published: { type: int }
   components: { type: int }
@@ -31,23 +34,26 @@ body: |
   let ids = args.document_ids;
   if ids == () || ids.len() == 0 { fail("Pick the entries to publish"); }
   if ids.len() > 100 { fail("Publish at most 100 entries at once"); }
-  let locale = ();
-  if content::is_localized(t) {
-    if args.locale == () || args.locale == "" { fail("Name the locale to publish"); }
-    locale = args.locale;
-  }
   let h = #{};
   for k in content::walk_tables() { h[k] = table(k); }
+  // The document × locale pairs (one locale, or several with `locales`), each code configured.
+  let sel = content::locale_pairs(h, t, ids, args.locale, args.locales, "publish");
+  if sel.error != () { fail(sel.error); }
+  if sel.pairs.len() > 100 { fail("Publish at most 100 entries at once"); }
+  if !desktop {
+    for l in sel.locales {
+      if !content::may_publish_locale(session, l) { fail("You may not publish entries in " + content::locale_name(h, l)); }
+    }
+  }
   // Check every draft first: nothing is written while one of them breaks a rule.
   let drafts = [];
-  for d in ids {
-    let draft = content::draft_row(h[t], t, d, locale);
+  for pair in sel.pairs {
+    let draft = content::draft_row(h[t], t, pair.document_id, pair.locale);
     if draft == () { fail("An entry to publish no longer exists"); }
     let problem = content::publish_problem(h, t, draft);
     if problem != () {
-      // One entry: the field's own message, so the edit view puts it under the field.
-      if ids.len() == 1 { fail(problem); }
-      fail(content::entry_label(t, draft) + ": " + problem);
+      // One entry in one locale: the field's own message, so the edit view puts it under the field.
+      fail(content::pair_problem(h, t, draft, problem, ids.len(), sel.locales.len()));
     }
     drafts.push(draft);
   }
@@ -60,11 +66,11 @@ body: |
     rec.published_at = now();
     rec.publishing = true;
     if user_id != () { rec.updated_by_id = user_id; }
-    let pub = content::published_row(h[t], t, draft.document_id, locale);
+    let pub = content::published_row(h[t], t, draft.document_id, draft.locale);
     let pub_id = ();
     if pub == () {
       rec.document_id = draft.document_id;
-      rec.locale = locale;
+      rec.locale = draft.locale;
       rec.created_at = draft.created_at;
       rec.created_by_id = draft.created_by_id;
       pub_id = table(t).insert(rec);

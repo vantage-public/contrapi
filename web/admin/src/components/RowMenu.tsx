@@ -1,10 +1,12 @@
 import { Menu } from "@ark-ui/react/menu";
 import { Portal } from "@ark-ui/react/portal";
 import { Copy, Ellipsis, ExternalLink, Pencil, Trash2 } from "lucide-react";
-import { localeName, type ContentType } from "../contentTypes";
+import { observer } from "@vantage-ui/client/react";
+import type { ContentType } from "../contentTypes";
+import { useLocales } from "../locales";
 
 /** A row's ⋯ menu, Strapi's entries: Edit, Open in new tab, Duplicate, Delete. */
-export function RowMenu({
+export const RowMenu = observer(function RowMenu({
   t, locale, editHref, onEdit, onDuplicate, onDelete,
 }: {
   t: ContentType;
@@ -14,6 +16,7 @@ export function RowMenu({
   onDuplicate: () => void;
   onDelete: (allLocales: boolean) => void;
 }) {
+  const { name } = useLocales();
   const item = "flex cursor-pointer items-center gap-2 px-3 py-1.5 data-[highlighted]:bg-primary-100 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40";
   return (
     <Menu.Root
@@ -45,7 +48,7 @@ export function RowMenu({
             {t.localized ? (
               <>
                 <Menu.Item value="delete-locale" className={`${item} text-red-600`}>
-                  <Trash2 size={14} /> Delete entry ({localeName(locale)} ({locale}))
+                  <Trash2 size={14} /> Delete entry ({name(locale)})
                 </Menu.Item>
                 <Menu.Item value="delete-all" className={`${item} text-red-600`}>
                   <Trash2 size={14} /> Delete entry (all locales)
@@ -61,4 +64,4 @@ export function RowMenu({
       </Portal>
     </Menu.Root>
   );
-}
+});

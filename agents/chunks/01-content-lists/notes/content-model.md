@@ -81,7 +81,7 @@ Strapi-shaped API of chunk 10 maps one to one. Display names (menu and page titl
 | page | Pages | collection | on | yes | 16 / 4 / 8 | slug |
 | plan | Plans | collection | on | yes | 16 / 4 / 8 | name (Strapi's mainField is `id`, see anti-patterns) |
 | product_page | /products | single | off | yes | 2 / 1 / 2 | heading |
-| product | Products | collection | on | yes (`slug` not localized) | 20 / 5 / 10 | name |
+| product | Products | collection | on | yes (every field per locale; corrected by 07) | 20 / 5 / 10 | name |
 | redirection | Redirection | collection | on | **no** | 4 / 2 / 2 | source |
 | testimonial | Testimonials | collection | on | yes (seed has `en` only) | 14 / 7 / 7 | text |
 
@@ -90,7 +90,15 @@ Strapi-shaped API of chunk 10 maps one to one. Display names (menu and page titl
 
 Per-field localization: in Strapi a localized type may mark a field non-localized; its value is
 copied to every locale when a locale is created (`document-service/internationalization.ts:
-copyNonLocalizedFields`). In LaunchPad only `product.slug` is non-localized (and the relations
+copyNonLocalizedFields`).
+
+> **Corrected by 07: every LaunchPad field is per locale.** Strapi counts every `uid` and every
+> relation as localized (`i18n/server/src/services/content-types.ts:isLocalizedAttribute`), so
+> `product.slug` is per locale like the rest; the equal en/fr slugs in the data come from
+> filling French in from English. Nothing is kept equal across locales (07 Q1). The rest of
+> this paragraph is superseded.
+
+In LaunchPad only `product.slug` is non-localized (and the relations
 `article.categories`, `category.product`, `category.articles`, `plan.product`, `product.plans`,
 `product.categories`, which carry no i18n option). The column is still stored per row; keeping
 it equal across locales is chunk 07.
@@ -211,7 +219,7 @@ Later: `seo` (04); `dynamic_zone` with all 12 block types (05).
 | name | string | `string`, `[title, searchable]` | no | |
 | price | integer | `int` | no | whole dollars (640 … 8000) |
 | description | string | `string`, `[searchable]` | no | a `string`, not `text`, in Strapi |
-| slug | uid | `string`, `[searchable]` | no | UID target `name`; **not localized** (same value in every locale); unique among drafts per locale |
+| slug | uid | `string`, `[searchable]` | no | UID target `name`; per locale (corrected by 07: every LaunchPad field is per locale); unique among drafts per locale |
 | featured | boolean | `bool` | no | default `false` |
 
 Later: `images` media, multiple, images/files/videos (08); `perks` (`shared.perks`, repeatable)

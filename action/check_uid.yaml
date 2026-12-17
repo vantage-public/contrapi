@@ -21,8 +21,9 @@ body: |
   if f == () || f.kind != "uid" { fail("`" + args.field + "` is not a UID field"); }
   let v = args.value;
   if v == () || v == "" || !content::uid_well_formed(v) { return #{ available: false }; }
+  let lh = #{ locale: table("locale"), locale_settings: table("locale_settings") };
   let locale = ();
   if content::is_localized(t) {
-    locale = if args.locale == () || args.locale == "" { content::default_locale() } else { args.locale };
+    locale = if args.locale == () || args.locale == "" { content::default_locale(lh) } else { args.locale };
   }
   #{ available: !content::uid_taken(table(t), t, args.field, locale, v, args.document_id) }

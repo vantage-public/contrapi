@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Delete a locale with every entry in it: for each localized type, the rows in that locale
+# (drafts and published) and their component and block trees; its translation records; records
+# translated from it fall back to the default locale as their source, unmarked; then the locale.
+# Never the default. Desktop only (07 Q7): the API doesn't list it. Strapi leaves the
+# components and links of the deleted rows behind; this removes them in the same transaction.
+# Spec: agents/chunks/07-translations/notes/locales.md
+kind: script
+label: Delete locale
+icon: Trash2
+atomic: true
+params:
+  code: { type: string, label: Locale }
+returns:
+  deleted: { type: int }
+  components: { type: int }
+  translations: { type: int }
+body: |
+  import "content" as content;
+  if !session.is_desktop() { fail("Locales are managed on the desktop"); }
+  let h = #{};
+  for k in content::walk_tables() { h[k] = table(k); }
+  let code = args.code;
+  if !content::is_locale(h, code) { fail(content::unknown_locale(code)); }
+  if content::default_locale(h) == code { fail("The default locale can't be deleted"); }
+  let deleted = 0;
+  let components = 0;
+  for t in content::localized() {
+    let rows = table(t).where("locale", code).list();
+    // Collect each row's trees while the rows exist, delete the rows, then the trees.
+    let tree = [];
+    for r in rows { tree += content::component_tree(h, t, r.id); }
+    for r in rows { table(t).delete(r.id); }
+    content::delete_tree(h, tree);
+    deleted += rows.len();
+    components += tree.len();
+  }
+  let translations = 0;
+  for tr in table("translation").where("locale", code).list() {
+    table("translation").delete(tr.id);
+    translations += 1;
+  }
+  for tr in table("translation").where("source_locale", code).list() {
+    table("translation").patch(tr.id, #{ source_locale: (), source_updated_at: () });
+  }
+  table("locale").delete(code);
+  #{ deleted: deleted, components: components, translations: translations }

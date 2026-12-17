@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Mark a locale version as translated (ours, explicit, 07 Q5): its translation record takes the
+# source's tree stamp, row count and values now, so it reads up to date until the source
+# changes again. The source is `from_locale`, else the record's source, else the default locale.
+# Spec: agents/chunks/07-translations/notes/worklist-and-outdated.md
+kind: script
+label: Mark as translated
+icon: CheckCheck
+atomic: true
+params:
+  type: { type: string, label: Content type }
+  document_id: { type: string, label: Entry }
+  locale: { type: string, label: Locale }
+  from_locale: { type: string, required: false, label: Translated from }
+returns:
+  translated_at: { type: timestamp }
+body: |
+  import "content" as content;
+  let desktop = session.is_desktop();
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  if !content::is_localized(t) { fail(content::type_name(t) + " isn't translated"); }
+  let h = #{};
+  for k in content::walk_tables() { h[k] = table(k); }
+  h.translation = table("translation");
+  let s = content::translation_check(h, t, args.document_id, args.locale, args.from_locale);
+  if s.error != () { fail(s.error); }
+  if !desktop && !content::may_change(session.role, session.user_id, [s.target]) {
+    fail("You may only change your own entries");
+  }
+  if !desktop && !content::may_write_locale(session, args.locale) {
+    fail("You may not change entries in " + content::locale_name(h, args.locale));
+  }
+  let at = now();
+  let key = content::translation_id(t, args.document_id, args.locale);
+  let rec = #{ source_locale: s.source_locale, source_updated_at: s.stamp.latest,
+               source_rows: s.stamp.rows, snapshot: content::values_of(s.source_items).to_json(),
+               translated_at: at, translated_by_id: if desktop { () } else { session.user_id } };
+  if h.translation.get(key) == () {
+    rec.id = key;
+    rec.type = t;
+    rec.document_id = args.document_id;
+    rec.locale = args.locale;
+    h.translation.insert(rec);
+  } else {
+    h.translation.patch(key, rec);
+  }
+  #{ translated_at: at }

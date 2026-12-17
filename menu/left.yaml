@@ -60,3 +60,7 @@ items:
     icon: Settings
     children:
       - { page: admin_users, label: Admin users, icon: Users }
+      # Internationalization (chunk 07)
+      - { page: locales, label: Locales, icon: Earth }
+      - { page: locale_settings, label: Locale settings, icon: Globe }
+      - { page: translations, label: Translations, icon: ListChecks }

@@ -25,8 +25,9 @@ body: |
   if base == "" {
     base = if f["default"] != () { content::slugify(f["default"]) } else { content::slugify(t) };
   }
+  let lh = #{ locale: table("locale"), locale_settings: table("locale_settings") };
   let locale = ();
   if content::is_localized(t) {
-    locale = if args.locale == () || args.locale == "" { content::default_locale() } else { args.locale };
+    locale = if args.locale == () || args.locale == "" { content::default_locale(lh) } else { args.locale };
   }
   #{ value: content::first_free_uid(table(t), t, args.field, locale, base, args.document_id) }

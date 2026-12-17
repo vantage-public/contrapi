@@ -26,6 +26,13 @@ export function fullDate(iso: string | null | undefined): string {
   return iso ? full.format(new Date(iso)) : "";
 }
 
+const short = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+/** "20 Feb 2026" (the worklist and side-by-side screens). */
+export function shortDate(iso: string | null | undefined): string {
+  return iso ? short.format(new Date(iso)) : "-";
+}
+
 export function formatValue(value: unknown, format: ColumnFormat = "text"): string {
   if (value === null || value === undefined || value === "") return "-";
   switch (format) {

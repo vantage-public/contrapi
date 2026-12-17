@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The desktop Locales page's confirmation before delete_locale, naming what goes with it (07 Q7).
+kind: confirm
+dialog:
+  title: Delete ${row.name}?
+  description: "These entries in ${row.name} are deleted too: ${row.entry_counts}. This can't be undone."
+  confirm_label: Delete locale
+  confirm_style: danger

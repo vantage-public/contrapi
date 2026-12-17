@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# The default locale (Strapi's "Set as default locale"): one row, one dropdown. New entries,
+# the lists and the locale pickers start there; it can't be deleted.
+# Spec: agents/chunks/07-translations/notes/locales.md
+title: Locale settings
+body:
+  - kind: binder
+    name: locale_settings
+    observe: locale_settings
+    params:
+      columns: [default_locale, default.name]
+      allow_add: false
+      allow_delete: false

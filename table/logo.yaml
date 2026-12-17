@@ -33,5 +33,5 @@ hook:
     content::normalise("logo", record, stored, op, session, now())
   validate: |
     import "content" as content;
-    let refusal = content::validate("logo", table("logo"), record, stored, op, session);
+    let refusal = content::validate("logo", #{ logo: table("logo"), locale: table("locale") }, record, stored, op, session);
     if refusal != () { throw refusal; }

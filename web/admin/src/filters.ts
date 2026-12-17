@@ -101,9 +101,10 @@ export function applyFilters(where: Record<string, unknown>, filters: Filter[], 
 /**
  * The list's query from its URL parameters (locale, sort, q, filters): the `where` and sort the
  * server applies. The list and the edit view's next/previous read the same collection.
+ * `defaultLocale`: the configured default (useLocales), for a URL without `locale`.
  */
-export function listQuery(t: ContentType, params: URLSearchParams) {
-  const locale = params.get("locale") ?? "en";
+export function listQuery(t: ContentType, params: URLSearchParams, defaultLocale = "en") {
+  const locale = params.get("locale") ?? defaultLocale;
   const [sortCol, sortDirRaw] = (params.get("sort") ?? `${t.defaultSort.column}:${t.defaultSort.direction}`).split(":");
   const sortDir: "asc" | "desc" = sortDirRaw === "desc" ? "desc" : "asc";
   const q = params.get("q") ?? "";

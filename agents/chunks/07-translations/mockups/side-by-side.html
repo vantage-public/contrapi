@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: side-by-side translation (07)</title>
+<style>
+  /* Wireframe only: layout, no styling work. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #222; background: #fff; }
+  .state-label { background: #ffe; border: 1px dashed #aa8; padding: 6px 10px; margin: 24px 16px 0; font-size: 12px; }
+  .screen { border: 1px solid #999; margin: 8px 16px 24px; display: grid; grid-template-columns: 200px 1fr; min-height: 480px; }
+  .menu { border-right: 1px solid #999; padding: 10px; font-size: 13px; }
+  .menu h4 { margin: 12px 0 4px; font-size: 11px; text-transform: uppercase; color: #666; }
+  .menu div { padding: 3px 0; }
+  .menu .on { font-weight: bold; }
+  .main { padding: 12px 16px; }
+  .crumbs { font-size: 12px; color: #666; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #ccc; padding-bottom: 10px; }
+  .head h1 { font-size: 20px; margin: 4px 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .btn { border: 1px solid #555; padding: 4px 10px; background: #f4f4f4; display: inline-block; }
+  .btn.primary { background: #ddd; font-weight: bold; }
+  .btn.ghost { border-style: dashed; }
+  .pill { border: 1px solid #777; border-radius: 10px; padding: 0 8px; font-size: 12px; }
+  .select { border: 1px solid #555; padding: 3px 8px; min-width: 120px; display: inline-block; }
+  .select::after { content: " ▾"; }
+  .chips { margin: 10px 0; }
+  .chip { border: 1px solid #888; border-radius: 12px; padding: 2px 10px; font-size: 12px; }
+  .chip.on { background: #ddd; font-weight: bold; }
+  table.sbs { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  table.sbs th, table.sbs td { border: 1px solid #bbb; padding: 6px 8px; vertical-align: top; text-align: left; }
+  table.sbs th { background: #eee; font-size: 12px; }
+  table.sbs col.label { width: 170px; }
+  .group td { background: #f3f3f3; font-weight: bold; font-size: 12px; }
+  .changed-tag { border: 1px solid #000; font-size: 11px; padding: 0 4px; margin-left: 4px; }
+  .old { text-decoration: line-through; color: #777; display: block; margin-bottom: 4px; }
+  .new { display: block; }
+  .ins { text-decoration: underline; font-weight: bold; }
+  .input { border: 1px solid #666; padding: 4px 6px; min-height: 18px; background: #fff; }
+  .input.area { min-height: 54px; }
+  .muted { color: #777; font-size: 12px; }
+  .copy { font-size: 11px; text-decoration: underline; float: right; }
+  .banner { border: 1px solid #555; padding: 6px 10px; margin: 10px 0; background: #f6f6f6; }
+  .banner.err { border-width: 2px; }
+  .foot { border-top: 1px solid #ccc; margin-top: 12px; padding-top: 10px; display: flex; justify-content: space-between; }
+  .empty { border: 1px dashed #888; padding: 40px; text-align: center; margin-top: 16px; }
+  .note { font-size: 12px; color: #555; margin: 4px 16px; }
+</style>
+</head>
+<body>
+
+<p class="note">Wireframe for approval (07 Q9). Route:
+<code>/content-manager/collection-types/article/oqtq05m9iz4bryv5ryjf5wz2/translate?locale=fr&amp;from=en</code>.
+Sample rows: the LaunchPad article "Not a Guide to Integrating Strapi with Next.js" (English draft,
+updated 20 Feb 2026) and its French version (updated 12 Sep 2024). The seed article has no SEO
+component; its SEO values here are invented for the layout. Left column read-only (source),
+right column editable (target).</p>
+
+<!-- ============================================================ STATE 1: outdated -->
+<div class="state-label">State 1: translation outdated. One field (Description) changed in English since French was last marked translated.</div>
+<div class="screen">
+  <nav class="menu">
+    <h4>Content Manager</h4>
+    <div>Collection types</div>
+    <div>&nbsp;&nbsp;Articles</div>
+    <div>&nbsp;&nbsp;Categories</div>
+    <div>&nbsp;&nbsp;…</div>
+    <div class="on">Translations <span class="pill">fr 12</span></div>
+  </nav>
+  <main class="main">
+    <div class="crumbs">← Back to Translations</div>
+    <div class="head">
+      <div>
+        <h1>Pas un guide pour intégrer Strapi avec Next.js</h1>
+        <div class="row">
+          <span>Article</span>
+          <span>·</span>
+          <span class="select">English (en)</span> → <strong>French (fr)</strong>
+          <span class="pill">Outdated</span>
+          <span class="pill">Draft</span>
+        </div>
+        <div class="muted">Translated 12 Sep 2024 by Tester Testing · English changed 20 Feb 2026</div>
+      </div>
+      <div class="row">
+        <span class="btn ghost">🌐 Fill in from English (en)</span>
+        <span class="btn ghost">Open in edit view</span>
+      </div>
+    </div>
+
+    <div class="chips row">
+      <span class="chip">All (9)</span>
+      <span class="chip on">Changed only (1)</span>
+      <span class="chip">Empty in French (1)</span>
+    </div>
+
+    <table class="sbs">
+      <colgroup><col class="label"><col><col></colgroup>
+      <tr><th>Field</th><th>English (en) — source</th><th>French (fr) — translation</th></tr>
+
+      <tr class="group"><td colspan="3">Article</td></tr>
+      <tr>
+        <td>Title</td>
+        <td>Not a Guide to Integrating Strapi with Next.js</td>
+        <td><div class="input">Pas un guide pour intégrer Strapi avec Next.js</div></td>
+      </tr>
+      <tr>
+        <td>Description <span class="changed-tag">Changed</span></td>
+        <td>
+          <span class="old">Looking to streamline your content management? This guide walks you through integrating Strapi with Next.js.</span>
+          <span class="new">Looking to streamline your content management <span class="ins">and delivery</span>? This <span class="ins">comprehensive</span> guide walks you through <span class="ins">the seamless integration of</span> Strapi with Next.js.</span>
+          <span class="muted">Changed since the last translation (12 Sep 2024)</span>
+        </td>
+        <td><div class="input area">Ce guide pas du tout complet vous guide tout au long de l'intégration de Strapi avec Next.js. Nous couvrirons pas grand chose, de la configuration initiale…</div><span class="copy">Copy from source</span></td>
+      </tr>
+      <tr>
+        <td>Slug</td>
+        <td>not-a-guide-to-integrating-strapi-with-next-js</td>
+        <td><div class="input">pas-un-guide-pour-integrer-strapi-avec-next-js</div><span class="muted">Available</span></td>
+      </tr>
+      <tr>
+        <td>Content</td>
+        <td><div class="muted">[rich text, read-only: 14 blocks]</div>Integrating Strapi with Next.js…</td>
+        <td><div class="input area">[rich text editor] Intégrer Strapi avec Next.js…</div></td>
+      </tr>
+
+      <tr class="group"><td colspan="3">SEO (component)</td></tr>
+      <tr>
+        <td>SEO › Meta title</td>
+        <td>Not a Guide to Strapi and Next.js</td>
+        <td><div class="input">Pas un guide : Strapi et Next.js</div></td>
+      </tr>
+      <tr>
+        <td>SEO › Meta description</td>
+        <td>How LaunchPad connects Strapi to a Next.js frontend, step by step.</td>
+        <td><div class="input area"></div><span class="muted">Empty in French</span><span class="copy">Copy from source</span></td>
+      </tr>
+      <tr>
+        <td>SEO › Keywords</td>
+        <td>strapi, nextjs, headless</td>
+        <td><div class="input">strapi, nextjs, headless</div></td>
+      </tr>
+
+      <tr class="group"><td colspan="3">Dynamic zone › 1. Related articles (block)</td></tr>
+      <tr>
+        <td>Dynamic zone 1 (Related articles) › Heading</td>
+        <td>Other interesting articles</td>
+        <td><div class="input">Ça peut vous intéresser</div></td>
+      </tr>
+      <tr>
+        <td>Dynamic zone 1 (Related articles) › Sub heading</td>
+        <td><span class="muted">(empty)</span></td>
+        <td><div class="input"></div></td>
+      </tr>
+    </table>
+
+    <div class="foot">
+      <div class="muted">Unsaved changes: none</div>
+      <div class="row">
+        <span class="btn">Save</span>
+        <span class="btn primary">Mark as translated</span>
+        <span class="btn">Publish</span>
+      </div>
+    </div>
+    <p class="muted">Mark as translated saves first when the form has changes, then records English as it is now;
+    the Changed tags then disappear. A row only in English (a component French lacks) reads "Not in French (fr)";
+    Fill in from English (en) brings it over (form fill, stored on Save).</p>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 1b: live change -->
+<div class="state-label">State 1b: English changes while the translator works (live).</div>
+<div class="screen" style="min-height:auto">
+  <nav class="menu"><div class="on">Translations</div></nav>
+  <main class="main">
+    <div class="banner">The English version changed while you were translating. <strong>Title</strong> is now marked Changed. <span class="btn">Show changes</span></div>
+    <div class="muted">(rest of the screen as in State 1)</div>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 2: no translation yet -->
+<div class="state-label">State 2: no translation yet (opened from a Missing row of the worklist). Testimonial, English only.</div>
+<div class="screen">
+  <nav class="menu">
+    <h4>Content Manager</h4>
+    <div class="on">Translations <span class="pill">fr 12</span></div>
+  </nav>
+  <main class="main">
+    <div class="crumbs">← Back to Translations</div>
+    <div class="head">
+      <div>
+        <h1>LaunchPad transformed our content delivery. It's like having…</h1>
+        <div class="row"><span>Testimonial</span><span>·</span><span class="select">English (en)</span> → <strong>French (fr)</strong> <span class="pill">Missing</span></div>
+      </div>
+    </div>
+    <div class="empty">
+      <p><strong>No translation yet</strong></p>
+      <p class="muted">This testimonial has no French (fr) version.</p>
+      <p class="row" style="justify-content:center">
+        <span class="btn">Create</span>
+        <span class="btn primary">🌐 Fill in from English (en)</span>
+      </p>
+      <p class="muted">Both open the French form; nothing is stored until you save.</p>
+    </div>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 3: error -->
+<div class="state-label">State 3: the comparison failed (translation_diff refused or the connection dropped).</div>
+<div class="screen">
+  <nav class="menu"><div class="on">Translations</div></nav>
+  <main class="main">
+    <div class="head">
+      <div>
+        <h1>Pas un guide pour intégrer Strapi avec Next.js</h1>
+        <div class="row"><span>Article</span><span>·</span><span class="select">English (en)</span> → <strong>French (fr)</strong></div>
+      </div>
+    </div>
+    <div class="banner err">Couldn't compare with English (en): This entry has no English (en) version to translate from. <span class="btn">Try again</span> <span class="btn ghost">Pick another source</span></div>
+    <table class="sbs">
+      <colgroup><col class="label"><col><col></colgroup>
+      <tr><th>Field</th><th>English (en) — source</th><th>French (fr) — translation</th></tr>
+      <tr><td>Title</td><td class="muted">—</td><td><div class="input">Pas un guide pour intégrer Strapi avec Next.js</div></td></tr>
+      <tr><td>Description</td><td class="muted">—</td><td><div class="input area">Ce guide pas du tout complet…</div></td></tr>
+    </table>
+    <p class="muted">The French form still works: Save stays available; Mark as translated is disabled until the source loads.</p>
+    <div class="foot"><div></div><div class="row"><span class="btn">Save</span><span class="btn" style="opacity:.5">Mark as translated</span></div></div>
+  </main>
+</div>
+
+</body>
+</html>

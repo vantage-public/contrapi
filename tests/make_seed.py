@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SEED = ROOT / "agents" / "chunks" / "01-content-lists" / "seed"
 SEED_04 = ROOT / "agents" / "chunks" / "04-components" / "seed"
 SEED_05 = ROOT / "agents" / "chunks" / "05-dynamic-zones" / "seed"
+SEED_07 = ROOT / "agents" / "chunks" / "07-translations" / "seed"
 OUT = ROOT / "tests" / "seed.sql"
 
 ORDER = [
@@ -83,7 +84,16 @@ lines = [
     *[f"DELETE FROM {t};" for t in reversed(list(COMPONENTS))],
     *[f"DELETE FROM {t};" for t in reversed(ZONE_TABLES)],
     *[f"DELETE FROM {t};" for t in ORDER],
+    "DELETE FROM translation;",
+    "DELETE FROM locale_settings;",
+    "DELETE FROM locale;",
     "DELETE FROM admin_user;",
+    "-- Locales (chunk 07): before the content rows, whose hooks read them.",
+    *[f"INSERT INTO locale (code, name, created_at, updated_at) VALUES "
+      f"({lit(r['code'])}, {lit(r['name'])}, {lit(r['created_at'])}, {lit(r['updated_at'])});"
+      for r in json.loads((SEED_07 / "locale.json").read_text())],
+    *[f"INSERT INTO locale_settings (id, default_locale) VALUES ({r['id']}, {lit(r['default_locale'])});"
+      for r in json.loads((SEED_07 / "locale_settings.json").read_text())],
     "-- Admin people. Passwords are set from the desktop (Admin users > Set password).",
     "INSERT INTO admin_user (name, email, role, active) VALUES",
     "  ('Tester Testing', 'admin@contrapi.local', 'super_admin', true),",
@@ -124,6 +134,25 @@ schema = (ROOT / "tests" / "schema.sql").read_text()
 start = schema.index("-- BACKFILL BEGIN")
 end = schema.index("-- BACKFILL END")
 lines.append(schema[start:end].rstrip())
+# Chunk 07: a translation record for every seeded non-default draft (or only) row, translated
+# from en. Its stamp is the en tree's when the target was edited after it, else the target's own
+# updated_at, so English changes made after the last edit of the translation read outdated
+# (agents/chunks/07-translations/notes/worklist-and-outdated.md, "Seed").
+NON_DP = "('blog_page', 'category', 'faq', 'product_page')"
+TREE = "(SELECT {agg} FROM entry_tree_row r WHERE r.entry_type = e.type AND r.entry_id = e.id)"
+lines += [
+    "-- translation: one row per seeded non-default locale version (chunk 07)",
+    "INSERT INTO translation (id, type, document_id, locale, source_locale, source_updated_at, source_rows, translated_at, translated_by_id)",
+    "SELECT t.type || ':' || t.document_id || ':' || t.locale, t.type, t.document_id, t.locale, 'en',",
+    "       CASE WHEN t.updated_at >= s.stamp THEN s.stamp ELSE t.updated_at END, s.rows, t.updated_at, NULL",
+    "FROM localized_entry t",
+    "JOIN (SELECT e.type, e.document_id,",
+    f"             GREATEST(e.updated_at, {TREE.format(agg='max(r.updated_at)')}) AS stamp,",
+    f"             {TREE.format(agg='count(*)')}::int AS rows",
+    f"      FROM localized_entry e WHERE e.locale = 'en' AND (e.published_at IS NULL OR e.type IN {NON_DP})) s",
+    "  ON s.type = t.type AND s.document_id = t.document_id",
+    f"WHERE t.locale <> 'en' AND (t.published_at IS NULL OR t.type IN {NON_DP});",
+]
 lines.append("COMMIT;")
 OUT.write_text("\n".join(lines) + "\n")
 print(f"wrote {OUT}")

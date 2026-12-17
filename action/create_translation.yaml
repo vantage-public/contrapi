@@ -1,0 +1,93 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Create a locale version of an existing document (the edit view's "Create French (fr) locale"
+# screen, Save): empty, or saved from a form filled in from another locale. With `from_locale`,
+# every field not in `values` comes from the source's draft (the desktop and scripts send no
+# form), `values` on top, and the source's component and block trees are copied onto the new
+# row on the server (copy_tree, fresh stamps). Its `translation` record names the source and is
+# not marked translated; a fill stores the source's values as the snapshot.
+# The content and component hooks judge every row (field rules, slug unique per locale, the
+# locale configured). Atomic: the row, its trees and the record land together or not at all.
+# Spec: agents/chunks/07-translations/notes/create-and-fill.md
+kind: script
+label: Create locale
+icon: Earth
+atomic: true
+params:
+  type: { type: string, label: Content type }
+  document_id: { type: string, label: Entry }
+  locale: { type: string, label: Locale }
+  values: { type: object, required: false, label: Values }
+  from_locale: { type: string, required: false, label: Fill in from }
+  filled_at: { type: timestamp, required: false, label: Filled in at }
+returns:
+  id: { type: int }
+  components: { type: int }
+  source_changed: { type: bool }
+body: |
+  import "content" as content;
+  let desktop = session.is_desktop();
+  if !desktop && !["super_admin", "editor", "author"].contains(session.role) {
+    fail("You may not create entries");
+  }
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  if !content::is_localized(t) { fail(content::type_name(t) + " isn't translated"); }
+  let values = if args.values == () { #{} } else { args.values };
+  let bad = content::unknown_field(t, values);
+  if bad != () { fail(bad); }
+  let h = #{};
+  for k in content::walk_tables() { h[k] = table(k); }
+  h.translation = table("translation");
+  let locale = args.locale;
+  if !content::is_locale(h, locale) { fail(content::unknown_locale(locale)); }
+  if !desktop && !content::may_write_locale(session, locale) {
+    fail("You may not create entries in " + content::locale_name(h, locale));
+  }
+  let doc = args.document_id;
+  if doc == () || table(t).where("document_id", doc).count() == 0 { fail("The entry to translate no longer exists"); }
+  if table(t).where("document_id", doc).where("locale", locale).count() > 0 {
+    fail("This entry already exists in " + content::locale_name(h, locale));
+  }
+  let from = if args.from_locale == "" { () } else { args.from_locale };
+  let source = ();
+  if from != () {
+    if !content::is_locale(h, from) { fail(content::unknown_locale(from)); }
+    if from == locale { fail("Pick another locale to fill in from"); }
+    source = content::version_row(h, t, doc, from);
+    if source == () { fail("This entry has no " + content::locale_name(h, from) + " version to fill in from"); }
+  }
+  // The row: bool defaults, the source's fields (a fill), the form's values on top.
+  let rec = #{};
+  for f in content::fields(t) {
+    if f["default"] != () && f.kind == "bool" { rec[f.name] = f["default"]; }
+    if source != () { rec[f.name] = source[f.name]; }
+  }
+  for k in values.keys() { rec[k] = values[k]; }
+  rec.document_id = doc;
+  rec.locale = locale;
+  let id = table(t).insert(rec);
+  let components = 0;
+  let changed = false;
+  let snapshot = ();
+  if source != () {
+    components = content::copy_tree(h, t, source.id, id, false);
+    // One walk of the source: its latest change (did it move since the fill?) and its values.
+    let walk = content::translation_walk(h, t, source);
+    if args.filled_at != () {
+      changed = walk.stamp.latest != () && walk.stamp.latest > content::as_time(args.filled_at);
+    }
+    snapshot = content::values_of(walk.items).to_json();
+  }
+  // The translation record: from the fill's locale, else the default; not marked yet.
+  let key = content::translation_id(t, doc, locale);
+  let tr = #{ type: t, document_id: doc, locale: locale,
+              source_locale: if from != () { from } else { content::default_locale(h) },
+              source_updated_at: (), source_rows: (), snapshot: snapshot,
+              translated_at: (), translated_by_id: () };
+  if h.translation.get(key) == () {
+    tr.id = key;
+    h.translation.insert(tr);
+  } else {
+    h.translation.patch(key, tr);
+  }
+  #{ id: id, components: components, source_changed: changed }

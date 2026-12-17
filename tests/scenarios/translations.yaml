@@ -1,0 +1,607 @@
+# Translations (chunk 07): creating a locale version of an entry, empty or with a form filled in
+# from another locale (the Save copies the source's component and block trees on the server);
+# saving a filled-in form over an existing version; every field per locale (07 Q1: the product
+# slug too); refusing a locale that isn't configured; publishing and unpublishing several
+# locales at once, all or nothing; "outdated" after the source changes and the diff the
+# side-by-side view reads; deleting one locale version; locale settings (default, delete a locale).
+# Spec: agents/chunks/07-translations/notes/ (locales.md, create-and-fill.md,
+# multi-locale-publish.md, worklist-and-outdated.md, side-by-side.md).
+#
+# Every other scenario file loads the `locales` fixture too: the content hooks read the
+# `locale` table.
+#
+# "Fill in from another locale" only fills the web form; there is nothing to test until Save.
+# The Save of a filled form is `create_translation` (new locale) or `save_filled_translation`
+# (existing locale) with `from_locale`, `values` (the form's fields) and `filled_at`.
+#
+# Actions: create_translation, save_filled_translation, mark_translated,
+# translation_diff, delete_locale (new); publish_entries, unpublish_entries (06, now with
+# `locales`); delete_entries (01). Tables: locale, locale_settings, translation (new).
+# `translation_todo` (the worklist) is a query table: checked live, not here.
+#
+# Fixtures:
+# - locales: en (default), fr, es (configured, no entries); locale_settings 1 → en.
+# - two-articles: Ann (author, usr_author0001), Ed (editor, usr_editor0001); Orbit
+#   doc0aaaaaaaaaaaaaaaaaaaaa (Ann's): en draft 1 "Orbit (draft)" / published 2 "Orbit", slug
+#   orbit; fr draft 3 "Orbite (brouillon)" / published 4 "Orbite", slug orbite; no description
+#   anywhere. Launch doc0bbbbbbbbbbbbbbbbbbbbb (Ed's): en draft 5 "Launch" slug launch, fr draft 6
+#   "Lancement" slug lancement; never published. Logos 1, 2.
+# - admin-users: usr_tester (editor).
+# - components: plan Starter doc0planstarter000000000 (Ed's), English only: draft 1 with CTA
+#   btn_t_01 "Buy now", perks perk_t_01..03 ("Basic analytics", "Standard delivery", third) and
+#   additional perk perk_t_04; published 2 with btn_t_02 and perk_t_05.
+# - translations: product Orbit Kit doc0productkit00000000000 (Ed's): en draft 1 / published 2,
+#   fr draft 3 "Kit Orbite"; slug orbit-kit in both locales (filled in, as in the reference data).
+# Rows were last updated 2026-01-02; the scenarios run on 2026-02-01.
+fixtures: [locales, two-articles, admin-users, components, translations]
+vars:
+  orbit_en_draft:   { record: article, id: 1 }
+  orbit_en_pub:     { record: article, id: 2 }
+  orbit_fr_draft:   { record: article, id: 3 }
+  orbit_fr_pub:     { record: article, id: 4 }
+  launch_fr_draft:  { record: article, id: 6 }
+  orbit_rows:       { vista: article, where: { document_id: doc0aaaaaaaaaaaaaaaaaaaaa } }
+  orbit_fr_rows:    { vista: article, where: { document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: fr } }
+  orbit_en_rows:    { vista: article, where: { document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en } }
+  launch_rows:      { vista: article, where: { document_id: doc0bbbbbbbbbbbbbbbbbbbbb } }
+  starter_en_rows:  { vista: plan, where: { document_id: doc0planstarter000000000, locale: en } }
+  starter_fr:       { vista: plan, where: { document_id: doc0planstarter000000000, locale: fr } }
+  starter_es:       { vista: plan, where: { document_id: doc0planstarter000000000, locale: es } }
+  starter_en_perks: { vista: perk, where: { plan_perks_id: 1 } }
+  kit_en_draft:     { record: product, id: 1 }
+  kit_en_pub:       { record: product, id: 2 }
+  kit_fr_draft:     { record: product, id: 3 }
+  # The translation records are created by the scenarios (a `record:` var needs a fixture row).
+  orbit_fr_tr:      { vista: translation, where: { id: "article:doc0aaaaaaaaaaaaaaaaaaaaa:fr" } }
+  starter_fr_tr:    { vista: translation, where: { id: "plan:doc0planstarter000000000:fr" } }
+
+scenarios:
+  # ---------------------------------------------------------------- create a translation, empty; then fill it
+  create-empty:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor creates the French version of Starter, empty
+        do:
+          action: create_translation
+          args: { type: plan, document_id: doc0planstarter000000000, locale: fr }
+        assert:
+          - result.id != ()
+          - result.components == 0
+          - starter_fr.count() == 1
+          # a draft (plan has draft & publish), same document, nothing copied
+          - starter_fr.first().published_at == ()
+          - starter_fr.first().name == ()
+          - starter_fr.first().created_at == date("2026-02-01T10:00:00Z")
+          - table("perk").where("plan_perks_id", result.id).count() == 0
+          - table("button").where("plan_id", result.id).count() == 0
+          # English untouched
+          - starter_en_rows.count() == 2
+          - starter_en_perks.count() == 3
+          # its translation record: from the default locale, not translated yet
+          - starter_fr_tr.count() == 1
+          - starter_fr_tr.first().source_locale == "en"
+          - starter_fr_tr.first().source_updated_at == ()
+          - starter_fr_tr.first().translated_at == ()
+        what_if:
+          - create-unknown-locale
+          - create-existing-locale
+          - create-missing-document
+          - create-not-localized
+      - step: A perk is added to the French draft
+        do: |
+          let fr = table("plan").where("document_id", "doc0planstarter000000000").where("locale", "fr").first();
+          table("perk").insert(#{ plan_perks_id: fr.id, text: "Support prioritaire" })
+        assert:
+          - table("perk").where("text", "Support prioritaire").count() == 1
+      - step: The editor fills the French form in from English at 10:30, changes the name, and saves; the Save copies the English tree over the French one
+        clock: +1h
+        do:
+          action: save_filled_translation
+          args:
+            type: plan
+            document_id: doc0planstarter000000000
+            locale: fr
+            from_locale: en
+            filled_at: 2026-02-01T10:30:00Z
+            values: { name: Débutant, price: 100, sub_text: null, featured: false }
+        assert:
+          # CTA 1 + perks 3 + additional perk 1
+          - result.components == 5
+          # English didn't change since the fill
+          - result.source_changed == false
+          - starter_fr.count() == 1
+          # the field the user edited after the fill is kept
+          - starter_fr.first().name == "Débutant"
+          - starter_fr.first().price == 100
+          - starter_fr.first().published_at == ()
+          # the French-only perk is gone; copies in the same order
+          - table("perk").where("text", "Support prioritaire").count() == 0
+          - table("perk").where("plan_perks_id", starter_fr.first().id).count() == 3
+          - table("perk").where("plan_perks_id", starter_fr.first().id).where("position", 1).first().text == "Basic analytics"
+          - table("perk").where("plan_perks_id", starter_fr.first().id).where("position", 2).first().text == "Standard delivery"
+          - table("perk").where("plan_additional_perks_id", starter_fr.first().id).count() == 1
+          - table("button").where("plan_id", starter_fr.first().id).first().text == "Buy now"
+          # the English draft keeps its own rows
+          - table("perk").get("perk_t_01").plan_perks_id == 1
+          - starter_en_perks.count() == 3
+          # filling is not translating: the source is recorded, the stamp stays empty
+          - starter_fr_tr.first().source_locale == "en"
+          - starter_fr_tr.first().snapshot != ()
+          - starter_fr_tr.first().source_updated_at == ()
+
+  create-unknown-locale:
+    steps:
+      - step: A locale that isn't configured is refused
+        do:
+          action: create_translation
+          args: { type: plan, document_id: doc0planstarter000000000, locale: de }
+        fails: "Unknown locale `de`"
+
+  create-existing-locale:
+    steps:
+      - step: Orbit already has a French version
+        do:
+          action: create_translation
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: fr }
+        fails: "This entry already exists in French (fr)"
+
+  create-missing-document:
+    steps:
+      - step: A document that doesn't exist can't be translated
+        do:
+          action: create_translation
+          args: { type: plan, document_id: doc0nothere0000000000000, locale: fr }
+        fails: "The entry to translate no longer exists"
+
+  create-not-localized:
+    steps:
+      - step: Logos have no locales
+        do:
+          action: create_translation
+          args: { type: logo, document_id: doc0ccccccccccccccccccccc, locale: fr }
+        fails: "logo isn't translated"
+
+  # ---------------------------------------------------------------- create a translation filled in, with its trees
+  create-filled:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor creates the Spanish version of Starter filled in from English (no form fields sent, as from the desktop), with its CTA and perks
+        do:
+          action: create_translation
+          args: { type: plan, document_id: doc0planstarter000000000, locale: es, from_locale: en }
+        assert:
+          - result.source_changed == false
+          - result.components == 5
+          - starter_es.count() == 1
+          - starter_es.first().name == "Starter"
+          - starter_es.first().price == 100
+          - starter_es.first().published_at == ()
+          - table("perk").where("plan_perks_id", result.id).count() == 3
+          - table("perk").where("plan_perks_id", result.id).where("position", 3).first().text == table("perk").get("perk_t_03").text
+          - table("perk").where("plan_additional_perks_id", result.id).count() == 1
+          - table("button").where("plan_id", result.id).first().url == "/checkout"
+          # new rows, fresh stamps (new content), English untouched
+          - table("perk").where("plan_perks_id", result.id).where("position", 1).first().updated_at == date("2026-02-01T10:00:00Z")
+          - starter_en_perks.count() == 3
+          - table("translation").get("plan:doc0planstarter000000000:es").source_locale == "en"
+        what_if:
+          - fill-from-same-locale
+          - fill-from-missing-version
+      - step: A Spanish Orbit is saved from a form filled in before English last changed; the edited title is kept, the rest comes from English
+        do:
+          action: create_translation
+          args:
+            type: article
+            document_id: doc0aaaaaaaaaaaaaaaaaaaaa
+            locale: es
+            from_locale: en
+            filled_at: 2026-01-01T12:00:00Z
+            values: { title: Órbita }
+        assert:
+          # English was saved 2026-01-02, after the fill: the latest version was copied
+          - result.source_changed == true
+          - table("article").where("document_id", "doc0aaaaaaaaaaaaaaaaaaaaa").where("locale", "es").first().title == "Órbita"
+          - table("article").where("document_id", "doc0aaaaaaaaaaaaaaaaaaaaa").where("locale", "es").first().slug == "orbit"
+          - table("translation").get("article:doc0aaaaaaaaaaaaaaaaaaaaa:es").snapshot != ()
+
+  fill-from-same-locale:
+    steps:
+      - step: Filling in from the locale being created is refused
+        do:
+          action: create_translation
+          args: { type: plan, document_id: doc0planstarter000000000, locale: es, from_locale: es }
+        fails: "Pick another locale to fill in from"
+
+  fill-from-missing-version:
+    steps:
+      - step: Starter has no French version to fill in from
+        do:
+          action: create_translation
+          args: { type: plan, document_id: doc0planstarter000000000, locale: es, from_locale: fr }
+        fails: "This entry has no French (fr) version to fill in from"
+
+  # ---------------------------------------------------------------- save a filled-in form over an existing translation
+  fill-existing:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Launch's English slug becomes "orbite", which Orbit's French draft uses
+        do: |
+          table("article").patch(5, #{ slug: "orbite" })
+        assert:
+          - table("article").get(5).slug == "orbite"
+      - step: Saving Launch's French form filled in from English with the copied slug is refused, nothing written
+        do:
+          action: save_filled_translation
+          args:
+            type: article
+            document_id: doc0bbbbbbbbbbbbbbbbbbbbb
+            locale: fr
+            from_locale: en
+            filled_at: 2026-02-01T10:00:00Z
+            values: { title: Launch, slug: orbite }
+        fails: 'Slug "orbite" is already used by another article in French (fr)'
+      - step: The translator keeps the French slug and saves again
+        do:
+          action: save_filled_translation
+          args:
+            type: article
+            document_id: doc0bbbbbbbbbbbbbbbbbbbbb
+            locale: fr
+            from_locale: en
+            filled_at: 2026-02-01T10:00:00Z
+            values: { title: Launch, slug: lancement }
+        assert:
+          - launch_fr_draft.title == "Launch"
+          - launch_fr_draft.slug == "lancement"
+          - result.source_changed == false
+        what_if:
+          - fill-missing-target
+          - author-fills-others-entry
+      - step: Saving Orbit's French form filled in from English writes the draft only; the French published version stays
+        do:
+          action: save_filled_translation
+          args:
+            type: article
+            document_id: doc0aaaaaaaaaaaaaaaaaaaaa
+            locale: fr
+            from_locale: en
+            filled_at: 2026-02-01T10:00:00Z
+            values: { title: "Orbit (draft)", slug: orbit }
+        assert:
+          - orbit_fr_draft.title == "Orbit (draft)"
+          - orbit_fr_draft.slug == "orbit"
+          - orbit_fr_pub.title == "Orbite"
+          - orbit_en_draft.title == "Orbit (draft)"
+          - orbit_rows.count() == 4
+          - orbit_fr_tr.first().source_locale == "en"
+          - orbit_fr_tr.first().source_updated_at == ()
+
+  fill-missing-target:
+    steps:
+      - step: Orbit has no Spanish version to save a filled form over
+        do:
+          action: save_filled_translation
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: es, from_locale: en, filled_at: 2026-02-01T10:00:00Z, values: {} }
+        fails: "This entry has no Spanish (es) version yet"
+
+  author-fills-others-entry:
+    steps:
+      - step: Ann, an author, can't save a filled form over Ed's Launch
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+        do:
+          action: save_filled_translation
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: fr, from_locale: en, filled_at: 2026-02-01T10:00:00Z, values: { title: Launch } }
+        fails: "You may only change your own entries"
+
+  # ---------------------------------------------------------------- every field per locale (07 Q1)
+  slug-per-locale:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The French product gets its own slug; English keeps its own
+        do: |
+          table("product").patch(3, #{ slug: "kit-orbite" })
+        assert:
+          - kit_fr_draft.slug == "kit-orbite"
+          - kit_en_draft.slug == "orbit-kit"
+          - kit_en_pub.slug == "orbit-kit"
+
+  # ---------------------------------------------------------------- refusing a locale that isn't configured
+  refuse-unconfigured-locale:
+    session: desktop
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Not even the desktop can store an article in a locale that isn't configured
+        do: |
+          table("article").insert(#{ document_id: "doc0eeeeeeeeeeeeeeeeeeeee", locale: "de", title: "Umlaufbahn" })
+        fails: "Unknown locale `de`"
+      - step: Creating an entry in it is refused too
+        do:
+          action: create_entry
+          args: { type: article, locale: de, values: { title: Umlaufbahn } }
+        fails: "Unknown locale `de`"
+      - step: A configured locale with no entries yet is fine
+        do:
+          action: create_entry
+          args: { type: article, locale: es, values: { title: Órbita } }
+        assert:
+          - table("article").where("locale", "es").count() == 1
+
+  # ---------------------------------------------------------------- several locales at once
+  multi-locale-publish:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Orbit's English draft gets a description; the French one still has none
+        do: |
+          table("article").patch(1, #{ description: "To the stars" })
+        assert:
+          - orbit_en_draft.description == "To the stars"
+      - step: Publishing English and French together is refused, naming French
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locales: [en, fr] }
+        fails: "French (fr): Description is required"
+        what_if:
+          - locale-and-locales
+          - publish-unknown-locale
+          - author-publishes-locales
+      - step: Nothing was published, not even English
+        assert:
+          - orbit_en_pub.title == "Orbit"
+          - orbit_en_pub.published_at == date("2026-01-02T09:00:00Z")
+          - orbit_fr_pub.title == "Orbite"
+          - orbit_en_pub.publishing != true
+      - step: With a French description both locales publish in one call
+        clock: +1h
+        do: |
+          table("article").patch(3, #{ description: "Vers les étoiles" })
+        assert:
+          - orbit_fr_draft.description == "Vers les étoiles"
+      - step: Both published rows are updated in place
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locales: [en, fr] }
+        assert:
+          - result.published == 2
+          - orbit_rows.count() == 4
+          - orbit_en_pub.title == "Orbit (draft)"
+          - orbit_fr_pub.title == "Orbite (brouillon)"
+          - orbit_en_pub.published_at == date("2026-02-01T11:00:00Z")
+          - orbit_fr_pub.published_at == date("2026-02-01T11:00:00Z")
+          - orbit_fr_pub.publishing != true
+      - step: Launch, never published, gets descriptions
+        do: |
+          table("article").patch(5, #{ description: "Lift-off" });
+          table("article").patch(6, #{ description: "Décollage" })
+        assert:
+          - launch_rows.count() == 2
+      - step: A first publish of two locales inserts both published rows
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], locales: [en, fr] }
+        assert:
+          - result.published == 2
+          - launch_rows.count() == 4
+          - table("article").where("document_id", "doc0bbbbbbbbbbbbbbbbbbbbb").where("locale", "fr").where("published_at", "is_not", null()).first().title == "Lancement"
+      - step: Unpublishing both entries in both locales removes the four published rows and keeps the drafts
+        do:
+          action: unpublish_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa, doc0bbbbbbbbbbbbbbbbbbbbb], locales: [en, fr] }
+        assert:
+          - result.unpublished == 4
+          - table("article").where("published_at", "is_not", null()).count() == 0
+          - orbit_rows.count() == 2
+          - launch_rows.count() == 2
+          - orbit_fr_draft.description == "Vers les étoiles"
+
+  locale-and-locales:
+    steps:
+      - step: One call names either one locale or a list
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locale: en, locales: [en, fr] }
+        fails: "Give either locale or locales"
+
+  publish-unknown-locale:
+    steps:
+      - step: Every listed locale must be configured
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locales: [en, de] }
+        fails: "Unknown locale `de`"
+
+  author-publishes-locales:
+    steps:
+      - step: Ann, an author, can't publish several locales either
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locales: [en] }
+        fails: "You may not publish entries"
+
+  # ---------------------------------------------------------------- outdated, and what changed
+  outdated:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor marks Orbit's French version as translated from English
+        do:
+          action: mark_translated
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: fr }
+        assert:
+          - orbit_fr_tr.first().source_locale == "en"
+          # the English draft's tree stamp (no component rows in this fixture)
+          - orbit_fr_tr.first().source_updated_at == date("2026-01-02T09:00:00Z")
+          - orbit_fr_tr.first().source_rows == 0
+          - orbit_fr_tr.first().translated_at == date("2026-02-01T10:00:00Z")
+          - orbit_fr_tr.first().translated_by_id == "usr_tester"
+          - orbit_fr_tr.first().snapshot != ()
+        what_if:
+          - mark-the-source
+          - mark-missing-version
+      - step: Compared with English it is up to date
+        do:
+          action: translation_diff
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: fr }
+        assert:
+          - result.state == "up_to_date"
+          - result.outdated == false
+          - result.marked == true
+          - result.changed.len() == 0
+      - step: An hour later the English title changes
+        clock: +1h
+        do: |
+          table("article").patch(1, #{ title: "Orbit, revised" })
+        assert:
+          - orbit_en_draft.updated_at == date("2026-02-01T11:00:00Z")
+      - step: The French version is now outdated, and the diff names the title with its old and new text
+        do:
+          action: translation_diff
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: fr }
+        assert:
+          - result.state == "outdated"
+          - result.outdated == true
+          - result.changed == ["title"]
+          - result.fields.filter(|f| f.path == "title")[0].source == "Orbit, revised"
+          - result.fields.filter(|f| f.path == "title")[0].source_then == "Orbit (draft)"
+          - result.fields.filter(|f| f.path == "title")[0].target == "Orbite (brouillon)"
+          - result.fields.filter(|f| f.path == "title")[0].target_id == 3
+          - result.fields.filter(|f| f.path == "slug")[0].changed == false
+      - step: Marking it again makes it up to date
+        do:
+          action: mark_translated
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: fr }
+        assert:
+          - orbit_fr_tr.first().source_updated_at == date("2026-02-01T11:00:00Z")
+          - orbit_fr_tr.first().translated_at == date("2026-02-01T11:00:00Z")
+      - step: Starter gets a French version filled in from English, marked as translated
+        do:
+          action: create_translation
+          args: { type: plan, document_id: doc0planstarter000000000, locale: fr, from_locale: en }
+        assert:
+          - starter_fr.count() == 1
+      - step: Marked
+        do:
+          action: mark_translated
+          args: { type: plan, document_id: doc0planstarter000000000, locale: fr }
+        assert:
+          # CTA 1 + perks 3 + additional perk 1
+          - starter_fr_tr.first().source_rows == 5
+      - step: Removing a perk from the English draft moves no stamp but changes the row count
+        do: |
+          table("perk").delete("perk_t_03")
+        assert:
+          - starter_en_perks.count() == 2
+      - step: French Starter reads outdated, with the removed perk listed
+        do:
+          action: translation_diff
+          args: { type: plan, document_id: doc0planstarter000000000, locale: fr }
+        assert:
+          - result.outdated == true
+          - result.removed.contains("perks[2].text")
+
+  mark-the-source:
+    steps:
+      - step: The default locale is the source, not a translation
+        do:
+          action: mark_translated
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en }
+        fails: "English (en) is the source; pick a translation"
+
+  mark-missing-version:
+    steps:
+      - step: Orbit has no Spanish version to mark
+        do:
+          action: mark_translated
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: es }
+        fails: "This entry has no Spanish (es) version yet"
+
+  # ---------------------------------------------------------------- delete one locale version
+  delete-one-locale:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Orbit's French version is marked as translated
+        do:
+          action: mark_translated
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: fr }
+        assert:
+          - orbit_fr_tr.count() == 1
+      - step: Deleting the French version removes its draft and published rows and its translation record; English stays
+        do:
+          action: delete_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locale: fr }
+        assert:
+          - result.deleted == 2
+          - orbit_fr_rows.count() == 0
+          - orbit_en_rows.count() == 2
+          - orbit_en_pub.title == "Orbit"
+          - orbit_fr_tr.count() == 0
+          # Launch's French version is another document
+          - launch_rows.count() == 2
+
+  # ---------------------------------------------------------------- locale settings
+  locale-settings:
+    session: desktop
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      # Through add_locale, the desktop's Add: an insert's hooks don't see the id column's value
+      # (FEEDBACK.md), so the table hook can't check the code.
+      - step: A locale code that isn't a language code is refused
+        do:
+          action: add_locale
+          args: { code: Français, name: Français }
+        fails: "Locale code `Français` isn't valid; use a code such as fr or pt-BR"
+      - step: The default locale can't be deleted
+        do:
+          action: delete_locale
+          args: { code: en }
+        fails: "The default locale can't be deleted"
+      - step: A locale with entries can't be deleted row by row
+        do: |
+          table("locale").delete("fr")
+        fails: "French (fr) still has entries; delete it with Delete locale"
+      - step: The default can only name a configured locale
+        do: |
+          table("locale_settings").patch(1, #{ default_locale: "de" })
+        fails: "Unknown locale `de`"
+      - step: Spanish, with no entries, is deleted
+        do:
+          action: delete_locale
+          args: { code: es }
+        assert:
+          - result.deleted == 0
+          - table("locale").get("es") == ()
+      - step: French is deleted with every French entry and its tree, in every type
+        do:
+          action: delete_locale
+          args: { code: fr }
+        assert:
+          # articles 3, 4, 6 and product 3
+          - result.deleted == 4
+          - table("article").where("locale", "fr").count() == 0
+          - table("product").where("locale", "fr").count() == 0
+          - orbit_en_rows.count() == 2
+          - table("locale").get("fr") == ()
+      - step: French is configured again and becomes the default
+        do: |
+          table("locale").insert(#{ code: "fr", name: "French (fr)" });
+          table("locale_settings").patch(1, #{ default_locale: "fr" })
+        assert:
+          - table("locale_settings").get(1).default_locale == "fr"
+      - step: A new entry without a locale is created in the new default
+        do:
+          action: create_entry
+          args: { type: faq, values: { question: "Pourquoi ?" } }
+        assert:
+          - table("faq").where("question", "Pourquoi ?").first().locale == "fr"
+      - step: Only the desktop manages locales
+        as: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+        do:
+          action: delete_locale
+          args: { code: en }
+        fails: "Locales are managed on the desktop"

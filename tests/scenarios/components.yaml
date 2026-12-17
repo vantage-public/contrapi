@@ -28,7 +28,7 @@
 #   (perk_t_04); en published 2 with CTA btn_t_02 and perk perk_t_05;
 # - testimonial 1 (Ann's draft) with user Jane Doe (person_t_01).
 # Component rows were last updated 2026-01-02 09:00; the scenarios run on 2026-02-01.
-fixtures: [two-articles, admin-users, components]
+fixtures: [locales, two-articles, admin-users, components]
 vars:
   starter_perks:    { vista: perk, where: { plan_perks_id: 1 } }
   starter_extras:   { vista: perk, where: { plan_additional_perks_id: 1 } }

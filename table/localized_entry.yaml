@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Every row of the 10 localized content tables with its title: the Postgres view
+# localized_entry (tests/schema.sql), a UNION ALL, because a query table can't UNION
+# (FEEDBACK.md). translation_todo reads the view in SQL; this table is for checking it
+# (run_data_script). Read-only; no page, no API entity.
+# Spec: agents/chunks/07-translations/notes/worklist-and-outdated.md
+datasource: contrapi
+title: Localized entry
+deny: { actions: [insert, update, delete] }
+id_column: key
+columns:
+  key: { type: string, flags: [id], label: Key }
+  type: { type: string, label: Content type }
+  id: { type: int, label: Row }
+  document_id: { type: string, label: Document ID }
+  locale: { type: string, label: Locale }
+  published_at: { type: timestamp, label: Published }
+  updated_at: { type: timestamp, label: Updated }
+  label: { type: string, flags: [title], label: Title }

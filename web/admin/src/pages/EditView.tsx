@@ -1,15 +1,20 @@
 import { Menu } from "@ark-ui/react/menu";
 import { Portal } from "@ark-ui/react/portal";
 import { observer, useCollection, useCount, useServo, useWindow } from "@vantage-ui/client/react";
-import { ArrowLeft, Copy, Ellipsis, EyeOff, FileX, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, CheckCheck, Columns2, Copy, Ellipsis, EyeOff, FileX, ListChecks, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { editPath, findType, listPath, localeName, type ContentType } from "../contentTypes";
+import { editPath, findType, listPath, type ContentType } from "../contentTypes";
 import { entityOf, mayPublish, useDb, type ContentRow } from "../db";
 import { listQuery } from "../filters";
+import { useLocales } from "../locales";
+import { translatePath } from "../translations";
 import { DeleteDialog, type DeleteRequest } from "../components/DeleteDialog";
 import { showToast } from "../components/Toaster";
-import { LocalePicker, StatusBadge } from "../components/ui";
+import { LocalePicker, StatusBadge, Tip } from "../components/ui";
+import { LocaleSwitcher } from "../components/LocaleSwitcher";
+import { FillButton, FillDialog, PendingCopy, type PendingFill } from "../components/FillFromLocale";
+import { BulkLocaleDialog } from "../components/BulkLocale";
 import { FieldFor, FormGrid, VALIDATION_TOAST, fieldErrorsOf, refusalText } from "../components/edit/form";
 import { cachedRules, loadRules, useEditShortcuts, useFieldRules, useUnsavedGuard } from "../components/edit/hooks";
 import { ComponentDraft, ROOT, isComponentRule, isZoneRule, type RowModel, type Writer } from "../components/edit/componentDraft";
@@ -61,7 +66,8 @@ export function EditView() {
   if (!t) return <Navigate to="/content-manager" replace />;
   if (t.kind === "single" && documentId) return <Navigate to={`/content-manager/single-types/${t.key}`} replace />;
   if (t.kind === "collection" && !documentId) return <Navigate to={`/content-manager/collection-types/${t.key}`} replace />;
-  const locale = t.localized ? params.get("locale") ?? "en" : "en";
+  const { defaultCode } = useLocales();
+  const locale = t.localized ? params.get("locale") ?? defaultCode : defaultCode;
   return <EditScreen key={`${t.key}|${documentId ?? ""}|${locale}`} t={t} documentId={documentId ?? null} locale={locale} />;
 }
 
@@ -72,17 +78,23 @@ export function CreateView() {
   const t = findType(type);
   if (!t) return <Navigate to="/content-manager" replace />;
   if (t.kind === "single") return <Navigate to={`/content-manager/single-types/${t.key}`} replace />;
-  const locale = t.localized ? params.get("locale") ?? "en" : "en";
+  const { defaultCode } = useLocales();
+  const locale = t.localized ? params.get("locale") ?? defaultCode : defaultCode;
   return <CreateScreen key={`${t.key}|${locale}`} t={t} locale={locale} />;
 }
 
+/** A locale version that doesn't exist yet, of a document that does (chunk 07). */
+type Translating = { documentId: string; versions: readonly ContentRow[] };
+
 const EditScreen = observer(({ t, documentId, locale }: { t: ContentType; documentId: string | null; locale: string }) => {
   const db = useDb();
+  // Every locale version of the document (its draft or only row) in one live read: the open
+  // locale's row, the locale switcher's statuses, and what "Create … locale" and "Fill in from"
+  // offer (chunk 07). A single type's rows all share its one document.
   const where: Record<string, unknown> = { is_list_row: true };
   if (documentId) where.document_id = documentId;
-  if (t.localized) where.locale = locale;
   const { items, loadState, error } = useCollection<ContentRow>(entityOf(db, t.entity).where(where));
-  const model = items[0];
+  const model = t.localized ? items.find((r) => r.locale === locale) : items[0];
   // The last row seen, so a deleted entry stays readable under its banner.
   const last = useRef<ContentRow | null>(null);
   if (model) last.current = model;
@@ -90,10 +102,14 @@ const EditScreen = observer(({ t, documentId, locale }: { t: ContentType; docume
   if (error) return <Frame><p role="alert" className="rounded border border-red-200 bg-red-50 px-4 py-2 text-red-700">{error}</p></Frame>;
   if (!model && !last.current) {
     if (loadState !== "complete" && loadState !== "partial") return <Frame><EditSkeleton /></Frame>;
+    // Another locale has it: this locale's create screen (create_translation).
+    if (t.localized && items.length > 0) {
+      return <CreateScreen t={t} locale={locale} translating={{ documentId: String(items[0]!.document_id), versions: items }} />;
+    }
     if (t.kind === "single") return <CreateScreen t={t} locale={locale} />;
     return <Missing t={t} locale={locale} />;
   }
-  return <ExistingEditor t={t} model={(model ?? last.current)!} deleted={!model} locale={locale} />;
+  return <ExistingEditor t={t} model={(model ?? last.current)!} deleted={!model} locale={locale} versions={items} />;
 });
 
 function Frame({ children }: { children: ReactNode }) {
@@ -109,6 +125,7 @@ export function EditSkeleton() {
   );
 }
 
+/** No row of the document in any locale: it was deleted, or the link is wrong. */
 function Missing({ t, locale }: { t: ContentType; locale: string }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -116,10 +133,7 @@ function Missing({ t, locale }: { t: ContentType; locale: string }) {
     <Frame>
       <div className="flex flex-col items-center gap-3 rounded-md bg-neutral-0 py-14 text-neutral-600 shadow-sm">
         <FileX size={48} className="text-primary-200" />
-        <p className="font-semibold text-neutral-800">
-          This entry doesn't exist{t.localized ? ` in ${localeName(locale)}` : ""}.
-        </p>
-        {t.localized && <p className="text-sm">Translations arrive with chunk 07.</p>}
+        <p className="font-semibold text-neutral-800">This entry doesn't exist.</p>
         <button type="button" onClick={() => navigate(listPath(t, locale, params.get("list")))} className="text-primary-600 hover:underline">
           Back to {t.displayName}
         </button>
@@ -130,7 +144,9 @@ function Missing({ t, locale }: { t: ContentType; locale: string }) {
 
 /* ---------------------------------------------------------------- editing an entry */
 
-const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType; model: ContentRow; deleted: boolean; locale: string }) => {
+const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
+  t: ContentType; model: ContentRow; deleted: boolean; locale: string; versions: readonly ContentRow[];
+}) => {
   const db = useDb();
   const navigate = useNavigate();
   const location = useLocation();
@@ -145,8 +161,17 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
   const draft = useMemo(() => new ComponentDraft(cachedRules), []);
   useDraftVersion(draft);
   const nav = (location.state ?? null) as NavState;
+  // Translations (chunk 07): a pending "Fill in from another locale", its source's trees shown
+  // read-only until Save, and the Publish / Unpublish Multiple Locales dialogs.
+  const { name, defaultCode } = useLocales();
+  const [fill, setFill] = useState<PendingFill | null>(null);
+  const [fillOpen, setFillOpen] = useState(false);
+  const [bulk, setBulk] = useState<"publish" | "unpublish" | null>(null);
+  const sourceDraft = useMemo(() => new ComponentDraft(cachedRules), [fill?.sourceId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const others = versions.filter((v) => v.locale !== locale);
+  const ownWrite = useRef(false);
 
-  const snap = () => ({ updated_at: model.updated_at, values: Object.fromEntries(names.map((n) => [n, model[n] ?? null])) });
+  const snap =() => ({ updated_at: model.updated_at, values: Object.fromEntries(names.map((n) => [n, model[n] ?? null])) });
   const [base, setBase] = useState(snap);
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -177,7 +202,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
   const val = (n: string) => (deleted ? frozen.current[n] : servo[n]);
   const row = (n: string) => (deleted ? frozen.current[n] : model[n]);
 
-  const dirty = (Boolean(servo.$isDirty) || draft.isDirty) && !deleted;
+  const dirty = (Boolean(servo.$isDirty) || draft.isDirty || fill !== null) && !deleted;
   const { blocker, allowNext } = useUnsavedGuard(dirty);
   const who = String(model["updated_by.name"] ?? "") || "Someone";
 
@@ -187,6 +212,8 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
   const clashes = theirFields.filter((n) => servo.$dirty(n));
   useEffect(() => {
     if (!external || dirty) return;
+    // Our own filled-in save (an action, not the record) arrives like anyone's: no notice.
+    if (ownWrite.current) { ownWrite.current = false; setBase(snap()); return; }
     // A clean form simply shows their values; a quiet line says who.
     setBase(snap());
     setQuiet(who);
@@ -208,6 +235,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
   // component is checked first, so nothing is written while one is invalid. True when all of it
   // was written (Publish goes on only then).
   async function save(): Promise<boolean> {
+    if (fill && !deleted && !saving.current) return saveFilled(fill);
     const entryDirty = Boolean(servo.$isDirty);
     const compDirty = draft.isDirty;
     if (deleted || saving.current || (!entryDirty && !compDirty)) return !deleted && !saving.current;
@@ -236,6 +264,60 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
       saving.current = false;
       setBusy(false);
     }
+  }
+
+  /* ---------- fill in from another locale (agents/chunks/07-translations/notes/create-and-fill.md) ---------- */
+
+  // The form takes the source's draft fields (dirty, not saved); its trees show as a pending
+  // copy. The slug field checks itself against this locale as usual.
+  function startFill(code: string) {
+    const src = versions.find((v) => v.locale === code);
+    setFillOpen(false);
+    if (!src) return;
+    for (const n of names) servo[n] = src[n] ?? null;
+    draft.revert();
+    setErrors({});
+    setFill({ from: code, filledAt: new Date().toISOString(), sourceId: String(src.id) });
+  }
+
+  function undoFill() {
+    servo.$revert();
+    setFill(null);
+  }
+
+  // Save with a fill pending: one save_filled_translation run writes the fields and copies the
+  // source's trees on the server, all or nothing.
+  async function saveFilled(f: PendingFill): Promise<boolean> {
+    saving.current = true;
+    setBusy(true);
+    try {
+      const values = Object.fromEntries(names.map((n) => [n, servo[n] ?? null]));
+      const o = await db.run.save_filled_translation.start({
+        type: t.key, document_id: documentId, locale, from_locale: f.from, filled_at: f.filledAt, values,
+      }).done;
+      if (!o.ok) {
+        const fe = fieldErrorsOf(o.error, rules);
+        setErrors(fe);
+        showToast(Object.keys(fe).length ? VALIDATION_TOAST : refusalText(o.error.message), "error");
+        return false;
+      }
+      ownWrite.current = true;
+      servo.$revert();
+      draft.revert();
+      setFill(null);
+      setErrors({});
+      const r = o.value as { source_changed: boolean };
+      showToast(r.source_changed ? `${name(f.from)} changed after you filled in; the latest version was copied` : "Saved document");
+      return true;
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function markTranslated() {
+    const o = await db.run.mark_translated.start({ type: t.key, document_id: documentId, locale }).done;
+    showToast(o.ok ? "Marked as translated" : refusalText(o.error.message), o.ok ? undefined : "error");
   }
 
   function leave(go: () => void) {
@@ -332,6 +414,17 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
   const publishedAt = (row(t.draftAndPublish ? "published_version_at" : "published_at") as string | null) ?? null;
 
   const renderField = (rule: FieldRule) => {
+    if (fill && (isComponentRule(rule) || isZoneRule(rule))) {
+      return (
+        <PendingCopy from={name(fill.from)} onUndo={undoFill}>
+          <ComponentsProvider draft={sourceDraft} readOnly>
+            {isComponentRule(rule)
+              ? <ComponentArea rule={rule} parentKey={ROOT} parentId={fill.sourceId} />
+              : <DynamicZoneField rule={rule} parentKey={ROOT} parentId={fill.sourceId} />}
+          </ComponentsProvider>
+        </PendingCopy>
+      );
+    }
     if (isComponentRule(rule)) return <ComponentArea rule={rule} parentKey={ROOT} parentId={String(model.id)} />;
     if (isZoneRule(rule)) return <DynamicZoneField rule={rule} parentKey={ROOT} parentId={String(model.id)} />;
     const theirs = theirFields.includes(rule.name) && clashes.includes(rule.name);
@@ -394,12 +487,34 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
               onGo={(doc, pos) => navigate(editPath(t, doc, locale, list ?? undefined, pos))}
             />
           )}
+          {t.localized && !deleted && locale !== defaultCode && (
+            <Tip label="Compare with the source, field by field">
+              <button
+                type="button"
+                onClick={() => leave(() => navigate(translatePath(t, documentId, locale)))}
+                className="flex items-center gap-1.5 rounded border border-neutral-200 bg-neutral-0 px-3 py-1.5 font-semibold text-neutral-800 hover:border-neutral-500"
+              >
+                <Columns2 size={14} /> Translate side by side
+              </button>
+            </Tip>
+          )}
+          {t.localized && !deleted && tab === "draft" && (
+            <FillButton disabled={others.length === 0} onClick={() => setFillOpen(true)} />
+          )}
           {t.localized && (
-            <LocalePicker value={locale} onChange={(v) => navigate(editPath(t, documentId, v, list ?? undefined))} />
+            <EditLocaleSwitcher
+              t={t}
+              documentId={documentId}
+              locale={locale}
+              versions={versions}
+              onPick={(code) => leave(() => navigate(editPath(t, documentId, code, list ?? undefined)))}
+            />
           )}
           <HeaderMenu
             t={t}
             locale={locale}
+            localeName={name(locale)}
+            onMarkTranslated={t.localized && locale !== defaultCode && !deleted ? () => { void markTranslated(); } : undefined}
             onDuplicate={() => leave(() => { void duplicate(); })}
             onCopyId={() => { void navigator.clipboard?.writeText(documentId); showToast("Copied document ID"); }}
             onDelete={(allLocales) => setDeleting({ documentIds: [documentId], allLocales, title })}
@@ -426,7 +541,28 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
 
       <div className="mt-6 grid gap-6 @5xl:grid-cols-[minmax(0,1fr)_17rem]">
         <div className="grid content-start gap-4 @xl:grid-cols-2 @5xl:sticky @5xl:top-4 @5xl:order-2 @5xl:grid-cols-1 @5xl:self-start">
-          <EntryPanel draftAndPublish={t.draftAndPublish} canSave={dirty && tab === "draft"} saving={busy} onSave={() => { void save(); }} publish={publishState} />
+          <EntryPanel draftAndPublish={t.draftAndPublish} canSave={dirty && tab === "draft"} saving={busy} onSave={() => { void save(); }} publish={publishState}>
+            {t.draftAndPublish && t.localized && !deleted && (
+              <div className="mt-2 flex flex-col gap-2 border-t border-neutral-150 pt-2">
+                <Tip label={!canPublish ? "Only editors can publish" : tab !== "draft" ? "Switch to the draft" : "Publish several locales of this entry at once"}>
+                  <span>
+                    <button type="button" disabled={!canPublish || tab !== "draft"} onClick={() => setBulk("publish")}
+                      className="flex w-full items-center justify-center gap-2 rounded border border-neutral-200 bg-neutral-0 px-4 py-2 font-semibold text-neutral-800 hover:border-neutral-500 disabled:cursor-not-allowed disabled:opacity-50">
+                      <ListChecks size={14} /> Publish Multiple Locales
+                    </button>
+                  </span>
+                </Tip>
+                <Tip label={!canPublish ? "Only editors can unpublish" : tab !== "draft" ? "Switch to the draft" : "Unpublish several locales of this entry at once"}>
+                  <span>
+                    <button type="button" disabled={!canPublish || tab !== "draft"} onClick={() => setBulk("unpublish")}
+                      className="flex w-full items-center justify-center gap-2 rounded border border-red-200 bg-neutral-0 px-4 py-2 font-semibold text-red-600 hover:border-red-500 disabled:cursor-not-allowed disabled:opacity-50">
+                      <EyeOff size={14} /> Unpublish Multiple Locales
+                    </button>
+                  </span>
+                </Tip>
+              </div>
+            )}
+          </EntryPanel>
           <InformationPanel
             createdAt={row("created_at") as string}
             createdBy={row("created_by.name") as string | null}
@@ -461,6 +597,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
         onConfirm={() => {
           servo.$revert();
           draft.revert();
+          setFill(null);
           if (blocker.state === "blocked") blocker.proceed();
           const go = confirmLeave;
           setConfirmLeave(null);
@@ -468,6 +605,12 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
         }}
       />
       <ShortcutsSheet open={help} onClose={() => setHelp(false)} />
+      {fillOpen && (
+        <FillDialog options={others.map((v) => ({ value: String(v.locale), label: name(String(v.locale)) }))} onCancel={() => setFillOpen(false)} onFill={startFill} />
+      )}
+      {bulk && (
+        <BulkLocaleDialog t={t} documentId={documentId} current={locale} versions={versions} mode={bulk} onClose={() => setBulk(null)} />
+      )}
       {dialog === "unpublish" && (
         <UnpublishDialog pending={dialogPending} error={dialogError} onCancel={() => setDialog(null)} onConfirm={(r) => { void unpublish(r); }} />
       )}
@@ -495,17 +638,39 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
 
 type MenuPublish = { canUnpublish: boolean; canDiscard: boolean; onUnpublish: () => void; onDiscard: () => void };
 
+/**
+ * The locale switcher with each locale's status, and an "Outdated" mark on translations whose
+ * source changed since they were marked (one read of translation_todo for the document).
+ */
+const EditLocaleSwitcher = observer(({ t, documentId, locale, versions, onPick }: {
+  t: ContentType; documentId: string; locale: string; versions: readonly ContentRow[]; onPick: (code: string) => void;
+}) => {
+  const db = useDb();
+  const { items } = useCollection(db.translation_todo.where({ type: t.key, document_id: documentId, state: "outdated" }));
+  return (
+    <LocaleSwitcher
+      value={locale}
+      versions={versions}
+      draftAndPublish={t.draftAndPublish}
+      outdated={items.map((r) => String(r.locale))}
+      onPick={(code) => onPick(code)}
+    />
+  );
+});
+
 function HeaderMenu({
-  t, locale, onDuplicate, onCopyId, onDelete, publish,
+  t, locale, localeName, onMarkTranslated, onDuplicate, onCopyId, onDelete, publish,
 }: {
-  t: ContentType; locale: string; onDuplicate: () => void; onCopyId: () => void; onDelete: (all: boolean) => void;
+  t: ContentType; locale: string; localeName: string; onMarkTranslated?: () => void;
+  onDuplicate: () => void; onCopyId: () => void; onDelete: (all: boolean) => void;
   publish?: MenuPublish;
 }) {
   const item = "flex cursor-pointer items-center gap-2 px-3 py-1.5 data-[highlighted]:bg-primary-100 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40";
   return (
     <Menu.Root
       onSelect={(d) => {
-        if (d.value === "unpublish") publish?.onUnpublish();
+        if (d.value === "mark") onMarkTranslated?.();
+        else if (d.value === "unpublish") publish?.onUnpublish();
         else if (d.value === "discard") publish?.onDiscard();
         else if (d.value === "duplicate") onDuplicate();
         else if (d.value === "copy") onCopyId();
@@ -526,12 +691,18 @@ function HeaderMenu({
                 <Menu.Separator className="my-1 border-neutral-150" />
               </>
             )}
+            {onMarkTranslated && (
+              <>
+                <Menu.Item value="mark" className={item}><CheckCheck size={14} /> Mark as translated</Menu.Item>
+                <Menu.Separator className="my-1 border-neutral-150" />
+              </>
+            )}
             {t.kind === "collection" && <Menu.Item value="duplicate" className={item}><Copy size={14} /> Duplicate</Menu.Item>}
             <Menu.Item value="copy" className={item}><Copy size={14} /> Copy document ID</Menu.Item>
             <Menu.Separator className="my-1 border-neutral-150" />
             {t.localized ? (
               <>
-                <Menu.Item value="delete-locale" className={`${item} text-red-600`}><Trash2 size={14} /> Delete entry ({localeName(locale)} ({locale}))</Menu.Item>
+                <Menu.Item value="delete-locale" className={`${item} text-red-600`}><Trash2 size={14} /> Delete entry ({localeName})</Menu.Item>
                 <Menu.Item value="delete-all" className={`${item} text-red-600`}><Trash2 size={14} /> Delete entry (all locales)</Menu.Item>
               </>
             ) : (
@@ -616,11 +787,18 @@ const EntryNav = observer(({ t, documentId, locale, onGo }: {
 
 /* ---------------------------------------------------------------- creating an entry */
 
-const CreateScreen = observer(({ t, locale }: { t: ContentType; locale: string }) => {
+const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; locale: string; translating?: Translating }) => {
   const db = useDb();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const list = params.get("list");
+  const { name } = useLocales();
+  // Chunk 07: a new locale version of an existing document, empty or filled in from another
+  // locale (`?fill=en` from the worklist or the side-by-side screen fills it at once).
+  const [fill, setFill] = useState<PendingFill | null>(null);
+  const [fillOpen, setFillOpen] = useState(false);
+  const sourceDraft = useMemo(() => new ComponentDraft(cachedRules), [fill?.sourceId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const others = translating?.versions.filter((v) => v.locale !== locale) ?? [];
   const { rules, error: rulesError } = useFieldRules(t.key);
   const [initial, setInitial] = useState<Record<string, unknown> | null>(null);
   const [values, setValues] = useState<Record<string, unknown>>({});
@@ -649,6 +827,8 @@ const CreateScreen = observer(({ t, locale }: { t: ContentType; locale: string }
     for (const r of rules) if (r.kind === "bool" && r.default !== null && r.default !== undefined) start[r.name] = r.default;
     setInitial(start);
     setValues(start);
+    const asked = params.get("fill");
+    if (translating && asked && others.some((v) => v.locale === asked)) { startFill(asked); return; }
     for (const r of rules) {
       if (r.kind === "uid" && r.required && !r.target) {
         void generate(r, start).then((v) => {
@@ -681,15 +861,42 @@ const CreateScreen = observer(({ t, locale }: { t: ContentType; locale: string }
   unlinkedRef.current = unlinked;
 
   const dirty = !done.current && initial !== null &&
-    (draft.isDirty || Object.keys({ ...initial, ...values }).some((k) => !same(values[k], initial[k])));
+    (draft.isDirty || fill !== null || Object.keys({ ...initial, ...values }).some((k) => !same(values[k], initial[k])));
   const { blocker, allowNext } = useUnsavedGuard(dirty);
+
+  // The form takes the source's draft fields; its trees show as a pending copy until Save.
+  function startFill(code: string) {
+    const src = others.find((v) => v.locale === code);
+    setFillOpen(false);
+    if (!src || !rules) return;
+    const filled: Record<string, unknown> = {};
+    for (const r of rules) if (!isComponentRule(r) && !isZoneRule(r)) filled[r.name] = src[r.name] ?? null;
+    setValues(filled);
+    // A copied slug stays as copied (it no longer follows the title).
+    setUnlinked(Object.fromEntries(rules.filter((r) => r.kind === "uid").map((r) => [r.name, true])));
+    draft.revert();
+    setErrors({});
+    setFill({ from: code, filledAt: new Date().toISOString(), sourceId: String(src.id) });
+  }
+  function undoFill() {
+    setValues(initial ?? {});
+    setUnlinked({});
+    setFill(null);
+  }
 
   async function save() {
     if (busy || !rules) return;
-    if (draft.isDirty && draft.check(t.draftAndPublish) > 0) { showToast(VALIDATION_TOAST, "error"); return; }
+    if (!fill && draft.isDirty && draft.check(t.draftAndPublish) > 0) { showToast(VALIDATION_TOAST, "error"); return; }
     setBusy(true);
     const send = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null && v !== undefined && v !== ""));
-    const outcome = await db.run.create_entry.start({ type: t.key, values: send, ...(t.localized ? { locale } : {}) }).done;
+    // A filled form sends every field (a cleared one as null): the source fills only what is missing.
+    const outcome = translating
+      ? await db.run.create_translation.start({
+          type: t.key, document_id: translating.documentId, locale,
+          values: fill ? Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v === "" ? null : v ?? null])) : send,
+          ...(fill ? { from_locale: fill.from, filled_at: fill.filledAt } : {}),
+        }).done
+      : await db.run.create_entry.start({ type: t.key, values: send, ...(t.localized ? { locale } : {}) }).done;
     if (!outcome.ok) {
       setBusy(false);
       const fe = fieldErrorsOf(outcome.error, rules);
@@ -697,15 +904,17 @@ const CreateScreen = observer(({ t, locale }: { t: ContentType; locale: string }
       showToast(Object.keys(fe).length ? VALIDATION_TOAST : refusalText(outcome.error.message), "error");
       return;
     }
-    const r = outcome.value as { document_id: string; id: number };
-    const comps = draft.isDirty ? await draft.save(String(r.id), apiWriter(db)) : null;
+    const r = outcome.value as { document_id?: string; id: number; source_changed?: boolean };
+    const comps = !fill && draft.isDirty ? await draft.save(String(r.id), apiWriter(db)) : null;
     setBusy(false);
     done.current = true;
     allowNext();
     if (comps && !comps.ok) showToast(`Created document; a component wasn't saved: ${componentToast(comps)}`, "error");
+    else if (fill && r.source_changed) showToast(`Created document; ${name(fill.from)} changed after you filled in, so the latest version was copied`);
     else showToast("Created document");
-    // A single type's screen turns into the edit form by itself once the row arrives.
-    if (t.kind === "collection") navigate(editPath(t, r.document_id, locale, list ?? undefined), { replace: true });
+    // A single type's screen, and a new locale version, turn into the edit form by themselves
+    // once the row arrives.
+    if (t.kind === "collection" && !translating && r.document_id) navigate(editPath(t, r.document_id, locale, list ?? undefined), { replace: true });
   }
 
   useEditShortcuts({ save, help: () => setHelp(true) });
@@ -715,7 +924,15 @@ const CreateScreen = observer(({ t, locale }: { t: ContentType; locale: string }
     if (errors[name]) setErrors((e) => { const { [name]: _, ...rest } = e; return rest; });
   };
 
-  const renderField = (rule: FieldRule) => isComponentRule(rule) ? (
+  const renderField = (rule: FieldRule) => fill && (isComponentRule(rule) || isZoneRule(rule)) ? (
+    <PendingCopy from={name(fill.from)} onUndo={undoFill}>
+      <ComponentsProvider draft={sourceDraft} readOnly>
+        {isComponentRule(rule)
+          ? <ComponentArea rule={rule} parentKey={ROOT} parentId={fill.sourceId} />
+          : <DynamicZoneField rule={rule} parentKey={ROOT} parentId={fill.sourceId} />}
+      </ComponentsProvider>
+    </PendingCopy>
+  ) : isComponentRule(rule) ? (
     <ComponentArea rule={rule} parentKey={ROOT} parentId={null} />
   ) : isZoneRule(rule) ? (
     <DynamicZoneField rule={rule} parentKey={ROOT} parentId={null} />
@@ -738,7 +955,8 @@ const CreateScreen = observer(({ t, locale }: { t: ContentType; locale: string }
     />
   );
 
-  const title = t.kind === "single" ? t.displayName : "Create an entry";
+  const title = t.kind === "single" ? t.displayName : translating ? `Create ${name(locale)} locale` : "Create an entry";
+  const sourceTitle = translating ? String(translating.versions[0]?.[t.titleColumn] ?? "") : "";
   return (
     <div className="@container px-10 py-8">
       <button
@@ -752,11 +970,24 @@ const CreateScreen = observer(({ t, locale }: { t: ContentType; locale: string }
         <div>
           <h1 className="text-[2rem] leading-tight font-semibold text-neutral-800">{title}</h1>
           {t.kind === "single" && (
-            <p className="mt-1 text-neutral-600">Not created in {localeName(locale)} yet; Save creates it.</p>
+            <p className="mt-1 text-neutral-600">Not created in {name(locale)} yet; Save creates it.</p>
+          )}
+          {translating && t.kind === "collection" && (
+            <p className="mt-1 text-neutral-600">A new {name(locale)} version of “{sourceTitle || "Untitled"}”; nothing is stored until you save.</p>
           )}
           {t.draftAndPublish && <div className="mt-2"><StatusBadge status="draft" /></div>}
         </div>
-        {t.localized && (
+        {translating ? (
+          <div className="flex items-center gap-2">
+            <FillButton disabled={others.length === 0} onClick={() => setFillOpen(true)} />
+            <LocaleSwitcher
+              value={locale}
+              versions={translating.versions}
+              draftAndPublish={t.draftAndPublish}
+              onPick={(code) => navigate(editPath(t, translating.documentId, code, list ?? undefined))}
+            />
+          </div>
+        ) : t.localized && (
           <LocalePicker
             value={locale}
             onChange={(v) => navigate(t.kind === "single" ? editPath(t, "", v) : `/content-manager/collection-types/${t.key}/create?locale=${v}${list ? `&list=${encodeURIComponent(list)}` : ""}`)}
@@ -787,6 +1018,9 @@ const CreateScreen = observer(({ t, locale }: { t: ContentType; locale: string }
         onConfirm={() => blocker.state === "blocked" && blocker.proceed()}
       />
       <ShortcutsSheet open={help} onClose={() => setHelp(false)} />
+      {fillOpen && (
+        <FillDialog options={others.map((v) => ({ value: String(v.locale), label: name(String(v.locale)) }))} onCancel={() => setFillOpen(false)} onFill={startFill} />
+      )}
     </div>
   );
 });

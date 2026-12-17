@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The configured locales (Strapi's Settings → Internationalization). `code` is the id every
+# content row stores in `locale`; it never changes. Every reader of "which locales exist" reads
+# this table: the content hooks (an unknown code is refused), lib/content.rhai locales(),
+# waiting_by_type, translation_todo and the web admin (`locales` entity).
+# Spec: agents/chunks/07-translations/notes/locales.md
+datasource: contrapi
+title: Locale
+id_column: code
+columns:
+  code: { type: string, flags: [id, mandatory], label: Code }
+  name: { type: string, flags: [title, mandatory, searchable], label: Display name }
+  is_default:
+    type: bool
+    label: Default locale
+    expr: 'sql::expr("\"locale\".\"code\" = (SELECT s.default_locale FROM locale_settings s WHERE s.id = 1)")'
+  # "3 articles, 9 categories, …": the documents with a row in this locale, per type (the
+  # Delete locale confirmation names them).
+  entry_counts:
+    type: string
+    label: Entries
+    expr: |
+      sql::expr("coalesce(nullif(concat_ws(', ', (SELECT CASE WHEN c.n = 0 THEN NULL WHEN c.n = 1 THEN '1 article' ELSE c.n || ' articles' END FROM (SELECT (SELECT count(DISTINCT x.document_id) FROM article x WHERE x.locale = \"locale\".\"code\") AS n) c), (SELECT CASE WHEN c.n = 0 THEN NULL ELSE '/blog' END FROM (SELECT (SELECT count(DISTINCT x.document_id) FROM blog_page x WHERE x.locale = \"locale\".\"code\") AS n) c), (SELECT CASE WHEN c.n = 0 THEN NULL WHEN c.n = 1 THEN '1 category' ELSE c.n || ' categories' END FROM (SELECT (SELECT count(DISTINCT x.document_id) FROM category x WHERE x.locale = \"locale\".\"code\") AS n) c), (SELECT CASE WHEN c.n = 0 THEN NULL WHEN c.n = 1 THEN '1 FAQ' ELSE c.n || ' FAQs' END FROM (SELECT (SELECT count(DISTINCT x.document_id) FROM faq x WHERE x.locale = \"locale\".\"code\") AS n) c), (SELECT CASE WHEN c.n = 0 THEN NULL ELSE 'Global' END FROM (SELECT (SELECT count(DISTINCT x.document_id) FROM global x WHERE x.locale = \"locale\".\"code\") AS n) c), (SELECT CASE WHEN c.n = 0 THEN NULL WHEN c.n = 1 THEN '1 page' ELSE c.n || ' pages' END FROM (SELECT (SELECT count(DISTINCT x.document_id) FROM page x WHERE x.locale = \"locale\".\"code\") AS n) c), (SELECT CASE WHEN c.n = 0 THEN NULL WHEN c.n = 1 THEN '1 plan' ELSE c.n || ' plans' END FROM (SELECT (SELECT count(DISTINCT x.document_id) FROM plan x WHERE x.locale = \"locale\".\"code\") AS n) c), (SELECT CASE WHEN c.n = 0 THEN NULL ELSE '/products' END FROM (SELECT (SELECT count(DISTINCT x.document_id) FROM product_page x WHERE x.locale = \"locale\".\"code\") AS n) c), (SELECT CASE WHEN c.n = 0 THEN NULL WHEN c.n = 1 THEN '1 product' ELSE c.n || ' products' END FROM (SELECT (SELECT count(DISTINCT x.document_id) FROM product x WHERE x.locale = \"locale\".\"code\") AS n) c), (SELECT CASE WHEN c.n = 0 THEN NULL WHEN c.n = 1 THEN '1 testimonial' ELSE c.n || ' testimonials' END FROM (SELECT (SELECT count(DISTINCT x.document_id) FROM testimonial x WHERE x.locale = \"locale\".\"code\") AS n) c)), ''), 'No entries')")
+  created_at: { type: timestamp, label: Created }
+  updated_at: { type: timestamp, label: Updated }
+# is_default reads locale_settings. entry_counts reads the content tables but doesn't listen to
+# them: every web client holds the locales open, and a re-read per content write would be wasted
+# (the desktop Locales page shows fresh counts when opened; the delete confirmation reads its row).
+postgres:
+  listen: [locale, locale_settings]
+# Every writer (the desktop page, scripts): the display name, stamps; the default locale and a
+# locale with entries can't be deleted row by row (delete_locale removes the entries first).
+# The code's format is checked by add_locale, the desktop's Add: an insert's hooks don't see
+# the id column's value (FEEDBACK.md), so a hook can't check it. Messages in lib/content.rhai.
+hook:
+  normalise: |
+    if op == "insert" && record.created_at == () { record.created_at = now(); }
+    if op == "insert" || record.name != stored.name { record.updated_at = now(); }
+    record
+  validate: |
+    import "content" as content;
+    let refusal = content::locale_name_problem(record.name);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let h = #{ locale: table("locale"), locale_settings: table("locale_settings") };
+    for t in content::localized() { h[t] = table(t); }
+    let refusal = content::locale_delete_refusal(h, id, h.locale_settings.get(1));
+    if refusal != () { throw refusal; }

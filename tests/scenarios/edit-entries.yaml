@@ -13,7 +13,7 @@
 # slugs launch / lancement; logos Acme (doc0c…) and Birch (doc0d…), no locale, published.
 # Fixture admin-users: usr_tester and usr_sam, two editors.
 # Dates: the fixture's rows were last updated 2026-01-02 09:00; the scenarios run on 2026-02-01.
-fixtures: [two-articles, admin-users]
+fixtures: [locales, two-articles, admin-users]
 vars:
   orbit_en_draft: { record: article, id: 1 }
   orbit_en_pub:   { record: article, id: 2 }
@@ -72,7 +72,7 @@ scenarios:
         do:
           action: create_entry
           args: { type: article, locale: en, values: { title: Orbit again, slug: orbit } }
-        fails: 'Slug "orbit" is already used by another article in English'
+        fails: 'Slug "orbit" is already used by another article in English (en)'
 
   create-slug-bad-characters:
     steps:
@@ -152,7 +152,7 @@ scenarios:
         do:
           action: create_entry
           args: { type: blog_page, locale: en, values: { heading: Blog 2 } }
-        fails: "already exists in English"
+        fails: "already exists in English (en)"
 
   # ---------------------------------------------------------------- save (the client's $flash)
   save-draft:
@@ -199,7 +199,7 @@ scenarios:
       - step: Giving Launch the slug Orbit's English draft has is refused
         do: |
           table("article").patch(5, #{ slug: "orbit" })
-        fails: 'Slug "orbit" is already used by another article in English'
+        fails: 'Slug "orbit" is already used by another article in English (en)'
 
   save-published-row:
     steps:
@@ -304,7 +304,7 @@ scenarios:
       - step: A second English draft with the slug orbit is refused
         do: |
           table("article").record().set(#{ document_id: "doc0fffffffffffffffffffff", locale: "en", title: "Orbit 2", slug: "orbit" }).flash()
-        fails: 'Slug "orbit" is already used by another article in English'
+        fails: 'Slug "orbit" is already used by another article in English (en)'
       - step: The slug orbit is free among the French drafts
         do: |
           table("article").record().set(#{ document_id: "doc0fffffffffffffffffffff", locale: "fr", title: "Orbit", slug: "orbit" }).flash()
@@ -399,7 +399,7 @@ scenarios:
         do:
           action: clone_entry
           args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en, values: { slug: orbit } }
-        fails: 'Slug "orbit" is already used by another article in English'
+        fails: 'Slug "orbit" is already used by another article in English (en)'
 
   duplicate-published-source:
     steps:

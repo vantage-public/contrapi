@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data views (chunk 07): the translation records (read-only, for debugging) and the
+# worklist they feed (translation_todo, the web's Translations screen).
+# Spec: agents/chunks/07-translations/notes/worklist-and-outdated.md
+title: Translations
+body:
+  - kind: grid
+    name: worklist
+    observe: translation_todo
+    params:
+      search: true
+      columns: [type, title, locale, state, target_title, source_locale, source_updated_at, translated_at, translated_by_name]
+      default_sort: { column: source_updated_at, direction: desc }
+  - kind: binder
+    name: translation_records
+    observe: translation
+    params:
+      search: true
+      columns: [type, document_id, locale, source_locale, source_updated_at, source_rows, translated_at, translated_by.name]
+      default_sort: { column: translated_at, direction: desc }
+      allow_add: false
+      allow_edit: false
+      allow_delete: false
