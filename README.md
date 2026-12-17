@@ -20,10 +20,12 @@ and is not endorsed by it.
 2. Build the database: `./ingress.sh <compose project> seed` loads `tests/schema.sql` and
    `tests/seed.sql` (generated from `agents/chunks/*/seed/*.json` by `tests/make_seed.py`).
    The schema includes change-notification triggers, so open lists update live.
-3. In the desktop app, open Settings → Admin users, right-click a person, choose **Set
-   password**.
+3. The seeded people sign in with a shared demo password (`docs/demo-accounts.md`). To give
+   someone their own, open Settings → Admin users in the desktop app, right-click the person,
+   choose **Set password**.
 4. Vantage builds `web/admin/` in its web dev container and serves it at the `admin` API's
-   address; sign in there.
+   address; sign in there. Copy `deploy/hosted-demo/settings.json` to
+   `web/admin/public/config/` for one sign-in button per demo account.
 
 ## How it is built
 

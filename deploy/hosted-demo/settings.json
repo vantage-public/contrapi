@@ -1,0 +1,8 @@
+{ "demo": [
+  { "role": "Super admin", "email": "admin@contrapi.local", "password": "contrapi-demo-2026" },
+  { "role": "Editor", "email": "editor@contrapi.local", "password": "contrapi-demo-2026" },
+  { "role": "Author", "email": "author@contrapi.local", "password": "contrapi-demo-2026" },
+  { "role": "Reviewer", "email": "reviewer@contrapi.local", "password": "contrapi-demo-2026" },
+  { "role": "Translator (fr)", "email": "translator-fr@contrapi.local", "password": "contrapi-demo-2026" },
+  { "role": "Author + translator (fr)", "email": "writer-fr@contrapi.local", "password": "contrapi-demo-2026" }
+] }

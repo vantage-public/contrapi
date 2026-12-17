@@ -65,13 +65,13 @@ INSERT INTO locale (code, name, created_at, updated_at) VALUES ('en', 'English (
 INSERT INTO locale (code, name, created_at, updated_at) VALUES ('fr', 'French (fr)', '2024-09-10T14:06:31.218000Z', '2024-09-10T14:06:31.218000Z');
 INSERT INTO locale_settings (id, default_locale) VALUES (1, 'en');
 -- Admin people (chunk 09: fixed ids, roles and languages in their own tables).
--- Passwords are set from the desktop (Admin users > Set password).
-INSERT INTO admin_user (id, name, email, active) VALUES ('usr_tester', 'Tester Testing', 'admin@contrapi.local', true);
-INSERT INTO admin_user (id, name, email, active) VALUES ('usr_editor', 'Edna Editor', 'editor@contrapi.local', true);
-INSERT INTO admin_user (id, name, email, active) VALUES ('usr_author', 'Arthur Author', 'author@contrapi.local', true);
-INSERT INTO admin_user (id, name, email, active) VALUES ('usr_reviewer', 'Rita Reviewer', 'reviewer@contrapi.local', true);
-INSERT INTO admin_user (id, name, email, active) VALUES ('usr_translator_fr', 'Fran Translator', 'translator-fr@contrapi.local', true);
-INSERT INTO admin_user (id, name, email, active) VALUES ('usr_writer_fr', 'Theo Writer', 'writer-fr@contrapi.local', true);
+-- Demo password for all of them: docs/demo-accounts.md. Never load this seed in production.
+INSERT INTO admin_user (id, name, email, active, password_hash) VALUES ('usr_tester', 'Tester Testing', 'admin@contrapi.local', true, '$argon2id$v=19$m=19456,t=2,p=1$9dn1Ylwgie4PatpOM2PI2A$6hDLfGt3ONKarEj0yfm4VS1lcF4eg+KrwjSSaW1t50s');
+INSERT INTO admin_user (id, name, email, active, password_hash) VALUES ('usr_editor', 'Edna Editor', 'editor@contrapi.local', true, '$argon2id$v=19$m=19456,t=2,p=1$9dn1Ylwgie4PatpOM2PI2A$6hDLfGt3ONKarEj0yfm4VS1lcF4eg+KrwjSSaW1t50s');
+INSERT INTO admin_user (id, name, email, active, password_hash) VALUES ('usr_author', 'Arthur Author', 'author@contrapi.local', true, '$argon2id$v=19$m=19456,t=2,p=1$9dn1Ylwgie4PatpOM2PI2A$6hDLfGt3ONKarEj0yfm4VS1lcF4eg+KrwjSSaW1t50s');
+INSERT INTO admin_user (id, name, email, active, password_hash) VALUES ('usr_reviewer', 'Rita Reviewer', 'reviewer@contrapi.local', true, '$argon2id$v=19$m=19456,t=2,p=1$9dn1Ylwgie4PatpOM2PI2A$6hDLfGt3ONKarEj0yfm4VS1lcF4eg+KrwjSSaW1t50s');
+INSERT INTO admin_user (id, name, email, active, password_hash) VALUES ('usr_translator_fr', 'Fran Translator', 'translator-fr@contrapi.local', true, '$argon2id$v=19$m=19456,t=2,p=1$9dn1Ylwgie4PatpOM2PI2A$6hDLfGt3ONKarEj0yfm4VS1lcF4eg+KrwjSSaW1t50s');
+INSERT INTO admin_user (id, name, email, active, password_hash) VALUES ('usr_writer_fr', 'Theo Writer', 'writer-fr@contrapi.local', true, '$argon2id$v=19$m=19456,t=2,p=1$9dn1Ylwgie4PatpOM2PI2A$6hDLfGt3ONKarEj0yfm4VS1lcF4eg+KrwjSSaW1t50s');
 INSERT INTO admin_user_role (user_id, role) VALUES ('usr_tester', 'super_admin');
 INSERT INTO admin_user_role (user_id, role) VALUES ('usr_editor', 'editor');
 INSERT INTO admin_user_role (user_id, role) VALUES ('usr_author', 'author');
