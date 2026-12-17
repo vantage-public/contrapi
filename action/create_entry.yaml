@@ -4,10 +4,13 @@
 # client insert can't fill, and a single type reuses the document id it already has.
 # The hooks (lib/content.rhai) stamp the row, give non-D&P types their published_at and refuse
 # a broken field rule; their messages pass through whole.
-# Spec: agents/chunks/02-edit-view/notes/save-and-create.md
+# Chunk 13: the new row's first history version is written with it (atomic: both or neither).
+# Spec: agents/chunks/02-edit-view/notes/save-and-create.md,
+# agents/chunks/13-content-history/notes/snapshots.md
 kind: script
 label: Create entry
 icon: Plus
+atomic: true
 params:
   type: { type: string, label: Content type }
   locale: { type: string, required: false, label: Locale }
@@ -49,4 +52,9 @@ body: |
   rec.document_id = doc;
   rec.locale = locale;
   let id = table(t).insert(rec);
+  // Chunk 13: the entry's first history version (event created), with the row in one go.
+  let h = #{};
+  for k in content::history_tables() { h[k] = table(k); }
+  content::write_snapshot(h, t, table(t).get(id), "created",
+    #{ author: content::version_author(session, desktop), days: app.history_retention_days, now: now(), restored_from: () });
   #{ document_id: doc, id: id }

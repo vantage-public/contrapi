@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Record a version of an entry × locale after a web Save (the edit view calls it once the row
+# and its components are flashed, without waiting; best effort, Q5). Idempotent: nothing is
+# written when the newest version already holds the draft's tree (a repeated call, a Save that
+# changed nothing, a publish just before). A person's saves within 10 s of their own previous
+# "saved"/"created" version merge into it (the old one is deleted, the new one keeps its event);
+# a publish, unpublish, discard or restore version, or another person's, is never replaced.
+# Writing a version also deletes the entry × locale's expired versions (`purged`).
+# Desktop and script edits are not versioned on their own; this records them at the next save.
+# Spec: agents/chunks/13-content-history/notes/snapshots.md, retention.md
+kind: script
+label: Record version
+icon: Clock
+atomic: true
+rate_limit: { per_second: 2, burst: 5 }
+params:
+  type: { type: string, label: Content type }
+  document_id: { type: string, label: Entry }
+  locale: { type: string, required: false, label: Locale }
+returns:
+  created: { type: bool }
+  replaced: { type: bool }
+  version_id: { type: string, required: false }
+  purged: { type: int }
+body: |
+  import "content" as content;
+  let desktop = session.is_desktop();
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  let h = #{};
+  for k in content::history_tables() { h[k] = table(k); }
+  let locale = ();
+  if content::is_localized(t) {
+    if args.locale == () || args.locale == "" { fail("Name the locale"); }
+    if !content::is_locale(h, args.locale) { fail(content::unknown_locale(args.locale)); }
+    locale = args.locale;
+  }
+  // Deleted, or a row this person can't read (09 Q8: one message for both).
+  let draft = content::version_row(h, t, args.document_id, locale);
+  if draft == () { fail("This entry no longer exists"); }
+  // Anyone who may save it (the editorial rule refuses the insert for anyone else).
+  if !desktop && !content::may_write_locale(session, locale) {
+    fail(if locale == () { "You may not change entries" } else { "You may not change entries in " + content::locale_name(h, locale) });
+  }
+  let now = now();
+  let me = content::version_author(session, desktop);
+  let newest = content::newest_version(h, t, draft.document_id, locale);
+  let idx = content::place_index();
+  // One walk of the draft's tree: its stamp for the idempotency test, and the snapshot to write.
+  let stamp = content::snapshot_of(h, idx, t, draft);
+  if content::version_matches(newest, stamp) {
+    return #{ created: false, replaced: false, version_id: newest.id, purged: 0 };
+  }
+  // Coalescing: the same person's own save or create version from under 10 s ago.
+  let replaced = false;
+  let event = if newest == () { "created" } else { "saved" };
+  if newest != () && ["saved", "created"].contains(newest.event) && me.id != ()
+      && newest.author_id == me.id && content::as_time(newest.taken_at).add_seconds(10) > now {
+    event = newest.event;
+    h.history_version.delete(newest.id);
+    replaced = true;
+  }
+  // The newest version is already known unless it was just replaced.
+  let w = content::write_snapshot(h, t, draft, event,
+    #{ author: me, days: app.history_retention_days, now: now, restored_from: (), index: idx, snapshot: stamp,
+       known_newest: !replaced, newest: newest });
+  #{ created: true, replaced: replaced, version_id: w.id, purged: w.purged }

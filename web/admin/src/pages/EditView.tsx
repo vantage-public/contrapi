@@ -1,7 +1,7 @@
 import { Menu } from "@ark-ui/react/menu";
 import { Portal } from "@ark-ui/react/portal";
 import { observer, useCollection, useCount, useServo, useWindow } from "@vantage-ui/client/react";
-import { ArrowLeft, CheckCheck, Columns2, Copy, Ellipsis, EyeOff, ListChecks, Lock, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, CheckCheck, Columns2, Copy, Ellipsis, EyeOff, History, ListChecks, Lock, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { editPath, findType, listPath, type ContentType } from "../contentTypes";
@@ -29,6 +29,7 @@ import {
 import { DiscardDialog, EditTabs, UnpublishDialog } from "../components/edit/publish";
 import type { FieldRule } from "../components/edit/fields";
 import { ReviewPanel, useReviewFilterInfo, useReviewOptions, useReviewTypes, useStages } from "../review";
+import { historyPath, recordVersion } from "../history";
 
 /*
  * The edit view (agents/chunks/02-edit-view/notes/): one screen for creating, editing and the
@@ -271,6 +272,8 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
         if (!out.ok) { showToast(componentToast(out), "error"); return false; }
       }
       showToast("Saved document");
+      // Chunk 13: a history version of what was saved, without waiting (best effort).
+      recordVersion(db, t.key, documentId, t.localized ? locale : null);
       return true;
     } finally {
       saving.current = false;
@@ -546,6 +549,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
             onMarkTranslated={t.localized && locale !== defaultCode && !deleted && canEdit ? () => { void markTranslated(); } : undefined}
             onDuplicate={may("clone_entry") ? () => leave(() => { void duplicate(); }) : undefined}
             onCopyId={() => { void navigator.clipboard?.writeText(documentId); showToast("Copied document ID"); }}
+            onHistory={deleted ? undefined : () => leave(() => navigate(historyPath(t, documentId, locale)))}
             onDelete={may("delete_entries") ? (allLocales) => setDeleting({ documentIds: [documentId], allLocales, title }) : undefined}
             publish={t.draftAndPublish && !deleted && (canPublish || may("discard_draft")) ? {
               canUnpublish: canPublish && hasPublished,
@@ -705,22 +709,25 @@ const EditLocaleSwitcher = observer(({ t, documentId, locale, versions, onPick }
   );
 });
 
-function HeaderMenu({
-  t, locale, localeName, onMarkTranslated, onDuplicate, onCopyId, onDelete, publish,
+/** The edit view's ⋯ menu. `onHistory` undefined shows Content History disabled (an entry or
+ *  locale not saved, or deleted: chunk 13, history-page.md "Route and entry point"). */
+export function HeaderMenu({
+  t, locale, localeName, onMarkTranslated, onDuplicate, onCopyId, onDelete, publish, onHistory,
 }: {
   t: ContentType; locale: string; localeName: string; onMarkTranslated?: () => void;
-  onDuplicate?: () => void; onCopyId: () => void; onDelete?: (all: boolean) => void;
-  publish?: MenuPublish;
+  onDuplicate?: () => void; onCopyId?: () => void; onDelete?: (all: boolean) => void;
+  publish?: MenuPublish; onHistory?: () => void;
 }) {
   const item = "flex cursor-pointer items-center gap-2 px-3 py-1.5 data-[highlighted]:bg-primary-100 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40";
   return (
     <Menu.Root
       onSelect={(d) => {
-        if (d.value === "mark") onMarkTranslated?.();
+        if (d.value === "history") onHistory?.();
+        else if (d.value === "mark") onMarkTranslated?.();
         else if (d.value === "unpublish") publish?.onUnpublish();
         else if (d.value === "discard") publish?.onDiscard();
         else if (d.value === "duplicate") onDuplicate?.();
-        else if (d.value === "copy") onCopyId();
+        else if (d.value === "copy") onCopyId?.();
         else if (d.value === "delete-locale") onDelete?.(false);
         else if (d.value === "delete-all") onDelete?.(true);
       }}
@@ -731,6 +738,8 @@ function HeaderMenu({
       <Portal>
         <Menu.Positioner>
           <Menu.Content className="z-50 min-w-60 rounded border border-neutral-150 bg-neutral-0 py-1 shadow-lg outline-none">
+            <Menu.Item value="history" disabled={!onHistory} className={item}><History size={14} /> Content History</Menu.Item>
+            {(publish || onMarkTranslated || onDuplicate || onCopyId || onDelete) && <Menu.Separator className="my-1 border-neutral-150" />}
             {publish && (
               <>
                 {publish.showUnpublish && <Menu.Item value="unpublish" disabled={!publish.canUnpublish} className={`${item} text-red-600`}><EyeOff size={14} /> Unpublish</Menu.Item>}
@@ -745,7 +754,7 @@ function HeaderMenu({
               </>
             )}
             {t.kind === "collection" && onDuplicate && <Menu.Item value="duplicate" className={item}><Copy size={14} /> Duplicate</Menu.Item>}
-            <Menu.Item value="copy" className={item}><Copy size={14} /> Copy document ID</Menu.Item>
+            {onCopyId && <Menu.Item value="copy" className={item}><Copy size={14} /> Copy document ID</Menu.Item>}
             {onDelete && <Menu.Separator className="my-1 border-neutral-150" />}
             {!onDelete ? null : t.localized ? (
               <>
@@ -954,6 +963,10 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
     }
     const r = outcome.value as { document_id?: string; id: number; source_changed?: boolean };
     const comps = !fill && draft.isDirty ? await draft.save(String(r.id), apiWriter(db)) : null;
+    // Chunk 13: the create action recorded the first version of the row alone; components saved
+    // after it are recorded now (the same person within 10 s: merged into that first version).
+    const doc = translating ? translating.documentId : r.document_id;
+    if (comps?.ok && doc) recordVersion(db, t.key, doc, t.localized ? locale : null);
     setBusy(false);
     done.current = true;
     allowNext();
@@ -1025,22 +1038,26 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
           )}
           {t.draftAndPublish && <div className="mt-2"><StatusBadge status="draft" /></div>}
         </div>
-        {translating ? (
-          <div className="flex items-center gap-2">
-            <FillButton disabled={others.length === 0} onClick={() => setFillOpen(true)} />
-            <LocaleSwitcher
+        <div className="flex items-center gap-2">
+          {translating ? (
+            <>
+              <FillButton disabled={others.length === 0} onClick={() => setFillOpen(true)} />
+              <LocaleSwitcher
+                value={locale}
+                versions={translating.versions}
+                draftAndPublish={t.draftAndPublish}
+                onPick={(code) => navigate(editPath(t, translating.documentId, code, list ?? undefined))}
+              />
+            </>
+          ) : t.localized && (
+            <LocalePicker
               value={locale}
-              versions={translating.versions}
-              draftAndPublish={t.draftAndPublish}
-              onPick={(code) => navigate(editPath(t, translating.documentId, code, list ?? undefined))}
+              onChange={(v) => navigate(t.kind === "single" ? editPath(t, "", v) : `/content-manager/collection-types/${t.key}/create?locale=${v}${list ? `&list=${encodeURIComponent(list)}` : ""}`)}
             />
-          </div>
-        ) : t.localized && (
-          <LocalePicker
-            value={locale}
-            onChange={(v) => navigate(t.kind === "single" ? editPath(t, "", v) : `/content-manager/collection-types/${t.key}/create?locale=${v}${list ? `&list=${encodeURIComponent(list)}` : ""}`)}
-          />
-        )}
+          )}
+          {/* Chunk 13: Content History stays disabled until the entry (or locale) is saved. */}
+          <HeaderMenu t={t} locale={locale} localeName={name(locale)} />
+        </div>
       </div>
       {rulesError && <p role="alert" className="mt-4 text-red-700">{rulesError}</p>}
       <div className="mt-6 grid gap-6 @5xl:grid-cols-[minmax(0,1fr)_17rem]">

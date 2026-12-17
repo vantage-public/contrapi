@@ -1,0 +1,604 @@
+# Content history (chunk 13): a version (history_version) is a snapshot of an entry's draft row
+# and its whole component and block tree. Every version is written by an action (no background
+# worker, Q5): publish, unpublish, discard, restore and the creating actions inside their own
+# transaction, and snapshot_version, which the web calls after each Save (idempotent; a person's
+# saves within 10 s of their previous version merge into it). Restore brings the fields and the
+# whole tree back onto the draft in one transaction, for the people who may edit the entry. A
+# version expires `app.history_retention_days` (90) after it stops being the newest; an entry's
+# expired versions are deleted when it gets a new version, and by the desktop's
+# purge_expired_history. The newest never expires.
+# Spec: agents/chunks/13-content-history/notes/ (storage.md, snapshots.md, restore.md,
+# retention.md, history-page.md).
+#
+# Actions: snapshot_version, restore_version, version_preview, record_history_baseline,
+# purge_expired_history (+ the 02/06/07 actions, which now also write versions).
+#
+# Fixtures (as in draft-publish.yaml and editorial-roles.yaml):
+# - two-articles: Ann (author, usr_author0001), Ed (editor, usr_editor0001); Orbit
+#   doc0aaaaaaaaaaaaaaaaaaaaa (Ann's): en draft 1 "Orbit (draft)" / published 2 "Orbit", slug
+#   orbit; fr draft 3 / published 4; Launch doc0bbbbbbbbbbbbbbbbbbbbb (Ed's): en draft 5, fr
+#   draft 6, never published.
+# - admin-users: usr_tester (editor).
+# - components: plan Starter doc0planstarter000000000 (Ed's), en draft 1 "Starter" with CTA
+#   btn_t_01 "Buy now" and perks perk_t_01..03 (+ additional perk_t_04): 5 component rows;
+#   published 2 with btn_t_02, perk_t_05.
+# - editorial-people: Rae (reviewer, usr_reviewer0001), Fran (translator fr, usr_transl0001).
+# - No history_version rows (the baseline is its own scenario).
+# Rows were last updated 2026-01-02 09:00; the scenarios run on 2026-02-01.
+fixtures: [locales, two-articles, admin-users, components, editorial-people]
+vars:
+  starter_draft:     { record: plan, id: 1 }
+  starter_pub:       { record: plan, id: 2 }
+  starter_perks:     { vista: perk, where: { plan_perks_id: 1 } }
+  starter_pub_perks: { vista: perk, where: { plan_perks_id: 2 } }
+  starter_cta:       { vista: button, where: { plan_id: 1 } }
+  starter_versions:  { vista: history_version, where: { entry_type: plan, document_id: doc0planstarter000000000, locale: en } }
+  orbit_versions:    { vista: history_version, where: { entry_type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en } }
+
+scenarios:
+  # ---------------------------------------------------------------- versions are written
+  history:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: After a Save the web records the first version of Starter in English, with the whole tree
+        do: |
+          table("plan").patch(1, #{ name: "Starter plus" });
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        assert:
+          - result.created == true
+          - result.replaced == false
+          - starter_versions.count() == 1
+          - 'starter_versions.first().event == "created"'
+          # the draft is newer than the published row
+          - 'starter_versions.first().status == "modified"'
+          - 'starter_versions.first().author_id == "usr_tester"'
+          - 'starter_versions.first().author_name == "Tester Testing"'
+          # the entry's creator, for the editorial rule
+          - 'starter_versions.first().created_by_id == "usr_editor0001"'
+          - starter_versions.first().tree_rows == 5
+          - starter_versions.first().expires_at == ()
+          - 'parse_json(starter_versions.first().data).fields.name == "Starter plus"'
+          - parse_json(starter_versions.first().data).tree.len() == 5
+          # no row ids in the snapshot
+          - 'parse_json(starter_versions.first().data).tree[0].fields.id == ()'
+          - starter_versions.first().changed_fields == ()
+        vars:
+          v_first: { record: history_version, from: result.version_id }
+        what_if:
+          - snapshot-is-idempotent
+          - snapshot-of-a-deleted-entry
+      - step: A minute later the editor removes a perk and renames the CTA; the next snapshot is a "saved" version naming what changed
+        clock: +1m
+        do: |
+          table("perk").delete("perk_t_03");
+          table("button").patch("btn_t_01", #{ text: "Start now" });
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        assert:
+          - result.created == true
+          - result.replaced == false
+          - starter_versions.count() == 2
+          - 'starter_versions.where("expires_at", "is", null()).first().event == "saved"'
+          - starter_versions.where("expires_at", "is", null()).first().tree_rows == 4
+          - 'starter_versions.where("expires_at", "is", null()).first().changed_fields.contains("Text")'
+          # the first version stopped being the newest: it expires 90 days from now
+          - v_first.expires_at == date("2026-05-02T10:01:00Z")
+      - step: Publishing writes one version, status published, of the draft as published
+        clock: +1m
+        do:
+          action: publish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: en }
+        assert:
+          - starter_versions.count() == 3
+          - 'starter_versions.where("expires_at", "is", null()).first().event == "published"'
+          - 'starter_versions.where("expires_at", "is", null()).first().status == "published"'
+          - 'parse_json(starter_versions.where("expires_at", "is", null()).first().data).fields.name == "Starter plus"'
+        what_if:
+          - nothing-new-after-publish
+      - step: Unpublishing writes a version with status draft
+        clock: +1m
+        do:
+          action: unpublish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: en }
+        assert:
+          - starter_versions.count() == 4
+          - 'starter_versions.where("expires_at", "is", null()).first().event == "unpublished"'
+          - 'starter_versions.where("expires_at", "is", null()).first().status == "draft"'
+
+  snapshot-is-idempotent:
+    steps:
+      - step: The web asking twice after one Save writes one version
+        do: |
+          table("plan").patch(1, #{ name: "Starter plus" });
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" });
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        assert:
+          - result.created == false
+          - starter_versions.count() == 1
+
+  snapshot-of-a-deleted-entry:
+    steps:
+      - step: Asking for a version of an entry deleted meanwhile is refused plainly
+        do: |
+          actions.delete_entries(#{ type: "article", document_ids: ["doc0bbbbbbbbbbbbbbbbbbbbb"], all_locales: true });
+          actions.snapshot_version(#{ type: "article", document_id: "doc0bbbbbbbbbbbbbbbbbbbbb", locale: "en" })
+        fails: "This entry no longer exists"
+
+  nothing-new-after-publish:
+    steps:
+      - step: Publish changes no draft, so a snapshot right after it writes nothing
+        do: |
+          actions.publish_entries(#{ type: "plan", document_ids: ["doc0planstarter000000000"], locale: "en" });
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        assert:
+          - result.created == false
+
+  quick-saves-coalesce:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor saves Starter
+        do: |
+          table("plan").patch(1, #{ name: "Starter A" });
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        assert:
+          - starter_versions.count() == 1
+      - step: Five seconds later saves again; the new version replaces the one from 5 s ago
+        clock: +5s
+        do: |
+          table("plan").patch(1, #{ name: "Starter B" });
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        assert:
+          - result.created == true
+          - result.replaced == true
+          - starter_versions.count() == 1
+          - 'starter_versions.first().event == "created"'
+          - 'parse_json(starter_versions.first().data).fields.name == "Starter B"'
+          - starter_versions.first().expires_at == ()
+      - step: Twenty seconds later another save is a version of its own
+        clock: +20s
+        do: |
+          table("plan").patch(1, #{ name: "Starter C" });
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        assert:
+          - result.replaced == false
+          - starter_versions.count() == 2
+          - 'starter_versions.where("expires_at", "is", null()).first().event == "saved"'
+
+  others-save-not-coalesced:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor publishes Starter
+        do:
+          action: publish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: en }
+        assert:
+          - starter_versions.count() == 1
+      - step: Three seconds later the editor saves; a publish is never replaced
+        clock: +3s
+        do: |
+          table("plan").patch(1, #{ name: "Starter A" });
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        assert:
+          - result.replaced == false
+          - starter_versions.count() == 2
+      - step: Three seconds later Ed saves too; another person's version is never replaced
+        clock: +3s
+        as: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+        do: |
+          table("plan").patch(1, #{ name: "Starter B" });
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        assert:
+          - result.replaced == false
+          - starter_versions.count() == 3
+          - 'starter_versions.where("expires_at", "is", null()).first().author_id == "usr_editor0001"'
+
+  create-writes-a-version:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Creating an article records its first version
+        do:
+          action: create_entry
+          args: { type: article, locale: en, values: { title: "History notes" } }
+        assert:
+          - 'table("history_version").where("document_id", result.document_id).count() == 1'
+          - 'table("history_version").where("document_id", result.document_id).first().event == "created"'
+          - 'table("history_version").where("document_id", result.document_id).first().status == "draft"'
+
+  discard-writes-a-version:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      # Setup (implementer, 2026-12-17): the fixture's draft and published rows carry the same
+      # updated_at, so the draft first gets a real change, as a draft with changes to discard has.
+      - step: The editor changes Orbit's English draft
+        do: |
+          table("article").patch(1, #{ title: "Orbit (edited)" })
+      - step: Discarding Orbit's draft changes writes a version with the published values, status published
+        do:
+          action: discard_draft
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en }
+        assert:
+          - orbit_versions.count() == 1
+          - 'orbit_versions.first().event == "discarded"'
+          - 'orbit_versions.first().status == "published"'
+          - 'parse_json(orbit_versions.first().data).fields.title == "Orbit"'
+
+  bulk-publish-one-per-pair:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      # Setup (implementer, 2026-12-17): the fixture's drafts have no description, which
+      # publishing requires.
+      - step: The editor fills in both drafts' descriptions
+        do: |
+          table("article").patch(1, #{ description: "A rocket launch" });
+          table("article").patch(3, #{ description: "Un lancement" })
+      - step: Publishing Orbit in English and French at once writes one version per language
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locales: [en, fr] }
+        assert:
+          - 'table("history_version").where("document_id", "doc0aaaaaaaaaaaaaaaaaaaaa").count() == 2'
+          - 'table("history_version").where("document_id", "doc0aaaaaaaaaaaaaaaaaaaaa").where("locale", "fr").first().event == "published"'
+
+  baseline:
+    session: desktop
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Switching history on records a first version of every existing entry and language
+        do:
+          action: record_history_baseline
+        assert:
+          - result.recorded >= 5
+          - starter_versions.count() == 1
+          - 'starter_versions.first().event == "created"'
+          - 'starter_versions.first().author_id == "usr_editor0001" || starter_versions.first().author_id == ()'
+          - 'parse_json(starter_versions.first().data).fields.name == "Starter"'
+          - 'table("history_version").where("document_id", "doc0aaaaaaaaaaaaaaaaaaaaa").count() == 2'
+      - step: Running it again records nothing
+        do:
+          action: record_history_baseline
+        assert:
+          - result.recorded == 0
+
+  # ---------------------------------------------------------------- restore
+  restore:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor's first snapshot keeps Starter as it is
+        do: |
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        assert:
+          - result.created == true
+        vars:
+          v_before: { record: history_version, from: result.version_id }
+      - step: Later the editor renames Starter, removes two perks and the CTA, and a "saved" version follows
+        clock: +1h
+        do: |
+          table("plan").patch(1, #{ name: "Starter plus" });
+          table("perk").delete("perk_t_02");
+          table("perk").delete("perk_t_03");
+          table("button").delete("btn_t_01");
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        assert:
+          - starter_versions.count() == 2
+          - starter_perks.count() == 1
+          - starter_cta.count() == 0
+      - step: Restoring the first version brings back the name and the whole tree onto the same draft row, in one go
+        clock: +1h
+        do: |
+          actions.restore_version(#{ version_id: v_before.id })
+        assert:
+          # CTA 1 + perks 3 + additional perk 1, as new rows
+          - result.components == 5
+          - starter_draft.name == "Starter"
+          - starter_perks.count() == 3
+          - 'table("perk").where("plan_additional_perks_id", 1).count() == 1'
+          - starter_cta.count() == 1
+          - 'starter_cta.first().text == "Buy now"'
+          - 'starter_cta.first().id != "btn_t_01"'
+          # the draft row keeps its id and is stamped by the restore
+          - starter_draft.updated_at == date("2026-02-01T12:00:00Z")
+          - 'starter_draft.updated_by_id == "usr_tester"'
+          # the published row and its tree are not touched
+          - 'starter_pub.name == "Starter"'
+          - starter_pub_perks.count() == 1
+          # a new "restored" version, newest, pointing at the one brought back
+          - starter_versions.count() == 3
+          - 'starter_versions.where("expires_at", "is", null()).first().event == "restored"'
+          - starter_versions.where("expires_at", "is", null()).first().restored_from == v_before.id
+          - 'starter_versions.where("expires_at", "is", null()).first().status == "modified"'
+        what_if:
+          - restore-current-refused
+          - restore-refused-for-reviewer
+          - restore-refused-for-translator-outside-language
+          - restore-refused-for-other-author
+          - restore-skips-unknown-fields
+          - restore-unknown-version
+          - version-is-immutable
+
+  restore-current-refused:
+    steps:
+      - step: The newest version, still matching the draft, can't be restored
+        do: |
+          actions.restore_version(#{ version_id: starter_versions.where("expires_at", "is", null()).first().id })
+        fails: "This is already the current version"
+
+  restore-refused-for-reviewer:
+    steps:
+      - step: Rae, a reviewer, can't restore a version; nothing changes
+        as: { app: admin, user_id: usr_reviewer0001, user_name: Rae Reviewer, roles: [reviewer], locales: [] }
+        fails: "Reviewers publish entries; they don't change them"
+
+  restore-refused-for-translator-outside-language:
+    steps:
+      - step: Fran, who translates French, can't restore an English version
+        as: { app: admin, user_id: usr_transl0001, user_name: Fran Translator, roles: [translator], locales: [fr] }
+        fails: "You may not change entries in English (en)"
+
+  restore-refused-for-other-author:
+    steps:
+      - step: Ann, an author, can't restore a version of Ed's plan (she can't even read it)
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+        fails: "This version no longer exists"
+
+  restore-unknown-version:
+    steps:
+      - step: A version id that doesn't exist is refused plainly
+        do: |
+          actions.restore_version(#{ version_id: "no-such-version" })
+        fails: "This version no longer exists"
+
+  restore-skips-unknown-fields:
+    steps:
+      - step: A version holding a field the type no longer has restores the rest and skips it
+        before: |
+          let v = table("history_version").get(v_before.id);
+          let d = parse_json(v.data);
+          d.fields.legacy_badge = "Old";
+          set("history_version", v_before.id, #{ data: d.to_json() })
+        do: |
+          actions.restore_version(#{ version_id: v_before.id })
+        assert:
+          - starter_draft.name == "Starter"
+          - result.components == 5
+
+  version-is-immutable:
+    steps:
+      - step: Nobody changes a version's content, not even an editor through a script
+        do: |
+          table("history_version").patch(v_before.id, #{ data: "{}" })
+        fails: "A history version can't be changed"
+
+  restore-is-atomic:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor keeps a version of Orbit's English draft, slug orbit-old
+        do: |
+          table("article").patch(1, #{ slug: "orbit-old" });
+          actions.snapshot_version(#{ type: "article", document_id: "doc0aaaaaaaaaaaaaaaaaaaaa", locale: "en" })
+        vars:
+          v_old: { record: history_version, from: result.version_id }
+      - step: Then gives Orbit another slug and Launch takes "orbit-old"
+        clock: +1h
+        do: |
+          table("article").patch(1, #{ slug: "orbit-new", title: "Orbit renamed" });
+          table("article").patch(5, #{ slug: "orbit-old" })
+        assert:
+          - 'table("article").get(5).slug == "orbit-old"'
+      - step: Restoring the old version is refused by the slug rule and nothing changes
+        do: |
+          actions.restore_version(#{ version_id: v_old.id })
+        fails: "is already used by another"
+
+  # Who may restore, under the translators' rule exception (the body is the boundary there):
+  # a French translator restores French versions only; an author + translator restores only their
+  # own entries outside their languages. Each refusal changes nothing.
+  translator-restores-french:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor keeps a version of Orbit in French and in English
+        do: |
+          let fr = actions.snapshot_version(#{ type: "article", document_id: "doc0aaaaaaaaaaaaaaaaaaaaa", locale: "fr" });
+          let en = actions.snapshot_version(#{ type: "article", document_id: "doc0aaaaaaaaaaaaaaaaaaaaa", locale: "en" });
+          #{ fr: fr.version_id, en: en.version_id }
+        vars:
+          v_fr: { record: history_version, from: result.fr }
+          v_en: { record: history_version, from: result.en }
+      - step: An hour later both drafts are renamed and kept again
+        clock: +1h
+        do: |
+          table("article").patch(3, #{ title: "Orbite (modifiée)" });
+          table("article").patch(1, #{ title: "Orbit (changed)" });
+          actions.snapshot_version(#{ type: "article", document_id: "doc0aaaaaaaaaaaaaaaaaaaaa", locale: "fr" });
+          actions.snapshot_version(#{ type: "article", document_id: "doc0aaaaaaaaaaaaaaaaaaaaa", locale: "en" })
+        assert:
+          - orbit_versions.count() == 2
+      - step: Fran, who translates French, can't restore the English version
+        as: { app: admin, user_id: usr_transl0001, user_name: Fran Translator, roles: [translator], locales: [fr] }
+        do: |
+          actions.restore_version(#{ version_id: v_en.id })
+        fails: "You may not change entries in English (en)"
+      - step: Nothing changed in English
+        do: |
+          table("article").get(1)
+        assert:
+          - 'result.title == "Orbit (changed)"'
+          - orbit_versions.count() == 2
+      - step: Fran restores the French version; the French draft is back and the restore is hers
+        as: { app: admin, user_id: usr_transl0001, user_name: Fran Translator, roles: [translator], locales: [fr] }
+        do: |
+          actions.restore_version(#{ version_id: v_fr.id })
+        assert:
+          - 'table("article").get(3).title == "Orbite (brouillon)"'
+          - 'table("article").get(1).title == "Orbit (changed)"'
+          - 'table("history_version").where("document_id", "doc0aaaaaaaaaaaaaaaaaaaaa").where("locale", "fr").where("expires_at", "is", null()).first().event == "restored"'
+          - 'table("history_version").where("document_id", "doc0aaaaaaaaaaaaaaaaaaaaa").where("locale", "fr").where("expires_at", "is", null()).first().author_id == "usr_transl0001"'
+
+  writer-restores-only-own-outside-language:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor keeps a version of Ann's Orbit in English, then renames it
+        do: |
+          let v = actions.snapshot_version(#{ type: "article", document_id: "doc0aaaaaaaaaaaaaaaaaaaaa", locale: "en" });
+          v.version_id
+        vars:
+          v_en: { record: history_version, from: result }
+      - step: An hour later the draft is renamed and kept again
+        clock: +1h
+        do: |
+          table("article").patch(1, #{ title: "Orbit (changed)" });
+          actions.snapshot_version(#{ type: "article", document_id: "doc0aaaaaaaaaaaaaaaaaaaaa", locale: "en" })
+      - step: Theo (author + French translator, so the rule's exception applies) can't restore Ann's English version
+        as: { app: admin, user_id: usr_writer0001, user_name: Theo Writer, roles: [author, translator], locales: [fr] }
+        do: |
+          actions.restore_version(#{ version_id: v_en.id })
+        fails: "You may only change your own entries"
+      - step: Nothing changed
+        do: |
+          table("article").get(1)
+        assert:
+          - 'result.title == "Orbit (changed)"'
+          - orbit_versions.count() == 2
+
+  author-restore-of-another-changes-nothing:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor keeps a version of Ed's Starter, then renames it
+        do: |
+          let v = actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" });
+          v.version_id
+        vars:
+          v_start: { record: history_version, from: result }
+      - step: An hour later Starter is renamed and kept again
+        clock: +1h
+        do: |
+          table("plan").patch(1, #{ name: "Starter plus" });
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+      - step: Ann, an author, can't restore a version of Ed's plan
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+        do: |
+          actions.restore_version(#{ version_id: v_start.id })
+        fails: "This version no longer exists"
+      - step: Nothing changed
+        do: |
+          table("plan").get(1)
+        assert:
+          - 'result.name == "Starter plus"'
+          - starter_versions.count() == 2
+          - starter_perks.count() == 3
+
+  # ---------------------------------------------------------------- preview
+  preview:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: A first version of Starter
+        do: |
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+      - step: A minute later a second, with a new name
+        clock: +1m
+        do: |
+          table("plan").patch(1, #{ name: "Starter plus" });
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        vars:
+          v_second: { record: history_version, from: result.version_id }
+      - step: The preview of the second lists every field, marks the name as changed and says it is current
+        do: |
+          actions.version_preview(#{ version_id: v_second.id })
+        assert:
+          - 'result.entry.title == "Starter plus"'
+          - 'result.fields.filter(|f| f.path == "name")[0].changed == true'
+          - 'result.fields.filter(|f| f.path == "perks[0].text")[0].changed == false'
+          - result.unknown.len() == 0
+          - result.current == true
+
+  # ---------------------------------------------------------------- retention
+  retention-on-write:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: A first version of Starter
+        do: |
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+      - step: A minute later a second; the first now expires on 2 May
+        clock: +1m
+        do: |
+          table("plan").patch(1, #{ name: "Starter 2" });
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        assert:
+          - starter_versions.count() == 2
+      - step: A day later a third; the second now expires on 3 May
+        clock: +1d
+        do: |
+          table("plan").patch(1, #{ name: "Starter 3" });
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        assert:
+          - starter_versions.count() == 3
+          - result.purged == 0
+      - step: Ninety-one days later a save deletes the two expired versions; the one it supersedes stays for 90 more days
+        clock: +91d
+        do: |
+          table("plan").patch(1, #{ name: "Starter 4" });
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        assert:
+          - result.purged == 2
+          - starter_versions.count() == 2
+          - starter_versions.where("expires_at", "is", null()).count() == 1
+          - 'parse_json(starter_versions.where("expires_at", "is_not", null()).first().data).fields.name == "Starter 3"'
+
+  purge-keeps-the-newest:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Two versions of Starter, a minute apart
+        do: |
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+      - step: The second
+        clock: +1m
+        do: |
+          table("plan").patch(1, #{ name: "Starter 2" });
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+      - step: A year later nobody has touched Starter; the desktop purge deletes the old one and keeps the newest
+        clock: +12mo
+        as: desktop
+        do:
+          action: purge_expired_history
+        assert:
+          - result.purged == 1
+          - starter_versions.count() == 1
+          - 'parse_json(starter_versions.first().data).fields.name == "Starter 2"'
+      - step: Purging again deletes nothing
+        as: desktop
+        do:
+          action: purge_expired_history
+        assert:
+          - result.purged == 0
+          - starter_versions.count() == 1
+
+  deleted-entry-versions-expire:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Launch gets a version, then the editor deletes Launch in every language
+        do: |
+          actions.snapshot_version(#{ type: "article", document_id: "doc0bbbbbbbbbbbbbbbbbbbbb", locale: "en" });
+          actions.delete_entries(#{ type: "article", document_ids: ["doc0bbbbbbbbbbbbbbbbbbbbb"], all_locales: true })
+        assert:
+          # the deleted entry's last version now expires after the retention
+          - 'table("history_version").where("document_id", "doc0bbbbbbbbbbbbbbbbbbbbb").first().expires_at == date("2026-05-02T10:00:00Z")'
+      - step: After the retention the desktop purge removes it
+        clock: +91d
+        as: desktop
+        do:
+          action: purge_expired_history
+        assert:
+          - 'table("history_version").where("document_id", "doc0bbbbbbbbbbbbbbbbbbbbb").count() == 0'

@@ -4,13 +4,22 @@ title: Categories
 body:
   - kind: binder
     name: categories
-    observe: category
+    # Chunk 13: the history page's "Open entry" opens this page narrowed to one document.
+    observe:
+      script: |
+        let doc = if args.document_id == () { "" } else { args.document_id };
+        if doc == "" { scenery("category") } else { scenery("category").where("document_id", doc) }
     params:
       search: true
       columns: [name, locale, locales, updated_at, document_id]
       default_sort: { column: name, direction: asc }
       filter: [locale]
       row_actions:
+        # Content history (chunk 13): this entry × locale's versions on the desktop history page.
+        - label: History
+          icon: Clock
+          navigate: history
+          args: { type: '"category"', document_id: "row.document_id", locale: 'if row.locale == () { "" } else { row.locale }', heading: '"History of " + (if row.name == () { "Untitled" } else { row.name.to_string() })' }
         # The web's Duplicate (clone_entry): a new draft in this row's locale with a free slug.
         - label: Duplicate
           icon: Copy

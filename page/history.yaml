@@ -1,0 +1,78 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Content history (chunk 13), the desktop admin's view: every version of every entry × locale,
+# newest first, deleted entries' versions too until they expire. Opened from the menu (every
+# version) or from a content page's History row action (one entry × locale: the args narrow it,
+# the title names it). Preview and diff are the web's; Details shows the stored snapshot JSON.
+# Delete is the binder's own (break-glass; the API denies it).
+# Spec: agents/chunks/13-content-history/notes/desktop.md, retention.md, snapshots.md
+title: "${args.heading}"
+body:
+  - kind: binder
+    name: versions
+    observe:
+      script: |
+        let q = scenery("history_version");
+        let doc = if args.document_id == () { "" } else { args.document_id };
+        if doc != "" {
+          q = q.where("entry_type", args.type).where("document_id", doc);
+          if args.locale != () && args.locale != "" { q = q.where("locale", args.locale); }
+        }
+        q
+    params:
+      search: true
+      allow_add: false
+      default_sort: { column: taken_at, direction: desc }
+      filter: [entry_type, locale, event, status, author_name]
+      columns:
+        taken_at: { label: When, render: relative }
+        entry_type:
+          label: Type
+          labels: { article: Article, blog_page: /blog, category: Category, faq: FAQ, global: Global, logo: Logo, page: Page, plan: Plan, product_page: /products, product: Product, redirection: Redirection, testimonial: Testimonial }
+        document_id: { label: Document }
+        locale: { label: Locale }
+        status:
+          label: Status
+          color: { info: [draft], warning: [modified], success: [published] }
+          labels: { draft: Draft, modified: Modified, published: Published }
+        event:
+          label: What
+          color: { muted: [created, saved], success: [published], info: [restored], warning: [discarded, unpublished] }
+          labels: { created: Created, saved: Saved, published: Published, unpublished: Unpublished, discarded: Discarded changes, restored: Restored }
+        author_name: { label: By }
+        changed_fields: { label: Changed }
+        expires_at: { label: Expires }
+      row_actions:
+        - label: Restore
+          icon: RotateCcw
+          action: |
+            if !actions.confirm_restore_version(row) { return; }
+            let r = actions.restore_version(#{ version_id: row.id });
+            toast(`Version restored (${r.components} components)`, "success");
+        # Open the entry on its type's page, narrowed to the document (one entry per type: a
+        # navigate target is fixed per entry).
+        - { label: Open entry, icon: ExternalLink, when: 'row.entry_type == "article"', navigate: articles, args: { document_id: "row.document_id" } }
+        - { label: Open entry, icon: ExternalLink, when: 'row.entry_type == "blog_page"', navigate: blog_page, args: { document_id: "row.document_id" } }
+        - { label: Open entry, icon: ExternalLink, when: 'row.entry_type == "category"', navigate: categories, args: { document_id: "row.document_id" } }
+        - { label: Open entry, icon: ExternalLink, when: 'row.entry_type == "faq"', navigate: faqs, args: { document_id: "row.document_id" } }
+        - { label: Open entry, icon: ExternalLink, when: 'row.entry_type == "global"', navigate: global, args: { document_id: "row.document_id" } }
+        - { label: Open entry, icon: ExternalLink, when: 'row.entry_type == "logo"', navigate: logos, args: { document_id: "row.document_id" } }
+        - { label: Open entry, icon: ExternalLink, when: 'row.entry_type == "page"', navigate: pages, args: { document_id: "row.document_id" } }
+        - { label: Open entry, icon: ExternalLink, when: 'row.entry_type == "plan"', navigate: plans, args: { document_id: "row.document_id" } }
+        - { label: Open entry, icon: ExternalLink, when: 'row.entry_type == "product_page"', navigate: product_page, args: { document_id: "row.document_id" } }
+        - { label: Open entry, icon: ExternalLink, when: 'row.entry_type == "product"', navigate: products, args: { document_id: "row.document_id" } }
+        - { label: Open entry, icon: ExternalLink, when: 'row.entry_type == "redirection"', navigate: redirections, args: { document_id: "row.document_id" } }
+        - { label: Open entry, icon: ExternalLink, when: 'row.entry_type == "testimonial"', navigate: testimonials, args: { document_id: "row.document_id" } }
+      toolbar:
+        - label: Purge expired history
+          icon: Trash2
+          action: |
+            let n = table("history_version").where("expires_at", "lt", now()).count();
+            if n == 0 { toast("No expired versions", "info"); return; }
+            if !actions.confirm_purge_history(#{ count: n }) { return; }
+            let r = actions.purge_expired_history();
+            toast(`${r.purged} expired versions deleted`, "success");
+        - label: Record first versions
+          icon: Clock
+          action: |
+            let r = actions.record_history_baseline();
+            toast(`${r.recorded} entries recorded`, "success");

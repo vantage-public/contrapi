@@ -162,6 +162,23 @@ count alone was not asked again after a stage move there (it was on the queue pa
 First open of a table after the API (re)starts reads one unfiltered 100-row window of it
 (`entry_queue`, `block`, `seo`, `translation_todo`), as noted for chunk 05: not repeated on later opens.
 
+## Chunk 13: content history (History page, Save with the snapshot)
+
+Measured 2026-12-17, local profile, seed data plus a throwaway plan (a CTA and four perks, five
+versions), Chromium at 1010 and 1440 px, signed in as a throwaway editor, query log on; each
+screen opened fresh, then left 20 s. Counts are queries on `contrapi`; every action run also has
+the session re-check gets on `people` (one `admin_session` + `admin_user` pair per run).
+
+| screen | queries on open | slowest query | changed |
+|---|---|---|---|
+| History page (`/…/plan/:doc/history?locale=en`) | 1 plan window (the entry's draft: title, status, 403) + 1 `history_version` window (30 newest, without `data`) + the `record_actions` run (1 plan list) + the `version_preview` run: 1 `history_version` get, 1 one-row window (the version before), 1 one-row window (the newest), 1 draft window, 1 button + 2 perk lists (the draft's stamp, for "current") + the shell (menu dots, `locale`, stages, types, `translation_todo` pill) | 15.9 ms (`record_actions` plan list); history reads 0.8-1.9 ms | nothing repeated; selecting another card runs `version_preview` only (the list stays) |
+| Save in the edit view, with `snapshot_version` after it | the 02 save (1 plan update, the slug check, the open lists' re-reads) + the run: 1 draft window, 1 newest-version window, 1 button + 2 perk lists (one walk: the stamp and the snapshot together), 1 expired-version list (purge), 1 published-row window + its button and 2 perk lists (the status), 1 insert, 1 expiry update of the previous version | 17.5 ms (the plan update); the run's reads 0.4-13.6 ms | the draft's tree was walked twice (the stamp, then the snapshot) and the newest version read twice (snapshot_version, then write_snapshot): both now once (`opts.snapshot`, `opts.newest`) |
+| Restore (from the History page) | the run: 1 version get, 1 draft window, 1 newest window, the draft's tree (stamp), its tree deleted and re-inserted, 1 draft patch, then the new version as above; the edit view opens with its own reads | — | — |
+| Idle, History page, edit view and the desktop history page open (60 s) | 0 on `contrapi`; only the session re-checks on `people` (44 gets in the minute across the open sockets of several browser contexts and the desktop) | — | none |
+
+A new version arrives live on an open History page (`history_version` notifies like every table);
+the desktop's history page re-reads its 100-row window on each history write.
+
 ## What is left, and why
 
 - **Each save re-reads every open collection of the table twice**: once after the API's own

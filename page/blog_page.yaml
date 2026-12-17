@@ -4,13 +4,22 @@ title: "/blog"
 body:
   - kind: binder
     name: blog_page
-    observe: blog_page
+    # Chunk 13: the history page's "Open entry" opens this page narrowed to one document.
+    observe:
+      script: |
+        let doc = if args.document_id == () { "" } else { args.document_id };
+        if doc == "" { scenery("blog_page") } else { scenery("blog_page").where("document_id", doc) }
     params:
       search: true
       columns: [heading, sub_heading, locale, locales, updated_at, document_id]
       default_sort: { column: heading, direction: asc }
       filter: [locale]
       row_actions:
+        # Content history (chunk 13): this entry × locale's versions on the desktop history page.
+        - label: History
+          icon: Clock
+          navigate: history
+          args: { type: '"blog_page"', document_id: "row.document_id", locale: 'if row.locale == () { "" } else { row.locale }', heading: '"History of " + (if row.heading == () { "Untitled" } else { row.heading.to_string() })' }
         # Translations (chunk 07): create another locale version (empty or filled in), compare this
         # version with its source, mark it translated. Spec: agents/chunks/07-translations/notes/
         - label: Create locale…

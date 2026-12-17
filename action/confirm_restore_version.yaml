@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The desktop history page's confirmation before restore_version (the web asks in its own dialog).
+# Spec: agents/chunks/13-content-history/notes/desktop.md
+kind: confirm
+dialog:
+  title: Restore this version?
+  description: "Replace the draft of this entry with this version (${row.entry_type} ${row.document_id}, taken ${row.taken_at})? The published entry stays as it is until it is published again."
+  confirm_label: Restore

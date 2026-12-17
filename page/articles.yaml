@@ -4,13 +4,22 @@ title: Articles
 body:
   - kind: binder
     name: articles
-    observe: article
+    # Chunk 13: the history page's "Open entry" opens this page narrowed to one document.
+    observe:
+      script: |
+        let doc = if args.document_id == () { "" } else { args.document_id };
+        if doc == "" { scenery("article") } else { scenery("article").where("document_id", doc) }
     params:
       search: true
       columns: [title, slug, description, locale, locales, status, review_stage_name, assignee_name, published_at, updated_at, document_id]
       default_sort: { column: title, direction: asc }
       filter: [locale, status, review_stage_id, assignee_id]
       row_actions:
+        # Content history (chunk 13): this entry × locale's versions on the desktop history page.
+        - label: History
+          icon: Clock
+          navigate: history
+          args: { type: '"article"', document_id: "row.document_id", locale: 'if row.locale == () { "" } else { row.locale }', heading: '"History of " + (if row.title == () { "Untitled" } else { row.title.to_string() })' }
         # Review workflows (chunk 12): move this entry (this locale) to a stage, or assign it.
         # The desktop admin may move to any stage (no stage roles); the data rules still hold.
         - label: Move to stage…

@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# What the web History page shows for one version: every field of the snapshot by path, in the
+# edit form's order (07's translation_items paths), with `changed` (differs from the version
+# before it; ours) and `added` (a field of today the snapshot lacks: Strapi's "New field"),
+# `unknown` (snapshot values that are no field any more: won't be restored), the missing
+# relations/assets counts (0 until chunks 03 and 08), and `current` (the newest version, and the
+# draft still matches it). Read-only. A version this person can't read is "no longer exists".
+# Spec: agents/chunks/13-content-history/notes/history-page.md ("Action version_preview")
+kind: script
+label: Preview version
+icon: Eye
+params:
+  version_id: { type: string, label: Version }
+returns:
+  entry: { type: object }
+  fields: { type: array }
+  unknown: { type: array }
+  missing_relations: { type: int }
+  missing_assets: { type: int }
+  current: { type: bool }
+body: |
+  import "content" as content;
+  let h = #{};
+  for k in content::history_tables() { h[k] = table(k); }
+  let v = if args.version_id == () || args.version_id == "" { () } else { h.history_version.get(args.version_id) };
+  if v == () { fail("This version no longer exists"); }
+  let t = v.entry_type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  let prev = content::versions_of(h, t, v.document_id, v.locale)
+    .where("taken_at", "lt", content::as_time(v.taken_at)).sort("taken_at", "desc").sort("id", "desc").first();
+  let newest = content::newest_version(h, t, v.document_id, v.locale);
+  let current = false;
+  if newest != () && newest.id == v.id {
+    let draft = content::version_row(h, t, v.document_id, v.locale);
+    current = draft != () && content::version_matches(v, content::indexed_stamp(h, content::place_index(), t, draft));
+  }
+  content::version_preview(t, v, prev, current)

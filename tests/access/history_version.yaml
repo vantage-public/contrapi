@@ -1,0 +1,119 @@
+# tests/access/history_version.yaml (chunk 13): content history versions. The editorial rule
+# (datasource/contrapi.yaml, `history_version` in its owned list) guards them by `locale` and
+# `created_by_id` (the entry's creator): everyone reads every version except a pure author, who
+# reads their own entries' versions; writes as for the entry's draft, and deleting old versions
+# counts as writing (a person's quick saves merge, expired ones go with the next version), so a
+# translator may delete versions in their languages. The table's hook keeps a version immutable
+# but for `expires_at`. Clients never write it directly: the API entity denies every write and
+# the actions write versions (scenarios: tests/scenarios/content-history.yaml).
+# Seed + record_history_baseline (run once after the seed): one version per entry × locale, 95;
+# every later save, publish or probe run adds versions, so readers' counts are "at least 95".
+# Arthur's article p6khbwj0s2g1y8xgtl8rpsys has an English version (his) and a French one
+# (Fran's); oqtq05m9iz4bryv5ryjf5wz2 is Edna's.
+# Spec: agents/chunks/13-content-history/notes/storage.md
+app: admin
+table: history_version
+cases:
+  - name: the super admin lists every version
+    as: staff.admin
+    list: { count: { min: 95 } }
+  - name: an editor lists every version
+    as: staff.editor
+    list: { count: { min: 95 } }
+  - name: a reviewer lists every version
+    as: staff.reviewer
+    list: { count: { min: 95 } }
+  - name: a translator lists every version
+    as: staff.translator
+    list: { count: { min: 95 } }
+  - name: Theo (author + translator) lists every version
+    as: staff.writer
+    list: { count: { min: 95 } }
+  - name: Arthur (author) lists his own entries' versions only
+    as: staff.author
+    list: { count: 4 }
+  - name: nobody with no role lists none
+    as: odd.no_roles
+    list: { count: 0 }
+  - name: everyone reads Arthur's English version
+    as: staff.*
+    record: { entry_type: article, document_id: p6khbwj0s2g1y8xgtl8rpsys, locale: en }
+    read: { visible: true }
+  - name: a reviewer reads Edna's English version
+    as: staff.reviewer
+    record: { entry_type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en }
+    read: { visible: true }
+  - name: a translator reads Edna's English version
+    as: staff.translator
+    record: { entry_type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en }
+    read: { visible: true }
+  - name: Theo (author + translator) reads Edna's English version
+    as: staff.writer
+    record: { entry_type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en }
+    read: { visible: true }
+  - name: Arthur can't read Edna's entry's version
+    as: staff.author
+    record: { entry_type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en }
+    read: { visible: false }
+  - name: an editor sets the expiry date of a version
+    as: staff.editor
+    record: { entry_type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en }
+    patch: { expires_at: "2099-01-01T00:00:00.000000Z" }
+    expect: allowed
+  - name: an editor can't change a version's content
+    as: staff.editor
+    record: { entry_type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en }
+    patch: { changed_fields: "Title" }
+    expect: refused
+  - name: Arthur sets the expiry date of his own entry's version
+    as: staff.author
+    record: { entry_type: article, document_id: p6khbwj0s2g1y8xgtl8rpsys, locale: en }
+    patch: { expires_at: "2099-01-01T00:00:00.000000Z" }
+    expect: allowed
+  - name: Arthur can't touch Edna's entry's version
+    as: staff.author
+    record: { entry_type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en }
+    patch: { expires_at: "2099-01-01T00:00:00.000000Z" }
+    expect: refused
+  - name: a reviewer writes no version
+    as: staff.reviewer
+    record: { entry_type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en }
+    patch: { expires_at: "2099-01-01T00:00:00.000000Z" }
+    expect: refused
+  - name: a French translator can't touch an English version
+    as: staff.translator
+    record: { entry_type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en }
+    patch: { expires_at: "2099-01-01T00:00:00.000000Z" }
+    expect: refused
+  - name: a French translator deletes an old French version
+    as: staff.translator
+    record: { entry_type: article, document_id: p6khbwj0s2g1y8xgtl8rpsys, locale: fr }
+    delete: true
+    expect: allowed
+  - name: a French translator can't delete an English version
+    as: staff.translator
+    record: { entry_type: article, document_id: p6khbwj0s2g1y8xgtl8rpsys, locale: en }
+    delete: true
+    expect: refused
+  - name: a reviewer can't delete a version
+    as: staff.reviewer
+    record: { entry_type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en }
+    delete: true
+    expect: refused
+  - name: an editor deletes a version
+    as: staff.editor
+    record: { entry_type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en }
+    delete: true
+    expect: allowed
+  - name: Arthur records a version of his own entry
+    as: staff.author
+    insert: { id: 019c0000-0000-7000-8000-0000000000a1, entry_type: article, document_id: p6khbwj0s2g1y8xgtl8rpsys, locale: en, event: saved, taken_at: "2026-12-17T10:00:00.000000Z", created_by_id: usr_author, data: '{"fields":{},"tree":[],"links":[]}' }
+    expect: allowed
+  - name: Arthur can't record a version of Edna's entry
+    as: staff.author
+    insert: { id: 019c0000-0000-7000-8000-0000000000a2, entry_type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en, event: saved, taken_at: "2026-12-17T10:00:00.000000Z", created_by_id: usr_editor, data: '{"fields":{},"tree":[],"links":[]}' }
+    expect: refused
+  - name: a reviewer can't record a version
+    as: staff.reviewer
+    insert: { id: 019c0000-0000-7000-8000-0000000000a3, entry_type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en, event: saved, taken_at: "2026-12-17T10:00:00.000000Z", created_by_id: usr_editor, data: '{"fields":{},"tree":[],"links":[]}' }
+    expect: refused

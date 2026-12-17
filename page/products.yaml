@@ -4,13 +4,22 @@ title: Products
 body:
   - kind: binder
     name: products
-    observe: product
+    # Chunk 13: the history page's "Open entry" opens this page narrowed to one document.
+    observe:
+      script: |
+        let doc = if args.document_id == () { "" } else { args.document_id };
+        if doc == "" { scenery("product") } else { scenery("product").where("document_id", doc) }
     params:
       search: true
       columns: [name, price, description, slug, featured, locale, locales, status, published_at, updated_at, document_id]
       default_sort: { column: name, direction: asc }
       filter: [locale, status]
       row_actions:
+        # Content history (chunk 13): this entry × locale's versions on the desktop history page.
+        - label: History
+          icon: Clock
+          navigate: history
+          args: { type: '"product"', document_id: "row.document_id", locale: 'if row.locale == () { "" } else { row.locale }', heading: '"History of " + (if row.name == () { "Untitled" } else { row.name.to_string() })' }
         # Draft & publish (chunk 06): the web's Publish, Unpublish and Discard changes, on the
         # draft row of this locale. The desktop admin passes every lock (06 Q4).
         - label: Publish
