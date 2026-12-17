@@ -8,6 +8,7 @@ import { useRecordActionsOf } from "../person";
 import { fullDate, shortDate } from "../format";
 import { useLocales } from "../locales";
 import { createLocalePath, plainText, wordDiff } from "../translations";
+import { recordVersion } from "../history";
 import { TranslationBadge } from "./Translations";
 import { EditSkeleton } from "./EditView";
 import { BlocksEditor } from "../components/edit/BlocksEditor";
@@ -193,6 +194,8 @@ const Screen = observer(({ t, documentId, locale }: { t: ContentType; documentId
     }
     setEdits({});
     showToast("Saved document");
+    // Chunk 13: a history version of the saved translation, without waiting (best effort).
+    recordVersion(db, t.key, documentId, locale);
     await compare("after");
     return true;
   }

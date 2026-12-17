@@ -67,4 +67,8 @@ body: |
   let h = #{};
   for k in content::component_types() { h[k] = table(k); }
   let components = content::copy_components(h, t, src.id, id);
+  // Chunk 13: the duplicate's first history version (event created), with it in one go.
+  for k in content::history_tables() { h[k] = table(k); }
+  content::write_snapshot(h, t, table(t).get(id), "created",
+    #{ author: content::version_author(session, desktop), days: app.history_retention_days, now: now(), restored_from: () });
   #{ document_id: doc, id: id, renamed: renamed, components: components }

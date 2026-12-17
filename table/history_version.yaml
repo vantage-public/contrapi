@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Content history (chunk 13): one version of an entry x locale, a snapshot of its draft row (the
+# only row on types without draft & publish) with its whole component and block tree in `data`
+# (JSON text: fields, tree, links). Written only by actions, through lib/content.rhai
+# write_snapshot: publish, unpublish, discard, restore, the creating actions, snapshot_version
+# (the web after each Save) and record_history_baseline. A version is immutable: only
+# `expires_at` changes (set when a newer version supersedes it, or its entry is deleted).
+# The editorial rule (datasource/contrapi.yaml) guards it by `locale` and `created_by_id`, the
+# entry's creator: pure authors read their own entries' versions. Not in log_changes (it is
+# itself a record of changes). The API serves it read-only, without `data`.
+# Spec: agents/chunks/13-content-history/notes/storage.md, retention.md
+datasource: contrapi
+title: Content history
+columns:
+  id: { type: string, flags: [id], label: Version }
+  entry_type: { type: string, flags: [mandatory], label: Content type }
+  document_id: { type: string, flags: [mandatory, searchable], label: Document ID }
+  locale: { type: string, label: Locale }
+  status: { type: string, enum: [draft, modified, published], label: Status }
+  event:
+    type: string
+    flags: [mandatory, title]
+    enum: [created, saved, published, unpublished, discarded, restored]
+    label: What happened
+  taken_at: { type: timestamp, flags: [mandatory], label: When }
+  author_id: { type: string, label: By, references: { table: admin_name, kind: has_one, name: author } }
+  author_name: { type: string, flags: [searchable], label: By (name then) }
+  # The entry's creator, copied from its draft row (the editorial rule's owner stamp).
+  created_by_id: { type: string, label: Entry created by }
+  # The draft tree's latest updated_at and its component/block row count when taken
+  # (content::tree_stamp): the same test as 07's translation stamp says whether the draft changed.
+  tree_latest: { type: timestamp, label: Tree stamp }
+  tree_rows: { type: int, label: Tree rows }
+  data: { type: string, flags: [mandatory], label: Snapshot (JSON) }
+  changed_fields: { type: string, flags: [searchable], label: Changed fields }
+  restored_from: { type: string, label: Restored from }
+  # NULL on the newest version of its entry x locale; else when it may be purged.
+  expires_at: { type: timestamp, label: Expires }
+postgres:
+  listen: [history_version]
+hook:
+  # Immutable: a version's content never changes, from any caller, the desktop included (data
+  # integrity). Only the expiry date moves.
+  # (content::expire_version echoes taken_at and tree_latest as text; the same instant is no change.)
+  before_patch: |
+    import "content" as content;
+    for k in patch.keys() {
+      if k == "expires_at" { continue; }
+      if (k == "taken_at" || k == "tree_latest") && content::same_time(patch[k], stored[k]) { continue; }
+      if patch[k] != stored[k] { throw "A history version can't be changed"; }
+    }
+    patch
+  before_update: |
+    for k in record.keys() {
+      if k != "expires_at" && k != "id" && record[k] != stored[k] { throw "A history version can't be changed"; }
+    }
+    record
+  validate: |
+    import "content" as content;
+    if op == "insert" {
+      if !content::is_type(record.entry_type) { throw "Unknown content type"; }
+      // The native parser (content::is_json_text walks every character, far too slow for a
+      // snapshot of tens of KB). Text that isn't a JSON object is refused with this message; a
+      // malformed object makes parse_json fail the hook, which refuses the write too.
+      let d = if record.data == () { "" } else { record.data.to_string() };
+      d.trim();
+      if !d.starts_with("{") || !d.ends_with("}") { throw "A history version's snapshot isn't valid JSON"; }
+      if type_of(parse_json(d)) != "map" { throw "A history version's snapshot isn't valid JSON"; }
+    }

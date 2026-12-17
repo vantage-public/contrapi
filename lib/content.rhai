@@ -621,6 +621,46 @@ fn fields_problem(list, record, draft) {
     ()
 }
 
+// `value.to_json()` as real JSON. Rhai writes some characters (non-printing ones such as a
+// zero-width space or a soft hyphen, found in the seed's text) as Rust's `\u{200b}`, which is
+// not JSON and which parse_json then refuses ("Invalid escape sequence"). Each such escape
+// becomes `\uXXXX` (a surrogate pair above U+FFFF); a `\\u{` (an escaped backslash in the text)
+// is left alone. Only the escapes are visited, not every character. FEEDBACK.md.
+fn json_of(value) {
+    let s = value.to_json();
+    let i = s.index_of("\\u{");
+    if i < 0 { return s; }
+    let out = "";
+    let from = 0;
+    while i >= 0 {
+        // An odd number of backslashes before the `u` means this one is an escape.
+        let k = i;
+        while k > 0 && s.sub_string(k - 1, 1) == "\\" { k -= 1; }
+        let close = s.index_of("}", i);
+        if (i - k) % 2 == 1 || close < 0 {
+            i = s.index_of("\\u{", i + 1);
+            continue;
+        }
+        let cp = parse_int(s.sub_string(i + 3, close - i - 3), 16);
+        out += s.sub_string(from, i - from);
+        if cp > 65535 {
+            let c = cp - 65536;
+            out += "\\u" + hex4(55296 + (c >> 10)) + "\\u" + hex4(56320 + (c & 1023));
+        } else {
+            out += "\\u" + hex4(cp);
+        }
+        from = close + 1;
+        i = s.index_of("\\u{", from);
+    }
+    out + s.sub_string(from)
+}
+
+fn hex4(n) {
+    let h = to_hex(n);
+    while h.len() < 4 { h = "0" + h; }
+    h
+}
+
 // True when `text` is one JSON value. A hand-written check: `parse_json` reports bad input as
 // a syntax error that try/catch doesn't catch.
 fn is_json_text(text) {
@@ -1530,7 +1570,7 @@ fn values_of(items) {
 }
 
 // The snapshot of a source row as stored in `translation.snapshot` (JSON text).
-fn translation_snapshot(h, t, row) { translation_values(h, t, row).to_json() }
+fn translation_snapshot(h, t, row) { json_of(translation_values(h, t, row)) }
 
 // Where a translation stands: #{ state, tr, target, source, source_locale, stamp, source_items }.
 // state: missing (no target version), not_translated (never marked), no_source (the source
@@ -1813,4 +1853,391 @@ fn pair_problem(h, t, draft, problem, documents, locale_count) {
     let label = entry_label(t, draft);
     if locale_count > 1 { label += " (" + locale_name(h, draft.locale) + ")"; }
     label + ": " + problem
+}
+
+// ---------------------------------------------------------------- content history (chunk 13)
+// A version (history_version) is a snapshot of an entry × locale's draft row (the only row on
+// types without draft & publish) with its whole component and block tree, as JSON text:
+// #{ fields, tree: [#{ table, column, parent, position, fields }], links: [] }. `parent` is the
+// index of the parent item in `tree`, -1 for the entry row; no row ids (a restore makes new
+// rows). Every writer is an action; they all go through write_snapshot. `h` holds
+// walk_tables() and `history_version`.
+// Spec: agents/chunks/13-content-history/notes/ (storage.md, snapshots.md, restore.md,
+// retention.md, history-page.md)
+
+fn history_tables() { walk_tables() + ["history_version"] }
+
+// app.history_retention_days as whole days; 90 (Strapi's default) when it isn't set.
+fn retention_days(v) {
+    if v == () || v == "" { return 90; }
+    if type_of(v) == "f64" { return v.to_int(); }
+    if type_of(v) == "string" { return parse_int(v); }
+    v
+}
+
+// A person whose only content role is reviewer (they publish, never change entries).
+fn reviewer_only(session) {
+    has(session, "reviewer") && !may_create(session) && !has(session, "translator")
+}
+
+// Why this person may not restore a version of an entry in `locale` (`created_by_id`: the
+// entry's creator), or (): whoever may save that entry × locale (09's "edit") may restore it.
+fn restore_refusal(h, session, locale, created_by_id) {
+    if reviewer_only(session) { return "Reviewers publish entries; they don't change them"; }
+    if !may_write_locale(session, locale) {
+        return if locale == () { "You may not change entries" } else { "You may not change entries in " + locale_name(h, locale) };
+    }
+    let own = has(session, "author") && session.user_id != () && created_by_id == session.user_id;
+    if !may_write_any(session, locale) && !own { return "You may only change your own entries"; }
+    ()
+}
+
+// Who makes a version: #{ id, name } of the session (the desktop's own session: no id, its
+// user_name). `desktop` is session.is_desktop() (action bodies ask the handle).
+fn version_author(session, desktop) {
+    #{ id: if desktop { () } else { session.user_id }, name: session.user_name }
+}
+
+// all_places() grouped by parent, built once per walk: child_places_of rebuilds the whole
+// catalogue on every call, which a walk over a big tree can't afford (the script operation
+// limit). #{ places: #{ parent → [place] }, columns: #{ table → copy_columns } }.
+fn place_index() {
+    let by_parent = #{};
+    let columns = #{};
+    for p in all_places() {
+        if by_parent[p.parent] == () { by_parent[p.parent] = []; }
+        by_parent[p.parent].push(p);
+        if columns[p.table] == () { columns[p.table] = copy_columns(p.table); }
+    }
+    #{ places: by_parent, columns: columns }
+}
+// child_places_of over a place_index().
+fn indexed_child_places(idx, kind, row) {
+    let l = idx.places[kind];
+    if l == () { return []; }
+    if kind == "block" {
+        let c = if row == () { () } else { row.component };
+        return l.filter(|p| p.table == c);
+    }
+    l
+}
+
+// The latest stamp and row count of a row's tree (tree_stamp over a place_index()).
+fn indexed_stamp(h, idx, t, row) {
+    let latest = as_time(row.updated_at);
+    let rows = 0;
+    let queue = [#{ table: t, id: as_parent_id(t, row.id), row: row }];
+    let i = 0;
+    while i < queue.len() {
+        let node = queue[i];
+        i += 1;
+        for cp in indexed_child_places(idx, node.table, node.row) {
+            for r in h[cp.table].where(cp.column, node.id).list() {
+                rows += 1;
+                let u = as_time(r.updated_at);
+                if u != () && (latest == () || u > latest) { latest = u; }
+                queue.push(#{ table: cp.table, id: r.id, row: r });
+            }
+        }
+    }
+    #{ latest: latest, rows: rows }
+}
+
+// The snapshot of an entry row and its tree stamp, from one walk of the tree:
+// #{ data, latest, rows } (latest/rows as tree_stamp). `idx`: place_index().
+fn snapshot_of(h, idx, t, row) {
+    let values = #{};
+    for f in fields(t) { values[f.name] = row[f.name]; }
+    let tree = [];
+    let latest = as_time(row.updated_at);
+    let queue = [#{ table: t, id: as_parent_id(t, row.id), row: row, index: -1 }];
+    let i = 0;
+    while i < queue.len() {
+        let node = queue[i];
+        i += 1;
+        for cp in indexed_child_places(idx, node.table, node.row) {
+            for r in h[cp.table].where(cp.column, node.id).sort("position").list() {
+                let own = #{};
+                for col in idx.columns[cp.table] { own[col] = r[col]; }
+                tree.push(#{ table: cp.table, column: cp.column, parent: node.index,
+                             position: r.position, fields: own });
+                let u = as_time(r.updated_at);
+                if u != () && (latest == () || u > latest) { latest = u; }
+                queue.push(#{ table: cp.table, id: r.id, row: r, index: tree.len() - 1 });
+            }
+        }
+    }
+    #{ data: #{ fields: values, tree: tree, links: [] }, latest: latest, rows: tree.len() }
+}
+
+// The entry's status as 06's `status` column computes it (draft / modified / published; () on
+// types without draft & publish), from the draft's stamp and the published row's tree.
+fn entry_status(h, idx, t, draft, stamp) {
+    if !has_draft_and_publish(t) { return (); }
+    let pub = published_row(h[t], t, draft.document_id, draft.locale);
+    if pub == () { return "draft"; }
+    let ps = indexed_stamp(h, idx, t, pub);
+    if stamp.rows != ps.rows { return "modified"; }
+    if stamp.latest != () && (ps.latest == () || stamp.latest > ps.latest) { return "modified"; }
+    "published"
+}
+
+// The newest version of an entry × locale, or ().
+fn newest_version(h, t, document_id, locale) {
+    versions_of(h, t, document_id, locale).sort("taken_at", "desc").sort("id", "desc").first()
+}
+fn versions_of(h, t, document_id, locale) {
+    let q = h.history_version.where("entry_type", t).where("document_id", document_id);
+    if locale == () { q.where("locale", "is", null()) } else { q.where("locale", locale) }
+}
+
+// Two timestamps (datetimes or stored text) are the same instant; both empty counts as same.
+fn same_time(a, b) {
+    let x = as_time(a);
+    let y = as_time(b);
+    if x == () || y == () { return x == () && y == (); }
+    x == y
+}
+
+// A datetime as RFC 3339 text (a stored value read back as text stays as it is); () stays ().
+fn ts_text(v) {
+    if v == () { return (); }
+    if type_of(v) == "string" { v } else { v.to_string() }
+}
+
+// Gives version `v` (a row as read) its expiry date: the only change a version takes. The patch
+// also carries the row's own stored timestamps, unchanged, as text: for a narrowed session (a
+// pure author) Vantage re-checks the patched row at the atomic block's commit with
+// `SELECT $n AS taken_at …`, and binds the stored timestamps in a form Postgres refuses
+// ("incorrect binary data format"); values the patch carries as text it binds as text. FEEDBACK.md.
+fn expire_version(h, v, at) {
+    h.history_version.patch(v.id, #{ expires_at: ts_text(at), taken_at: ts_text(v.taken_at), tree_latest: ts_text(v.tree_latest) });
+}
+
+// Does the version hold the row's tree as it is now (its stamp and row count)?
+fn version_matches(v, stamp) {
+    v != () && same_time(v.tree_latest, stamp.latest) && v.tree_rows == stamp.rows
+}
+
+// Two snapshot values are equal (one may have come back from JSON).
+fn same_value(a, b) { #{ v: a }.to_json() == #{ v: b }.to_json() }
+
+// The labels of the fields that differ between two snapshots ("Name, Perks 3 › Text"), by
+// path; at most 12, then "and N more". () when nothing differs.
+fn changed_labels(t, before, after) {
+    let old = #{};
+    for it in snapshot_items(t, before).items { old[it.path] = it; }
+    let labels = [];
+    let seen = #{};
+    for it in snapshot_items(t, after).items {
+        let o = old[it.path];
+        if o == () || !same_value(o.value, it.value) {
+            if !(it.label in seen) { seen[it.label] = true; labels.push(it.label); }
+        }
+        if o != () { old.remove(it.path); }
+    }
+    for o in old.values() {
+        if !(o.label in seen) { seen[o.label] = true; labels.push(o.label); }
+    }
+    if labels.len() == 0 { return (); }
+    let shown = if labels.len() > 12 { labels.extract(0, 12) } else { labels };
+    let text = join_names(shown);
+    if labels.len() > 12 { text += ` and ${labels.len() - 12} more`; }
+    text
+}
+
+// Deletes an entry × locale's expired versions (expires_at before `now`); how many.
+fn purge_expired(h, t, document_id, locale, now) {
+    let n = 0;
+    for v in versions_of(h, t, document_id, locale).where("expires_at", "lt", now).list() {
+        h.history_version.delete(v.id);
+        n += 1;
+    }
+    n
+}
+
+// Writes a new version of `row` (the entry × locale's draft, read after the caller's last
+// write). `opts`: #{ author: #{ id, name } or (), days (retention), now, restored_from }. First
+// deletes the entry × locale's expired versions; the previous newest gets its expiry date
+// (now + days) unless it has one already. Returns #{ id, purged, snapshot }.
+fn write_snapshot(h, t, row, event, opts) {
+    let idx = if opts.index == () { place_index() } else { opts.index };
+    // A caller that already walked the row's tree (snapshot_version's stamp) passes it in.
+    let snap = if opts.snapshot == () { snapshot_of(h, idx, t, row) } else { opts.snapshot };
+    let now = opts.now;
+    let purged = purge_expired(h, t, row.document_id, row.locale, now);
+    // The caller may already have read the newest version (snapshot_version): `known_newest`
+    // true with `newest` (() when there is none). The newest never expires, so the purge
+    // above can't have removed it.
+    let prev = if opts.known_newest == true { opts.newest } else { newest_version(h, t, row.document_id, row.locale) };
+    let changed = if prev == () { () } else { changed_labels(t, parse_json(prev.data), snap.data) };
+    let author = opts.author;
+    // Timestamps go in as RFC 3339 text: for a narrowed session (a pure author) Vantage checks
+    // the new row with `SELECT $n AS taken_at … WHERE created_by_id = …`, where Postgres can't
+    // take a timestamp bound in binary ("incorrect binary data format"); text it reads. FEEDBACK.md.
+    let id = h.history_version.insert(#{
+        entry_type: t, document_id: row.document_id, locale: row.locale,
+        status: entry_status(h, idx, t, row, snap), event: event, taken_at: ts_text(now),
+        author_id: if author == () { () } else { author.id },
+        author_name: if author == () { () } else { author.name },
+        created_by_id: row.created_by_id,
+        tree_latest: ts_text(snap.latest), tree_rows: snap.rows,
+        data: json_of(snap.data), changed_fields: changed,
+        restored_from: opts.restored_from, expires_at: ()
+    });
+    if prev != () && prev.expires_at == () {
+        expire_version(h, prev, now.add_days(retention_days(opts.days)));
+    }
+    #{ id: id, purged: purged, snapshot: snap }
+}
+
+// The newest version of each of `rows` (entry rows of one type) gets an expiry date when it has
+// none: the entry is being deleted, so no newer version will supersede it. How many.
+fn expire_versions_of(h, t, rows, now, days) {
+    let n = 0;
+    let done = #{};
+    for r in rows {
+        let key = r.document_id + "|" + (if r.locale == () { "" } else { r.locale });
+        if key in done { continue; }
+        done[key] = true;
+        for v in versions_of(h, t, r.document_id, r.locale).where("expires_at", "is", null()).list() {
+            expire_version(h, v, now.add_days(retention_days(days)));
+            n += 1;
+        }
+    }
+    n
+}
+
+// The snapshot's values as items in form order, the same paths and labels as
+// translation_items (`seo.meta_title`, `perks[2].text`, `dynamic_zone[0]:hero_block.title`),
+// read from the stored data against today's fields: #{ items, unknown }. Each item:
+// #{ path, label, kind, values, value, added } (`added`: a field of today the snapshot lacks);
+// `unknown`: #{ path, label, value } of snapshot values that are no field any more.
+fn snapshot_items(t, data) {
+    let out = [];
+    let unknown = [];
+    let fm = if data.fields == () { #{} } else { data.fields };
+    let names = field_names(t);
+    for f in fields(t) {
+        out.push(#{ path: f.name, label: f.label, kind: f.kind, values: f.values,
+                    value: fm[f.name], added: !(f.name in fm) });
+    }
+    for k in fm.keys() {
+        if !names.contains(k) { unknown.push(#{ path: k, label: k, value: fm[k] }); }
+    }
+    let tree = if data.tree == () { [] } else { data.tree };
+    let kids = #{};
+    let i = 0;
+    for it in tree {
+        let k = it.parent.to_string();
+        if kids[k] == () { kids[k] = []; }
+        kids[k].push(i);
+        i += 1;
+    }
+    let w = snapshot_walk(place_index(), tree, kids, t, (), -1, "", "");
+    #{ items: out + w.items, unknown: unknown + w.unknown }
+}
+
+fn snapshot_walk(idx, tree, kids, kind, component, index, path, label) {
+    let out = [];
+    let unknown = [];
+    let mine = kids[index.to_string()];
+    if mine == () { return #{ items: out, unknown: unknown }; }
+    for cp in indexed_child_places(idx, kind, #{ component: component }) {
+        let i = 0;
+        for j in mine {
+            let it = tree[j];
+            if it.table != cp.table || it.column != cp.column { continue; }
+            let p = path;
+            let l = label;
+            let comp = if it.fields == () { () } else { it.fields.component };
+            if kind == "block" {
+                // a block's content row: its fields sit under the block's own path
+            } else if cp.table == "block" {
+                p = join_path(path, cp.field + "[" + i + "]:" + comp);
+                l = join_label(label, cp.label + " " + (i + 1) + " (" + component_label(comp) + ")");
+            } else if cp.single {
+                p = join_path(path, cp.field);
+                l = join_label(label, cp.label);
+            } else {
+                p = join_path(path, cp.field + "[" + i + "]");
+                l = join_label(label, cp.label + " " + (i + 1));
+            }
+            let fm = if it.fields == () { #{} } else { it.fields };
+            let own = [];
+            let cols = idx.columns[cp.table];
+            for f in component_fields(cp.table) {
+                own.push(#{ path: p + "." + f.name, label: l + " › " + f.label, kind: f.kind,
+                            values: f.values, value: fm[f.name], added: !(f.name in fm) });
+            }
+            for k in fm.keys() {
+                if !cols.contains(k) { unknown.push(#{ path: p + "." + k, label: l + " › " + k, value: fm[k] }); }
+            }
+            let sub = snapshot_walk(idx, tree, kids, cp.table, comp, j, p, l);
+            if children_first(cp.table) { out += sub.items; out += own; } else { out += own; out += sub.items; }
+            unknown += sub.unknown;
+            i += 1;
+        }
+    }
+    #{ items: out, unknown: unknown }
+}
+
+// Puts a snapshot back onto the draft (same row, same id): today's fields from the snapshot (a
+// field it lacks, added since, becomes empty; snapshot keys that are no field any more are
+// skipped), stamped now by `user_id`; the draft's tree replaced by new rows from the snapshot's
+// tree, parents first (an item whose table is no component any more, or whose place is gone,
+// is skipped with its subtree). The published row is never touched. Returns how many component
+// rows it inserted. Links (chunk 03) and media (chunk 08) come later.
+fn restore_snapshot(h, t, draft, data, user_id, now) {
+    let fm = if data.fields == () { #{} } else { data.fields };
+    let rec = #{};
+    for f in fields(t) { rec[f.name] = fm[f.name]; }
+    rec.updated_at = now;
+    if user_id != () { rec.updated_by_id = user_id; }
+    h[t].patch(draft.id, rec);
+    delete_tree(h, component_tree(h, t, draft.id));
+    let ids = #{};
+    let n = 0;
+    let i = -1;
+    for it in (if data.tree == () { [] } else { data.tree }) {
+        i += 1;
+        if !is_component(it.table) { continue; }
+        if places(it.table).filter(|p| p.column == it.column).len() == 0 { continue; }
+        let parent = if it.parent == -1 { as_parent_id(t, draft.id) } else { ids[it.parent.to_string()] };
+        if parent == () { continue; }
+        let src = if it.fields == () { #{} } else { it.fields };
+        let r = #{};
+        for col in copy_columns(it.table) {
+            if col in src { r[col] = src[col]; }
+        }
+        r.position = it.position;
+        r[it.column] = parent;
+        ids[i.to_string()] = h[it.table].insert(r);
+        n += 1;
+    }
+    n
+}
+
+// What the History page shows for version `v`: the version_preview answer. `prev`: the version
+// before it (or ()); `current`: it is the newest and the draft still matches it.
+fn version_preview(t, v, prev, current) {
+    let data = parse_json(v.data);
+    let snap = snapshot_items(t, data);
+    let before = #{};
+    if prev != () {
+        for it in snapshot_items(t, parse_json(prev.data)).items { before[it.path] = it.value; }
+    }
+    let list = [];
+    for it in snap.items {
+        let changed = !it.added && (!(it.path in before) || !same_value(before[it.path], it.value));
+        list.push(#{ path: it.path, label: it.label, kind: it.kind, value: it.value,
+                     changed: prev != () && changed, added: it.added });
+    }
+    let title = data.fields[title_field(t)];
+    #{
+        entry: #{ type: t, document_id: v.document_id, locale: v.locale,
+                  title: if title == () || title.to_string() == "" { "Untitled" } else { title.to_string() } },
+        fields: list, unknown: snap.unknown,
+        missing_relations: 0, missing_assets: 0, current: current
+    }
 }

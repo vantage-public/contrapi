@@ -34,6 +34,8 @@ invariants:
           | "globe_card" | "ray_card" | "graph_card" | "social_media_card" | "step" | "launch"
           | "form" | "section" | "social_icon_link" | "form_input" | "graph_top_item" | "ray_items" => true,
         "entry_queue" | "waiting_by_type" | "translation_todo" | "entry_review" => true,
+        // Chunk 13: an entry's versions, created_by_id copied from its draft (the entry's creator).
+        "history_version" => true,
         "localized_entry" | "translation" => false,
         _ => throw `table ${table_name} has a locale this rule doesn't know; list it in datasource/contrapi.yaml or give it its own rule`
       };
@@ -63,8 +65,14 @@ invariants:
         if translator && row.locale != () && mine.contains(row.locale) { return true; }
         false
       };
+      // Chunk 13: deleting a history version is part of writing one (a person's quick saves
+      // merge into one version, an entry's expired versions go with its next one), so whoever
+      // may write the entry's version may delete its old ones; translators included.
+      // Spec: agents/chunks/13-content-history/notes/snapshots.md, retention.md
+      let versions = table_name == "history_version";
       let may_delete = |row| {
         if admin { return true; }
+        if versions { return may_write.call(row); }
         if editor && (row.locale == () || mine.len() == 0 || mine.contains(row.locale)) { return true; }
         if author && (!is_owned || (me != () && row.created_by_id == me)) { return true; }
         false
@@ -121,3 +129,13 @@ invariants:
       # Spec: agents/chunks/12-review-workflows/notes/entry-stage-and-assignee.md
       - { type: action, name: move_stage, when: 'session.roles.contains("reviewer")' }
       - { type: action, name: assign_entry, when: 'session.roles.contains("reviewer")' }
+      # Chunk 13: translators may restore versions in their languages, which deletes the draft's
+      # component rows and makes new ones; the rule lets translators delete nothing. Only
+      # translators with languages (nobody else gets the exception). The lifted rule makes the
+      # body the boundary: restore_version refuses, before any write, unless
+      # content::restore_refusal passes for the version AND for the live draft row (its locale
+      # and creator): the language (may_write_locale, so a locale-less entry is refused to a
+      # translator), reviewers, and an author's own entries (may_write_any or created_by_id).
+      # Scenarios: tests/scenarios/content-history.yaml (translator-*, writer-restores-*).
+      # Spec: agents/chunks/13-content-history/notes/restore.md ("Who may restore")
+      - { type: action, name: restore_version, when: 'session.roles.contains("translator") && session.locales.len() > 0' }

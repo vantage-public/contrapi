@@ -66,7 +66,7 @@ body: |
   }
   // The record: the source is the fill's locale; the stamp stays (not marked by a fill).
   let key = content::translation_id(t, doc, locale);
-  let snapshot = content::values_of(walk.items).to_json();
+  let snapshot = content::json_of(content::values_of(walk.items));
   if h.translation.get(key) == () {
     h.translation.insert(#{ id: key, type: t, document_id: doc, locale: locale, source_locale: from,
                             source_updated_at: (), source_rows: (), snapshot: snapshot,
@@ -74,4 +74,10 @@ body: |
   } else {
     h.translation.patch(key, #{ source_locale: from, snapshot: snapshot });
   }
+  // Chunk 13: a history version of the filled draft (saved; created when it had none yet).
+  h.history_version = table("history_version");
+  let after = content::version_row(h, t, doc, locale);
+  let first = content::newest_version(h, t, doc, locale) == ();
+  content::write_snapshot(h, t, after, if first { "created" } else { "saved" },
+    #{ author: content::version_author(session, desktop), days: app.history_retention_days, now: now(), restored_from: () });
   #{ components: components, source_changed: changed }

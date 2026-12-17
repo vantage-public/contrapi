@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The desktop history page's confirmation before purge_expired_history; `count` is how many
+# versions have expired (counted by the toolbar body).
+# Spec: agents/chunks/13-content-history/notes/retention.md
+kind: confirm
+dialog:
+  title: Purge expired history?
+  description: "Delete ${row.count} expired versions? Each entry's newest version is always kept."
+  confirm_label: Delete

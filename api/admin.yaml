@@ -413,6 +413,17 @@ entities:
       columns: [type, document_id, locale, title, target_title, state, source_locale, source_updated_at, translated_at, translated_by_name]
       filter: [type, locale, state, document_id]
       default_sort: -source_updated_at
+  # Chunk 13: an entry's content history (the History page's version list), read-only and live:
+  # versions are written by the actions only. `data` (the snapshot, tens of KB) is never served;
+  # version_preview answers for one version. The editorial rule narrows it like the entries.
+  # Spec: agents/chunks/13-content-history/notes/history-page.md
+  - name: history_versions
+    observe: history_version
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [entry_type, document_id, locale, status, event, taken_at, author_id, author_name, changed_fields, restored_from, expires_at]
+      filter: [entry_type, document_id, locale, author_id]
+      default_sort: -taken_at
 
 # delete_entries: the list's row and bulk delete for every content type (the type is checked
 # against lib/content.rhai inside the action).
@@ -433,10 +444,14 @@ entities:
 # Chunk 12: move_stage and assign_entry write an entry's review stage and assignee (entry_review
 # isn't served: clients change it only through them); review_options says what the edit view's
 # panel offers this person; assignee_options lists who may be assigned (names and role labels).
+# Chunk 13: snapshot_version (the edit view after each Save, rate-limited), restore_version and
+# version_preview (the History page). record_history_baseline and purge_expired_history are
+# desktop only and not listed.
 actions: [sign_in, sign_out, me, record_actions, delete_entries, check_delete, create_entry, clone_entry, generate_uid, check_uid, describe_fields,
           publish_entries, unpublish_entries, discard_draft, check_publish,
           create_translation, save_filled_translation, mark_translated, translation_diff,
-          move_stage, assign_entry, review_options, assignee_options]
+          move_stage, assign_entry, review_options, assignee_options,
+          snapshot_version, restore_version, version_preview]
 
 auth:
   local: session

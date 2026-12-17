@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Purge expired history: deletes every history version whose expiry date has passed, across
+# entries, in batches of 1000 (a body's list() stops there). An entry's newest version never
+# has one, so it always stays; versions of deleted entries go once their retention is over.
+# Each entry's own expired versions also go whenever it gets a new version (write_snapshot);
+# this covers entries nobody edits any more. Desktop only (not served).
+# Spec: agents/chunks/13-content-history/notes/retention.md
+kind: script
+label: Purge expired history
+icon: Trash2
+atomic: true
+returns:
+  purged: { type: int }
+body: |
+  if !session.is_desktop() { fail("Only the desktop admin purges history"); }
+  let now = now();
+  let purged = 0;
+  loop {
+    let batch = table("history_version").where("expires_at", "lt", now).limit(1000).list();
+    if batch.len() == 0 { break; }
+    for v in batch {
+      table("history_version").delete(v.id);
+      purged += 1;
+    }
+  }
+  #{ purged: purged }

@@ -1,4 +1,10 @@
 title: Contrapi
+variables:
+  # Chunk 13: days a content history version is kept after it stops being the entry's newest
+  # (Strapi's 90). Read by the actions that write versions (app.history_retention_days). A change
+  # applies to versions that stop being current afterwards; versions already given an expiry
+  # date keep it. Spec: agents/chunks/13-content-history/notes/retention.md
+  history_retention_days: { type: number, default: 90 }
 # Each profile reads .env.<profile>; every one sets SECRET_POSTGRES_URL (Postgres).
 profiles:
   local: {}  # .env.local: the composer Postgres (composer.yaml)

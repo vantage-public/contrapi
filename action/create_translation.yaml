@@ -86,7 +86,7 @@ body: |
     if args.filled_at != () {
       changed = walk.stamp.latest != () && walk.stamp.latest > content::as_time(args.filled_at);
     }
-    snapshot = content::values_of(walk.items).to_json();
+    snapshot = content::json_of(content::values_of(walk.items));
   }
   // The translation record: from the fill's locale, else the default; not marked yet.
   let key = content::translation_id(t, doc, locale);
@@ -100,4 +100,8 @@ body: |
   } else {
     h.translation.patch(key, tr);
   }
+  // Chunk 13: the new locale's first history version (event created), in this transaction.
+  h.history_version = table("history_version");
+  content::write_snapshot(h, t, table(t).get(id), "created",
+    #{ author: content::version_author(session, desktop), days: app.history_retention_days, now: now(), restored_from: () });
   #{ id: id, components: components, source_changed: changed }

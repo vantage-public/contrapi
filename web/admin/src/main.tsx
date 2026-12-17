@@ -16,6 +16,7 @@ import { SideBySide } from "./pages/SideBySide";
 import { Gallery } from "./pages/Gallery";
 import { Home } from "./pages/Home";
 import { ReviewQueue } from "./pages/ReviewQueue";
+import { HistoryPage } from "./pages/HistoryPage";
 import { PersonProvider } from "./person";
 // Built from src/tailwind.css by the Tailwind CLI (see README note in tailwind.css).
 import "./tailwind.gen.css";
@@ -44,6 +45,9 @@ const router = createBrowserRouter([
           { path: "translations", element: <TranslationsPage /> },
           { path: "collection-types/:type/:documentId/translate", element: <SideBySide /> },
           { path: "single-types/:type/translate", element: <SideBySide /> },
+          // Content history (chunk 13): an entry × locale's versions, preview and restore.
+          { path: "collection-types/:type/:documentId/history", element: <HistoryPage /> },
+          { path: "single-types/:type/history", element: <HistoryPage /> },
         ],
       },
       // The edit view's components with sample data, every state (no server rows).

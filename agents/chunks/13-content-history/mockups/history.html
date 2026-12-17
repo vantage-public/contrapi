@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: Content History (13)</title>
+<style>
+  /* Wireframe only: layout, no styling work. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #222; background: #fff; }
+  .state-label { background: #ffe; border: 1px dashed #aa8; padding: 6px 10px; margin: 24px 16px 0; font-size: 12px; }
+  .note { font-size: 12px; color: #555; margin: 4px 16px; }
+  .screen { border: 1px solid #999; margin: 8px 16px 24px; display: grid; grid-template-columns: 1fr 300px; min-height: 420px; position: relative; }
+  .screen.single { grid-template-columns: 1fr; }
+  .main { padding: 12px 16px; }
+  .side { border-left: 1px solid #999; padding: 10px; background: #fafafa; }
+  .side h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; color: #555; }
+  .head { display: flex; align-items: flex-start; gap: 12px; border-bottom: 1px solid #ccc; padding-bottom: 8px; }
+  .head .grow { flex: 1; }
+  h1 { font-size: 20px; margin: 4px 0; }
+  .muted { color: #777; font-size: 12px; }
+  .btn { border: 1px solid #555; padding: 3px 10px; background: #f4f4f4; font-size: 13px; display: inline-block; }
+  .btn.primary { background: #333; color: #fff; }
+  .btn.off { color: #aaa; border-color: #bbb; background: #f6f6f6; }
+  .select { border: 1px solid #555; padding: 2px 8px; display: inline-block; font-size: 12px; }
+  .select::after { content: " ▾"; }
+  .pill { border: 1px solid #777; border-radius: 10px; padding: 0 8px; font-size: 11px; }
+  .tag { border: 1px dashed #555; padding: 0 6px; font-size: 11px; margin-left: 6px; }
+  .field { margin: 10px 0; }
+  .field label { display: block; font-size: 12px; font-weight: bold; }
+  .input { border: 1px solid #bbb; background: #f3f3f3; padding: 4px 8px; min-height: 18px; }
+  .group { border: 1px solid #bbb; padding: 6px 10px; margin: 10px 0; }
+  .group > b { font-size: 12px; }
+  .card { border: 1px solid #bbb; background: #fff; padding: 6px 8px; margin: 6px 0; font-size: 12px; }
+  .card.on { border: 2px solid #333; }
+  .card .when { font-weight: bold; }
+  .dialog { position: absolute; left: 30%; top: 90px; width: 380px; border: 2px solid #333; background: #fff; padding: 14px; box-shadow: 0 0 0 9999px rgba(0,0,0,.15); }
+  .toast { position: absolute; right: 16px; top: 12px; border: 2px solid #555; background: #fff; padding: 8px 12px; width: 280px; font-size: 13px; }
+  .empty { border: 1px dashed #888; padding: 40px; text-align: center; margin-top: 16px; }
+  .banner { border: 2px solid #555; padding: 6px 10px; margin: 10px 0; background: #f6f6f6; }
+  .menu { border: 1px solid #555; background: #fff; width: 220px; font-size: 13px; position: absolute; right: 120px; top: 52px; }
+  .menu div { padding: 5px 10px; border-bottom: 1px solid #eee; }
+</style>
+</head>
+<body>
+
+<p class="note">Wireframe for approval (13, Content History). Strapi's History is a paid feature the user has no licence for,
+so this follows Strapi's source (<code>content-manager/admin/src/history</code>) and our design in
+<code>notes/history-page.md</code>, <code>notes/restore.md</code>. Route
+<code>/content-manager/collection-types/:type/:documentId/history?locale=en&amp;version=&lt;id&gt;</code> (single types:
+<code>/content-manager/single-types/:type/history</code>). Sample entry: the plan <b>Starter</b> (English), Ed Editor's.
+Our additions to Strapi's screen are marked <span class="tag">ours</span>.</p>
+
+<!-- ============================================================ STATE 0: entry point -->
+<div class="state-label">State 0: the edit view's header menu (⋯) has <b>Content History</b>. Disabled while creating an entry or a locale not saved yet.</div>
+<div class="screen single">
+  <main class="main">
+    <div class="head">
+      <div class="grow"><span class="muted">← Back</span><h1>Starter</h1><span class="pill">Modified</span> <span class="select">English (en)</span></div>
+      <span class="btn">Save</span> <span class="btn primary">Publish</span> <span class="btn">⋯</span>
+    </div>
+    <div class="menu">
+      <div>🕘 Content History</div>
+      <div>Discard changes</div>
+      <div>Unpublish</div>
+      <div>Delete entry</div>
+    </div>
+    <p class="muted" style="margin-top:120px">(the edit form, unchanged)</p>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 1: older version selected -->
+<div class="state-label">State 1: Edna Editor opened the history of Starter (English) and picked an older version. Restore is enabled.</div>
+<div class="screen">
+  <main class="main">
+    <div class="head">
+      <div class="grow">
+        <span class="muted">← Back</span>
+        <h1>17 Dec 2026, 11:42</h1>
+        <div class="muted">Starter (Plan), in English (en)</div>
+      </div>
+      <span class="select">English (en)</span>
+      <span class="btn primary">Restore</span>
+    </div>
+
+    <div class="field"><label>name <span class="tag">Changed</span> <span class="tag">ours</span></label><div class="input">Starter</div></div>
+    <div class="field"><label>price</label><div class="input">9</div></div>
+    <div class="field"><label>sub_text</label><div class="input">per month</div></div>
+    <div class="field"><label>featured</label><div class="input">false</div></div>
+    <div class="group"><b>CTA</b>
+      <div class="field"><label>text <span class="tag">Changed</span></label><div class="input">Buy now</div></div>
+      <div class="field"><label>URL</label><div class="input">/pricing</div></div>
+    </div>
+    <div class="group"><b>Perks (3)</b>
+      <div class="card">1 · Basic analytics</div>
+      <div class="card">2 · Standard delivery <span class="tag">Changed</span></div>
+      <div class="card">3 · Email support</div>
+    </div>
+    <div class="group"><b>Additional perks (1)</b> <span class="muted">collapsed</span></div>
+    <div class="group"><b>Product</b> <span class="muted">(relations: chunk 03) Rocket · Published</span></div>
+  </main>
+  <aside class="side">
+    <h3>Versions</h3>
+    <div class="card"><div class="when">17 Dec 2026, 14:05 <b>(current)</b></div>
+      <span class="pill">Modified</span> Restored from 17 Dec, 09:10 <span class="tag">ours</span><div class="muted">2 minutes ago by Edna Editor</div></div>
+    <div class="card"><div class="when">17 Dec 2026, 13:30</div>
+      <span class="pill">Modified</span> Saved<div class="muted">35 minutes ago by Arthur Author</div><div class="muted">Changed: Name, Perks › Text</div></div>
+    <div class="card on"><div class="when">17 Dec 2026, 11:42</div>
+      <span class="pill">Published</span> Published<div class="muted">2 hours ago by Rita Reviewer</div></div>
+    <div class="card"><div class="when">17 Dec 2026, 11:40</div>
+      <span class="pill">Modified</span> Saved<div class="muted">2 hours ago by Edna Editor</div><div class="muted">Changed: CTA › Text</div></div>
+    <div class="card"><div class="when">17 Dec 2026, 09:10</div>
+      <span class="pill">Published</span> Created<div class="muted">5 hours ago</div><div class="muted">(the imported entry: no author)</div></div>
+    <div class="muted">Scroll for older versions. Kept for 90 days; the current one always.</div>
+  </aside>
+</div>
+
+<!-- ============================================================ STATE 2: current version, or may not edit -->
+<div class="state-label">State 2: the current version is selected (Restore disabled, hint "This is the current version"). Same for any
+version when the person may not change the entry, e.g. Rita Reviewer: hint "You can't change this entry".</div>
+<div class="screen">
+  <main class="main">
+    <div class="head">
+      <div class="grow"><span class="muted">← Back</span><h1>17 Dec 2026, 14:05</h1><div class="muted">Starter (Plan), in English (en)</div></div>
+      <span class="select">English (en)</span>
+      <span class="btn off" title="This is the current version">Restore</span>
+    </div>
+    <p class="muted">ⓘ This is the current version.</p>
+    <div class="field"><label>name</label><div class="input">Starter</div></div>
+    <p class="muted">(the rest of the read-only form)</p>
+  </main>
+  <aside class="side">
+    <h3>Versions</h3>
+    <div class="card on"><div class="when">17 Dec 2026, 14:05 <b>(current)</b></div><span class="pill">Modified</span> Restored from 17 Dec, 09:10<div class="muted">2 minutes ago by Edna Editor</div></div>
+    <div class="card"><div class="when">17 Dec 2026, 13:30</div><span class="pill">Modified</span> Saved<div class="muted">35 minutes ago by Arthur Author</div></div>
+  </aside>
+</div>
+
+<!-- ============================================================ STATE 3: confirm -->
+<div class="state-label">State 3: Restore clicked. Text for an entry that has a published version (below); for a never-published
+entry only the first sentence.</div>
+<div class="screen">
+  <main class="main">
+    <div class="head"><div class="grow"><span class="muted">← Back</span><h1>17 Dec 2026, 11:42</h1><div class="muted">Starter (Plan), in English (en)</div></div><span class="btn primary">Restore</span></div>
+    <p class="muted">(preview behind the dialog)</p>
+  </main>
+  <aside class="side"><h3>Versions</h3><div class="card on">17 Dec 2026, 11:42</div></aside>
+  <div class="dialog">
+    <b>Restore this version?</b>
+    <p>Your draft will be replaced by this version. The published entry stays as it is until you publish again.</p>
+    <p class="muted">(when 03/08 exist and something is gone:) 1 missing relation and 2 missing assets will be left out.</p>
+    <div style="text-align:right"><span class="btn">Cancel</span> <span class="btn primary">Restore</span></div>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 4: restored -->
+<div class="state-label">State 4: restored. Toast, then the edit view of the same entry and locale: the restored values, status Modified
+(or Draft if never published). A new "Restored" version tops the list.</div>
+<div class="screen single">
+  <main class="main">
+    <div class="head"><div class="grow"><span class="muted">← Back</span><h1>Starter</h1><span class="pill">Modified</span></div><span class="btn off">Save</span> <span class="btn primary">Publish</span> <span class="btn">⋯</span></div>
+    <div class="field"><label>name</label><div class="input" style="background:#fff">Starter</div></div>
+    <p class="muted">(the editable form with the restored values and tree)</p>
+  </main>
+  <div class="toast">✓ <b>Version restored</b></div>
+</div>
+
+<!-- ============================================================ STATE 5: new and unknown fields -->
+<div class="state-label">State 5: an old version taken before the type changed: a field added since shows empty with "New field";
+fields removed since are listed under Unknown fields and are not restored.</div>
+<div class="screen">
+  <main class="main">
+    <div class="head"><div class="grow"><span class="muted">← Back</span><h1>2 Oct 2026, 16:20</h1><div class="muted">Starter (Plan), in English (en)</div></div><span class="btn primary">Restore</span></div>
+    <div class="field"><label>name</label><div class="input">Starter</div></div>
+    <div class="field"><label>badge <span class="tag">New field</span></label><div class="input"></div></div>
+    <p class="muted">(…)</p>
+    <div class="group"><b>Unknown fields</b>
+      <p class="muted">These fields were removed from the content type and won't be restored.</p>
+      <div class="field"><label>legacy_label</label><div class="input">Most popular</div></div>
+    </div>
+    <div class="group"><b>Product</b> <span class="muted">1 missing relation</span> (chunk 03)</div>
+  </main>
+  <aside class="side"><h3>Versions</h3><div class="card">…</div><div class="card on"><div class="when">2 Oct 2026, 16:20</div><span class="pill">Draft</span> Saved<div class="muted">2 months ago by Edna Editor</div></div></aside>
+</div>
+
+<!-- ============================================================ STATE 6: empty -->
+<div class="state-label">State 6: no versions yet (an entry saved seconds ago; the first version appears after a short pause).</div>
+<div class="screen single">
+  <main class="main">
+    <div class="head"><div class="grow"><span class="muted">← Back</span><h1>Content History</h1><div class="muted">Launch week recap (Article), in English (en)</div></div></div>
+    <div class="empty">
+      <b>No versions yet</b><br>
+      A version is kept each time this entry is saved, published, unpublished or restored.<br>
+      The first one appears a few seconds after a save.<br><br>
+      <span class="btn">Back to the entry</span>
+    </div>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 7: errors -->
+<div class="state-label">State 7: errors. (a) The list couldn't load. (b) The preview of one version couldn't load; the list stays.
+(c) A restore was refused: the reason in a toast, nothing changed. (d) A link to a version that is no longer kept: the current one
+opens with a notice. Not allowed to read the entry (an author on someone else's): 09's 403 page. Connection lost: 01's banner.</div>
+<div class="screen">
+  <main class="main">
+    <div class="head"><div class="grow"><span class="muted">← Back</span><h1>17 Dec 2026, 11:40</h1><div class="muted">Starter (Plan), in English (en)</div></div><span class="btn primary">Restore</span></div>
+    <div class="banner">(d) That version is no longer kept. Showing the current one.</div>
+    <div class="empty">(b) Couldn't show this version.<br><br><span class="btn">Try again</span></div>
+  </main>
+  <aside class="side">
+    <h3>Versions</h3>
+    <div class="empty" style="padding:20px">(a) Couldn't load the history.<br><br><span class="btn">Try again</span></div>
+  </aside>
+  <div class="toast">✕ <b>Couldn't restore this version</b><br>Slug "orbit-old" is already used by another Article in English (en)<br><span class="muted">(example from an article's history: the restored slug was taken meanwhile)</span></div>
+</div>
+
+</body>
+</html>
