@@ -2031,9 +2031,10 @@ fn ts_text(v) {
 
 // Gives version `v` (a row as read) its expiry date: the only change a version takes. The patch
 // also carries the row's own stored timestamps, unchanged, as text: for a narrowed session (a
-// pure author) Vantage re-checks the patched row at the atomic block's commit with
-// `SELECT $n AS taken_at …`, and binds the stored timestamps in a form Postgres refuses
-// ("incorrect binary data format"); values the patch carries as text it binds as text. FEEDBACK.md.
+// pure author) Vantage checks the written row with `SELECT $n AS taken_at …`, a statement cached
+// per connection with the parameter types of its first call. Every write of history_version
+// binds its timestamps as text (here and in write_snapshot) so no two calls disagree; a mix
+// fails ("incorrect binary data format" / "invalid byte sequence … 0x00"). FEEDBACK.md.
 fn expire_version(h, v, at) {
     h.history_version.patch(v.id, #{ expires_at: ts_text(at), taken_at: ts_text(v.taken_at), tree_latest: ts_text(v.tree_latest) });
 }
@@ -2096,9 +2097,10 @@ fn write_snapshot(h, t, row, event, opts) {
     let prev = if opts.known_newest == true { opts.newest } else { newest_version(h, t, row.document_id, row.locale) };
     let changed = if prev == () { () } else { changed_labels(t, parse_json(prev.data), snap.data) };
     let author = opts.author;
-    // Timestamps go in as RFC 3339 text: for a narrowed session (a pure author) Vantage checks
-    // the new row with `SELECT $n AS taken_at … WHERE created_by_id = …`, where Postgres can't
-    // take a timestamp bound in binary ("incorrect binary data format"); text it reads. FEEDBACK.md.
+    // Timestamps go in as RFC 3339 text, as in expire_version: for a narrowed session (a pure
+    // author) Vantage checks the new row with `SELECT $n AS taken_at … WHERE created_by_id = …`,
+    // cached per connection with its first call's parameter types, so every write of
+    // history_version must bind them the same way. FEEDBACK.md.
     let id = h.history_version.insert(#{
         entry_type: t, document_id: row.document_id, locale: row.locale,
         status: entry_status(h, idx, t, row, snap), event: event, taken_at: ts_text(now),
