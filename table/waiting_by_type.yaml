@@ -1,16 +1,19 @@
 # yaml-language-server: $schema=./table-schema-1.json
-# The Content Manager menu's dots, in one query for all 12 types: per type and locale, the
-# entries whose draft is not published yet or was changed after publishing (its tree included). Localized types
-# get one row per configured locale (the `locale` table); logo and redirection one row with locale NULL. Types
-# without draft & publish always count 0. Live: it listens to every content table.
-# Chunk 09 makes it "waiting for you" per role.
+# The Content Manager menu's dots, in one query for all 12 types: per type, locale and creator,
+# the entries whose draft is not published yet or was changed after publishing (its tree
+# included; the same status as entry_queue). Only groups with something waiting are rows; the
+# web adds them up per type and locale, and per type for the person's own entries (an author's
+# dot, chunk 09 Q7). Types without draft & publish never wait. The editorial rule narrows it
+# for pure authors by `created_by_id`. Live: it listens to every content table.
+# Spec: agents/chunks/09-editorial-roles/notes/worklists.md ("Menu dots")
 datasource: contrapi
 title: Waiting entries by type
 id_column: key
 columns:
-  key: { type: string, flags: [id], label: Type and locale }
+  key: { type: string, flags: [id], label: "Type, locale and creator" }
   type: { type: string, flags: [title], label: Content type }
   locale: { type: string }
+  created_by_id: { type: string, label: Created by }
   waiting: { type: int, label: Waiting entries }
 postgres:
   # The content tables, and the component and block tables (a component edit turns an entry Modified).
@@ -20,40 +23,24 @@ postgres:
            related_products_block, form_section_block, globe_card, ray_card, graph_card, social_media_card, step,
            launch, form, section, social_icon_link, form_input, graph_top_item, ray_items, locale]
   rhai: |
-    // Query-table scripts can't import lib/, so the lists of lib/content.rhai are repeated here.
-    let all = ["article", "blog_page", "category", "faq", "global", "logo",
-               "page", "plan", "product_page", "product", "redirection", "testimonial"];
-    let unlocalized = ["logo", "redirection"];
-    let dp = ["article", "global", "page", "plan", "product", "redirection", "testimonial"];
-    let quoted = |list| list.map(|t| "'" + t + "'").reduce(|s, x| if s == "" { x } else { s + "," + x }, "");
-    let localized = all.filter(|t| !unlocalized.contains(t));
-    // One (type, locale) pair per row: every configured locale (the `locale` table, chunk 07)
-    // for localized types, NULL for the others.
-    // (No UNION in the builder: the pairs are one array, `type:locale`, unnested once. Not a join
-    // with `locale` in the outer query: the planner then guesses many more rows, each paying the
-    // per-type subqueries below, and switches JIT on, which costs a second or more per read.)
-    let pair_list = "(SELECT array_agg(t || ':' || l.code) FROM unnest(ARRAY[" + quoted.call(localized) +
-      "]::text[]) t CROSS JOIN locale l) || ARRAY[" + quoted.call(unlocalized.map(|t| t + ":")) + "]::text[]";
-    let pairs = sql::select().from_as(sql::select().expression(sql::expr("unnest(" + pair_list + ")").alias("pair")), "pp")
-      .expression(sql::expr("split_part(pp.pair, ':', 1)").alias("type"))
-      .expression(sql::expr("nullif(split_part(pp.pair, ':', 2), '')").alias("locale"));
-    // Draft rows of that locale whose status isn't Published: no published row of the same
-    // document and locale whose tree (entry_tree_row) has as many rows and is at least as new
-    // (the D&P tables' `status`, agents/chunks/06-draft-publish/notes/status.md).
-    let cases = "CASE t.type";
-    for tb in dp {
-      let tree = |agg, id| "(SELECT " + agg + " FROM entry_tree_row r WHERE r.entry_type = '" + tb + "' AND r.entry_id = " + id + ")";
-      cases += " WHEN '" + tb + "' THEN (SELECT count(*) FROM " + tb + " d WHERE d.published_at IS NULL" +
-        " AND d.locale IS NOT DISTINCT FROM t.locale AND NOT EXISTS (SELECT 1 FROM " + tb + " p" +
-        " WHERE p.document_id = d.document_id AND p.locale IS NOT DISTINCT FROM d.locale" +
-        " AND p.published_at IS NOT NULL" +
-        " AND " + tree.call("count(*)", "d.id") + " = " + tree.call("count(*)", "p.id") +
-        " AND GREATEST(d.updated_at, " + tree.call("max(r.updated_at)", "d.id") + ")" +
-        " <= GREATEST(p.updated_at, " + tree.call("max(r.updated_at)", "p.id") + ")))::int";
-    }
-    cases += " ELSE 0 END";
-    sql::select().from_as(pairs, "t")
-      .expression(sql::expr("t.type || ':' || coalesce(t.locale, '')").alias("key"))
-      .expression(sql::expr("t.type").alias("type"))
-      .expression(sql::expr("t.locale").alias("locale"))
-      .expression(sql::expr(cases).alias("waiting"))
+    // Query-table scripts can't import lib/: the draft & publish list repeats lib/content.rhai's.
+    // A draft waits when no published row of its document and locale has a tree (entry_tree_row)
+    // with as many rows and at least as new (06's `status`, as in entry_queue).
+    let dp = "('article', 'global', 'page', 'plan', 'product', 'redirection', 'testimonial')";
+    let tree = |agg, a| "(SELECT " + agg + " FROM entry_tree_row r WHERE r.entry_type = " + a + ".type AND r.entry_id = " + a + ".id)";
+    let stamp = |a| "GREATEST(" + a + ".updated_at, " + tree.call("max(r.updated_at)", a) + ")";
+    let waiting = sql::select().from_as("content_entry", "d")
+      .where(sql::expr("d.type IN " + dp + " AND d.published_at IS NULL AND NOT EXISTS (SELECT 1 FROM content_entry p" +
+        " WHERE p.type = d.type AND p.document_id = d.document_id AND p.locale IS NOT DISTINCT FROM d.locale" +
+        " AND p.published_at IS NOT NULL AND " + tree.call("count(*)", "d") + " = " + tree.call("count(*)", "p") +
+        " AND " + stamp.call("d") + " <= " + stamp.call("p") + ")"))
+      .expression(sql::expr("d.type").alias("type"))
+      .expression(sql::expr("d.locale").alias("locale"))
+      .expression(sql::expr("d.created_by_id").alias("created_by_id"));
+    sql::select().from_as(waiting, "w")
+      .expression(sql::expr("w.type || ':' || coalesce(w.locale, '') || ':' || coalesce(w.created_by_id, '')").alias("key"))
+      .expression(sql::expr("w.type").alias("type"))
+      .expression(sql::expr("w.locale").alias("locale"))
+      .expression(sql::expr("w.created_by_id").alias("created_by_id"))
+      .expression(sql::expr("count(*)::int").alias("waiting"))
+      .group_by(sql::expr("w.type, w.locale, w.created_by_id"))

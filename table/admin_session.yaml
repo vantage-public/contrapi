@@ -1,10 +1,13 @@
 # yaml-language-server: $schema=./table-schema-1.json
-datasource: contrapi
+# One row per web sign-in (id: the SHA-256 of the token). `roles` and `locales` are the session's
+# list fields, as JSON text (chunk 09).
+datasource: people
 title: Admin session
 columns:
   id: { type: string, flags: [id] }
   user_id: { type: string, references: admin_user }
   user_name: { type: string, flags: [title] }
-  role: { type: string }
+  roles: { type: string }
+  locales: { type: string }
   expires_at: { type: timestamp }
   desktop: { type: bool }

@@ -1,0 +1,14 @@
+# tests/access/admin_user.yaml The identity table: only the session built-ins
+# reach it, so every web role is refused; people are managed on the desktop (user-admin.md).
+app: admin
+table: admin_user
+cases:
+  - name: no web role reads people                            # intended: not visible
+    as: "*"
+    record: { email: author@contrapi.local }
+    read: { visible: false }
+  - name: no web person switches an account off               # intended: refused
+    as: "*"
+    record: { email: author@contrapi.local }
+    patch: { active: false }
+    expect: refused

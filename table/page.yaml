@@ -70,7 +70,7 @@ invariants:
       });
     exceptions:
       # publish_entries opens the published row for its own transaction (notes/publish.md)
-      - { type: action, name: publish_entries, when: 'session.role == "super_admin" || session.role == "editor"' }
+      - { type: action, name: publish_entries, when: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("reviewer") || session.roles.contains("translator")' }
 # The status reads the tree tables: their changes re-read open lists and records (status.md).
 postgres:
   listen: [page, seo, block, hero_block, features_block, testimonials_block, how_it_works_block, brands_block, pricing_block, launches_block, cta_block, form_section_block, faq_block, button, globe_card, ray_card, graph_card, social_media_card, graph_top_item, ray_items, step, launch, form, form_input, section, person, social_icon_link, link]

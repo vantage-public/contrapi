@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop only: switch a person off (they can't sign in, and every session of theirs ends at
+# once; `valid:` would also sign them out at its next check) or on again. Admin users › "Switch
+# off" / "Switch on". Not in the API. Chunk 09, user-admin.md.
+kind: script
+label: Switch on or off
+icon: Power
+params:
+  person: { type: string, label: Person }
+  active: { type: bool, label: Active }
+body: |
+  if !session.is_desktop() { fail("People are managed on the desktop"); }
+  if table("admin_user").get(args.person) == () { fail("This person no longer exists"); }
+  table("admin_user").patch(args.person, #{ active: args.active == true });
+  if args.active != true { session.end_all(args.person); }
+  #{ active: args.active == true }

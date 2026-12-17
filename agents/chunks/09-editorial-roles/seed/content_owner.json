@@ -1,0 +1,19 @@
+{
+  "_comment": "People: Tester Testing (super_admin), Edna Editor (editor), Arthur Author (author), Rita Reviewer (reviewer), Fran Translator (translator, fr), Theo Writer (author + translator, fr). Who created which seed entries (the LaunchPad import has created_by_id NULL everywhere). Applied by tests/make_seed.py after the content rows: UPDATE <type> SET created_by_id = <user>[, updated_by_id = <user>] WHERE document_id = <doc> AND locale = <locale>. Also sets created_by_id (and locale) on those rows' component and block rows if own-entries.md Q3 is taken. Rows not listed stay NULL: nobody's, so authors don't see them.",
+  "owners": [
+    { "type": "article", "document_id": "p6khbwj0s2g1y8xgtl8rpsys", "locale": "en", "created_by_id": "usr_author", "updated_by_id": "usr_author",
+      "why": "Arthur's draft: '(Draft) 5 Reasons Why Your Content Needs to Go Orbital' (en, Draft: no English published row). Shows in his Your drafts, Recently edited, and in the review queue." },
+    { "type": "article", "document_id": "p6khbwj0s2g1y8xgtl8rpsys", "locale": "fr", "created_by_id": "usr_translator_fr", "updated_by_id": "usr_translator_fr",
+      "why": "Fran made the French version (draft id 4 and published id 8): an author's entry with a translation by someone else; Arthur sees only his English rows." },
+    { "type": "testimonial", "document_id": "d8w83hagb4ay3ajmk5zrb2d8", "locale": "en", "created_by_id": "usr_author", "updated_by_id": "usr_author",
+      "why": "A published entry of Arthur's: in his list, not in his drafts." },
+    { "type": "article", "document_id": "oqtq05m9iz4bryv5ryjf5wz2", "locale": "en", "created_by_id": "usr_editor", "updated_by_id": "usr_editor",
+      "why": "Edna's article 'Not a Guide to Integrating Strapi with Next.js': Arthur can't read or change it (access tests)." },
+    { "type": "faq", "document_id": "jj6saqw6qnszawsvalcc7uqz", "locale": "en", "created_by_id": "usr_author", "updated_by_id": "usr_author",
+      "why": "'What is LaunchPad' (en): a type without draft & publish, Arthur's." },
+    { "type": "testimonial", "document_id": "ny2c7b5g5pa3i8h4b7vi79a0", "locale": "en", "created_by_id": "usr_writer_fr", "updated_by_id": "usr_writer_fr",
+      "why": "Theo's (author + translator fr) own English entry 'Using LaunchPad is too easy…' (draft id 3, published id 4): he changes it as its author, though English isn't one of his languages." },
+    { "type": "logo", "document_id": "kh24n4eag4oklb676rgcb28d", "locale": null, "created_by_id": "usr_author", "updated_by_id": "usr_author",
+      "why": "Logo 'Facebook': a non-localized row of Arthur's, for the logo access tests ('YouTube' stays nobody's)." }
+  ]
+}

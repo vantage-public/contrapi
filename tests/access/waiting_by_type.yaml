@@ -1,0 +1,21 @@
+# tests/access/waiting_by_type.yaml (chunk 09, generated from the patterns of article.yaml, faq.yaml, logo.yaml and
+# seo.yaml as list counts). Rule: contrapi.invariants.locale (the editorial rule).
+# Expectations captured 2026-12-16 (access_test_run capture), to be reviewed with the user (notes/access-tests.md).
+app: admin
+table: waiting_by_type
+cases:
+  - name: rows admin lists
+    as: staff.admin
+    list: { count: 1 }
+  - name: rows author lists
+    as: staff.author
+    list: { count: 1 }
+  - name: rows reviewer lists
+    as: staff.reviewer
+    list: { count: 1 }
+  - name: rows translator lists
+    as: staff.translator
+    list: { count: 1 }
+  - name: rows writer lists
+    as: staff.writer
+    list: { count: 1 }

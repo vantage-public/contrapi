@@ -116,6 +116,25 @@ holds one worklist window and the menu's count open, so a save costs it two re-r
 "The English version changed while you were translating". A locale added on the desktop appears
 in the switcher and the menu at once (the `locales` entity is `load: instant`, `notify: true`).
 
+## Chunk 09: editorial roles (Home, To publish)
+
+Measured 2026-12-16, local profile, seed data, Chromium at 1010-1440 px, signed in as Theo Writer
+(author + translator fr: every Home section), query log on; each screen opened fresh from
+`about:blank`, then left 20 s.
+
+| screen | queries on open | slowest query | changed |
+|---|---|---|---|
+| Home (`/?locale=fr`) | 1 `locale` window + 3 `entry_queue` windows (Your drafts, Waiting to be published top 5, Recently edited top 10) + 1 `entry_queue` count (menu's To publish pill) + 1 `translation_todo` window (Translations to do top 5) + 11 `translation_todo` counts (menu's "fr N" pill and the translator's dot on each of the 10 localized types) + 1 `waiting_by_type` window (menu dots) + the `me` and `record_actions` runs (session and identity gets) | 51 ms (`translation_todo` count); `entry_queue` 17-72 ms | Home's section counts are the windows' own totals, not counts of their own (the first measurement had the queue count twice: once for the section, once for the menu pill; and the translations count in two shapes); the To publish pill mounts only once the person is known (it had sent a `locale IN ()` count first) |
+| To publish (`/content-manager/review`) | 1 `locale` window + 1 `waiting_by_type` window + 1 `entry_queue` window (50 oldest) + 3 `entry_queue` counts (menu pill, Draft chip, Modified chip) + 1 `translation_todo` count (menu pill) + 1 `record_actions` run per page of rows | 41 ms (`entry_queue` count) | "All" is Draft + Modified (it had its own count, the same as the pill's) |
+| Idle, either screen (60 s) | 0 on `contrapi`; only the session re-check every 30 s per open socket on `people` | — | none |
+
+No query repeated within an open; no query per row. Per-record rights come in one
+`record_actions` run per screen (for the rows shown), not one per row.
+
+`entry_queue` and `waiting_by_type` read the `content_entry` view (a UNION ALL of the 12
+content tables) with the tree status from `entry_tree_row`, as 06's `status` does; on the seed
+both stay under 100 ms.
+
 ## What is left, and why
 
 - **Each save re-reads every open collection of the table twice**: once after the API's own

@@ -1,0 +1,42 @@
+# tests/access/related_articles_block.yaml (chunk 09, generated from the patterns of article.yaml, faq.yaml, logo.yaml and
+# seo.yaml on this table's own seed rows: one English row and one French row (Q3 stamps). The
+# English row is the block of Arthur's own article (article 1), so he reads it; the other cases
+# are about people other than him). Rule: contrapi.invariants.locale (the editorial rule).
+# Captured outcomes, to be reviewed with the user (notes/access-tests.md).
+app: admin
+table: related_articles_block
+cases:
+  - name: Arthur reads the block of his own article
+    as: staff.author
+    record: { id: "related_articles_block:0000000000000001" }
+    read: { visible: true, columns: { id: shown, block_id: shown, position: shown, heading: shown, sub_heading: shown, updated_at: shown, entry_type: shown, entry_id: shown, created_by_id: shown, locale: shown } }
+  - name: the editor edits it
+    as: staff.editor
+    record: { id: "related_articles_block:0000000000000001" }
+    patch: { position: 1 }
+    expect: allowed
+  - name: the reviewer edits no component
+    as: staff.reviewer
+    record: { id: "related_articles_block:0000000000000001" }
+    patch: { position: 1 }
+    expect: refused
+  - name: Fran can't edit an English component
+    as: staff.translator
+    record: { id: "related_articles_block:0000000000000001" }
+    patch: { position: 1 }
+    expect: refused
+  - name: Theo can't edit an English component that isn't his
+    as: staff.writer
+    record: { id: "related_articles_block:0000000000000001" }
+    patch: { position: 1 }
+    expect: refused
+  - name: Fran edits a French component
+    as: staff.translator
+    record: { id: "related_articles_block:0000000000000004" }
+    patch: { position: 1 }
+    expect: allowed
+  - name: Theo edits a French component (translator)
+    as: staff.writer
+    record: { id: "related_articles_block:0000000000000004" }
+    patch: { position: 1 }
+    expect: allowed

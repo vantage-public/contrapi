@@ -1,11 +1,13 @@
 import { Menu } from "@ark-ui/react/menu";
 import { Portal } from "@ark-ui/react/portal";
 import { observer, useCollection, useCount, useServo, useWindow } from "@vantage-ui/client/react";
-import { ArrowLeft, CheckCheck, Columns2, Copy, Ellipsis, EyeOff, FileX, ListChecks, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, CheckCheck, Columns2, Copy, Ellipsis, EyeOff, ListChecks, Lock, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { editPath, findType, listPath, type ContentType } from "../contentTypes";
-import { entityOf, mayPublish, useDb, type ContentRow } from "../db";
+import { entityOf, useDb, type ContentRow } from "../db";
+import { has, usePerson, useRecordActionsOf, type Person, type RecordAction } from "../person";
+import { NoPermissions } from "../components/NoPermissions";
 import { listQuery } from "../filters";
 import { useLocales } from "../locales";
 import { translatePath } from "../translations";
@@ -125,21 +127,29 @@ export function EditSkeleton() {
   );
 }
 
-/** No row of the document in any locale: it was deleted, or the link is wrong. */
+/** No row of the document reaches this person: another person's (an author's view), deleted,
+ *  or a wrong link. One message for all (chunk 09, Q8): it doesn't reveal what exists. */
 function Missing({ t, locale }: { t: ContentType; locale: string }) {
-  const navigate = useNavigate();
   const [params] = useSearchParams();
-  return (
-    <Frame>
-      <div className="flex flex-col items-center gap-3 rounded-md bg-neutral-0 py-14 text-neutral-600 shadow-sm">
-        <FileX size={48} className="text-primary-200" />
-        <p className="font-semibold text-neutral-800">This entry doesn't exist.</p>
-        <button type="button" onClick={() => navigate(listPath(t, locale, params.get("list")))} className="text-primary-600 hover:underline">
-          Back to {t.displayName}
-        </button>
-      </div>
-    </Frame>
-  );
+  return <NoPermissions kind="notFound" backTo={listPath(t, locale, params.get("list"))} />;
+}
+
+/**
+ * Why this person's form is read-only (chunk 09): plain words from their roles, the same
+ * reasons the server gives. Spec: notes/hiding-actions-and-403.md ("Edit").
+ */
+function readOnlyReason(p: Person | null, localeName: (c: string) => string): string {
+  const langs = (p?.locales ?? []).map(localeName).join(", ");
+  if (has(p, "translator") && !has(p, "author") && !has(p, "editor") && !has(p, "super_admin")) {
+    return langs ? `You may change only your languages: ${langs}` : "You have no languages assigned; ask an administrator";
+  }
+  if (has(p, "reviewer") && !has(p, "author") && !has(p, "editor") && !has(p, "super_admin")) {
+    return "Reviewers publish entries; they don't change them";
+  }
+  if (has(p, "author") && has(p, "translator")) return "You may only change your own entries, or entries in your languages";
+  if (has(p, "author")) return "You may only change your own entries";
+  if (has(p, "editor") && langs) return `You may change only your languages: ${langs}`;
+  return "You may not change this entry";
 }
 
 /* ---------------------------------------------------------------- editing an entry */
@@ -164,6 +174,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
   // Translations (chunk 07): a pending "Fill in from another locale", its source's trees shown
   // read-only until Save, and the Publish / Unpublish Multiple Locales dialogs.
   const { name, defaultCode } = useLocales();
+  const person = usePerson();
   const [fill, setFill] = useState<PendingFill | null>(null);
   const [fillOpen, setFillOpen] = useState(false);
   const [bulk, setBulk] = useState<"publish" | "unpublish" | null>(null);
@@ -339,14 +350,22 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
   /* ---------- draft & publish (agents/chunks/06-draft-publish/notes/web.md) ---------- */
   const status = String(row("status") ?? "");
   const hasPublished = status === "published" || status === "modified";
-  const canPublish = mayPublish();
+  // Chunk 09: what this person may do with this record, from the server (record_actions). While
+  // it loads nothing is hidden and the form stays editable; the server decides every write.
+  const acts = useRecordActionsOf(t.key, String(model.id));
+  const may = (a: RecordAction) => acts === null || acts.includes(a);
+  const canPublish = may("publish_entries");
+  const canEdit = may("save_entry");
+  const readOnlyWhy = !canEdit && !deleted ? readOnlyReason(person, name) : null;
   const localeArg = t.localized ? { locale } : {};
   // Publish: Draft tab, a role that may publish, and something to publish (a draft, changes, or
   // an unsaved form, which Save writes first).
-  const publishState: PublishState | undefined = t.draftAndPublish ? {
+  // Hidden when none of this person's roles may publish it (chunk 09); disabled for the record's
+  // state, as 06 built it.
+  const publishState: PublishState | undefined = t.draftAndPublish && canPublish ? {
     busy: publishing,
-    disabled: deleted || tab !== "draft" || !canPublish || (!dirty && status === "published"),
-    reason: !canPublish ? "Only editors can publish" : tab !== "draft" ? "Switch to the draft to publish" : !dirty && status === "published" ? "Already published" : undefined,
+    disabled: deleted || tab !== "draft" || (!dirty && status === "published"),
+    reason: tab !== "draft" ? "Switch to the draft to publish" : !dirty && status === "published" ? "Already published" : undefined,
     onPublish: () => { void publish(); },
   } : undefined;
 
@@ -446,7 +465,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
         onChange={(v) => set(rule.name, v)}
         error={errors[rule.name]}
         notice={notice}
-        disabled={deleted}
+        disabled={deleted || !canEdit}
         uid={rule.kind === "uid" ? {
           loadedValue: (base.values[rule.name] as string | null) ?? null,
           regenerate: async () => {
@@ -498,7 +517,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
               </button>
             </Tip>
           )}
-          {t.localized && !deleted && tab === "draft" && (
+          {t.localized && !deleted && tab === "draft" && canEdit && (
             <FillButton disabled={others.length === 0} onClick={() => setFillOpen(true)} />
           )}
           {t.localized && (
@@ -514,13 +533,15 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
             t={t}
             locale={locale}
             localeName={name(locale)}
-            onMarkTranslated={t.localized && locale !== defaultCode && !deleted ? () => { void markTranslated(); } : undefined}
-            onDuplicate={() => leave(() => { void duplicate(); })}
+            onMarkTranslated={t.localized && locale !== defaultCode && !deleted && canEdit ? () => { void markTranslated(); } : undefined}
+            onDuplicate={may("clone_entry") ? () => leave(() => { void duplicate(); }) : undefined}
             onCopyId={() => { void navigator.clipboard?.writeText(documentId); showToast("Copied document ID"); }}
-            onDelete={(allLocales) => setDeleting({ documentIds: [documentId], allLocales, title })}
-            publish={t.draftAndPublish && !deleted ? {
+            onDelete={may("delete_entries") ? (allLocales) => setDeleting({ documentIds: [documentId], allLocales, title }) : undefined}
+            publish={t.draftAndPublish && !deleted && (canPublish || may("discard_draft")) ? {
               canUnpublish: canPublish && hasPublished,
-              canDiscard: status === "modified",
+              showUnpublish: canPublish,
+              canDiscard: status === "modified" && may("discard_draft"),
+              showDiscard: may("discard_draft"),
               onUnpublish: () => { if (status === "modified") { setDialogError(null); setDialog("unpublish"); } else void unpublish(false); },
               onDiscard: () => { setDialogError(null); setDialog("discard"); },
             } : undefined}
@@ -538,23 +559,28 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
         </div>
       )}
       {rulesError && <p role="alert" className="mt-4 text-red-700">{rulesError}</p>}
+      {readOnlyWhy && (
+        <p role="status" className="mt-4 flex items-center gap-2 rounded border border-neutral-200 bg-neutral-100 px-4 py-2 text-neutral-800">
+          <Lock size={14} className="shrink-0 text-neutral-500" /> {readOnlyWhy}
+        </p>
+      )}
 
       <div className="mt-6 grid gap-6 @5xl:grid-cols-[minmax(0,1fr)_17rem]">
         <div className="grid content-start gap-4 @xl:grid-cols-2 @5xl:sticky @5xl:top-4 @5xl:order-2 @5xl:grid-cols-1 @5xl:self-start">
-          <EntryPanel draftAndPublish={t.draftAndPublish} canSave={dirty && tab === "draft"} saving={busy} onSave={() => { void save(); }} publish={publishState}>
-            {t.draftAndPublish && t.localized && !deleted && (
+          <EntryPanel draftAndPublish={t.draftAndPublish} canSave={dirty && tab === "draft" && canEdit} saving={busy} onSave={() => { void save(); }} publish={publishState}>
+            {t.draftAndPublish && t.localized && !deleted && canPublish && (
               <div className="mt-2 flex flex-col gap-2 border-t border-neutral-150 pt-2">
-                <Tip label={!canPublish ? "Only editors can publish" : tab !== "draft" ? "Switch to the draft" : "Publish several locales of this entry at once"}>
+                <Tip label={tab !== "draft" ? "Switch to the draft" : "Publish several locales of this entry at once"}>
                   <span>
-                    <button type="button" disabled={!canPublish || tab !== "draft"} onClick={() => setBulk("publish")}
+                    <button type="button" disabled={tab !== "draft"} onClick={() => setBulk("publish")}
                       className="flex w-full items-center justify-center gap-2 rounded border border-neutral-200 bg-neutral-0 px-4 py-2 font-semibold text-neutral-800 hover:border-neutral-500 disabled:cursor-not-allowed disabled:opacity-50">
                       <ListChecks size={14} /> Publish Multiple Locales
                     </button>
                   </span>
                 </Tip>
-                <Tip label={!canPublish ? "Only editors can unpublish" : tab !== "draft" ? "Switch to the draft" : "Unpublish several locales of this entry at once"}>
+                <Tip label={tab !== "draft" ? "Switch to the draft" : "Unpublish several locales of this entry at once"}>
                   <span>
-                    <button type="button" disabled={!canPublish || tab !== "draft"} onClick={() => setBulk("unpublish")}
+                    <button type="button" disabled={tab !== "draft"} onClick={() => setBulk("unpublish")}
                       className="flex w-full items-center justify-center gap-2 rounded border border-red-200 bg-neutral-0 px-4 py-2 font-semibold text-red-600 hover:border-red-500 disabled:cursor-not-allowed disabled:opacity-50">
                       <EyeOff size={14} /> Unpublish Multiple Locales
                     </button>
@@ -583,7 +609,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
             {!rules ? <EditSkeleton /> : tab === "published" && hasPublished ? (
               <PublishedVersion t={t} documentId={documentId} locale={locale} rules={rules} />
             ) : (
-              <ComponentsProvider draft={draft} readOnly={deleted}>
+              <ComponentsProvider draft={draft} readOnly={deleted || !canEdit}>
                 <FormGrid t={t} rules={rules} render={renderField} />
               </ComponentsProvider>
             )}
@@ -636,7 +662,11 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
   );
 });
 
-type MenuPublish = { canUnpublish: boolean; canDiscard: boolean; onUnpublish: () => void; onDiscard: () => void };
+type MenuPublish = {
+  canUnpublish: boolean; canDiscard: boolean; onUnpublish: () => void; onDiscard: () => void;
+  /** Chunk 09: hidden when none of the person's roles may (disabled is for the record's state). */
+  showUnpublish: boolean; showDiscard: boolean;
+};
 
 /**
  * The locale switcher with each locale's status, and an "Outdated" mark on translations whose
@@ -662,7 +692,7 @@ function HeaderMenu({
   t, locale, localeName, onMarkTranslated, onDuplicate, onCopyId, onDelete, publish,
 }: {
   t: ContentType; locale: string; localeName: string; onMarkTranslated?: () => void;
-  onDuplicate: () => void; onCopyId: () => void; onDelete: (all: boolean) => void;
+  onDuplicate?: () => void; onCopyId: () => void; onDelete?: (all: boolean) => void;
   publish?: MenuPublish;
 }) {
   const item = "flex cursor-pointer items-center gap-2 px-3 py-1.5 data-[highlighted]:bg-primary-100 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40";
@@ -672,10 +702,10 @@ function HeaderMenu({
         if (d.value === "mark") onMarkTranslated?.();
         else if (d.value === "unpublish") publish?.onUnpublish();
         else if (d.value === "discard") publish?.onDiscard();
-        else if (d.value === "duplicate") onDuplicate();
+        else if (d.value === "duplicate") onDuplicate?.();
         else if (d.value === "copy") onCopyId();
-        else if (d.value === "delete-locale") onDelete(false);
-        else if (d.value === "delete-all") onDelete(true);
+        else if (d.value === "delete-locale") onDelete?.(false);
+        else if (d.value === "delete-all") onDelete?.(true);
       }}
     >
       <Menu.Trigger aria-label="More actions" className="flex h-8 w-8 items-center justify-center rounded border border-neutral-200 bg-neutral-0 text-neutral-600 hover:border-neutral-500">
@@ -686,8 +716,8 @@ function HeaderMenu({
           <Menu.Content className="z-50 min-w-60 rounded border border-neutral-150 bg-neutral-0 py-1 shadow-lg outline-none">
             {publish && (
               <>
-                <Menu.Item value="unpublish" disabled={!publish.canUnpublish} className={`${item} text-red-600`}><EyeOff size={14} /> Unpublish</Menu.Item>
-                <Menu.Item value="discard" disabled={!publish.canDiscard} className={`${item} text-red-600`}><Undo2 size={14} /> Discard changes</Menu.Item>
+                {publish.showUnpublish && <Menu.Item value="unpublish" disabled={!publish.canUnpublish} className={`${item} text-red-600`}><EyeOff size={14} /> Unpublish</Menu.Item>}
+                {publish.showDiscard && <Menu.Item value="discard" disabled={!publish.canDiscard} className={`${item} text-red-600`}><Undo2 size={14} /> Discard changes</Menu.Item>}
                 <Menu.Separator className="my-1 border-neutral-150" />
               </>
             )}
@@ -697,10 +727,10 @@ function HeaderMenu({
                 <Menu.Separator className="my-1 border-neutral-150" />
               </>
             )}
-            {t.kind === "collection" && <Menu.Item value="duplicate" className={item}><Copy size={14} /> Duplicate</Menu.Item>}
+            {t.kind === "collection" && onDuplicate && <Menu.Item value="duplicate" className={item}><Copy size={14} /> Duplicate</Menu.Item>}
             <Menu.Item value="copy" className={item}><Copy size={14} /> Copy document ID</Menu.Item>
-            <Menu.Separator className="my-1 border-neutral-150" />
-            {t.localized ? (
+            {onDelete && <Menu.Separator className="my-1 border-neutral-150" />}
+            {!onDelete ? null : t.localized ? (
               <>
                 <Menu.Item value="delete-locale" className={`${item} text-red-600`}><Trash2 size={14} /> Delete entry ({localeName})</Menu.Item>
                 <Menu.Item value="delete-all" className={`${item} text-red-600`}><Trash2 size={14} /> Delete entry (all locales)</Menu.Item>

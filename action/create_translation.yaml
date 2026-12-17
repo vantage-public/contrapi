@@ -11,6 +11,9 @@
 kind: script
 label: Create locale
 icon: Earth
+# Who may translate this record (chunk 09, the API's `$actions`; the target language is checked
+# in the body): Super Admin, Editor, an Author on their own entry, a Translator with languages.
+when: 'session.roles.contains("super_admin") || session.roles.contains("editor") || (session.roles.contains("author") && row.created_by_id == session.user_id) || (session.roles.contains("translator") && session.locales.len() > 0)'
 atomic: true
 params:
   type: { type: string, label: Content type }
@@ -25,8 +28,10 @@ returns:
   source_changed: { type: bool }
 body: |
   import "content" as content;
+  // Who (chunk 09): Super Admin, Editor (within their languages), a Translator in theirs, and
+  // an Author for their own entries (a version of the document they created).
   let desktop = session.is_desktop();
-  if !desktop && !["super_admin", "editor", "author"].contains(session.role) {
+  if !desktop && !content::may_create(session) && !content::has(session, "translator") {
     fail("You may not create entries");
   }
   let t = args.type;
@@ -45,6 +50,11 @@ body: |
   }
   let doc = args.document_id;
   if doc == () || table(t).where("document_id", doc).count() == 0 { fail("The entry to translate no longer exists"); }
+  // Only as an author (not an editor or translator of this language): their own entries.
+  if !desktop && !content::may_write_any(session, locale)
+      && !content::created_by(table(t).where("document_id", doc).list(), session.user_id) {
+    fail("You may only translate your own entries");
+  }
   if table(t).where("document_id", doc).where("locale", locale).count() > 0 {
     fail("This entry already exists in " + content::locale_name(h, locale));
   }

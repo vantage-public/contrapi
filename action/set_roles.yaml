@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop only: set a person's roles and languages (admin_user_role, admin_user_locale) to
+# exactly these, then end every session of theirs when anything changed: a right taken away
+# stops at once, and they sign in again with the new set (chunk 09). Not in the API.
+# Called from Admin users › "Roles and languages":
+#   let f = actions.roles_form(row); actions.set_roles(#{ person: row.id, roles: f.roles, locales: f.locales })
+# `roles`: the codes, comma-joined (a checklist of choices) or a list; `locales`: a list of codes.
+# Spec: agents/chunks/09-editorial-roles/notes/user-admin.md ("A change reaching live sessions")
+kind: script
+label: Set roles and languages
+icon: ShieldCheck
+params:
+  person: { type: string, label: Person }
+  roles: { type: string, required: false, label: Roles }
+  locales: { type: array, required: false, label: Languages }
+returns:
+  changed: { type: bool }
+  sessions_ended: { type: bool }
+body: |
+  if !session.is_desktop() { fail("Roles and languages are managed on the desktop"); }
+  let person = args.person;
+  if person == () || table("admin_user").get(person) == () { fail("This person no longer exists"); }
+  let known = ["super_admin", "editor", "author", "reviewer", "translator"];
+  let wanted = [];
+  let r = if args.roles == () { "" } else { args.roles.to_string() };
+  for c in r.split(",") {
+    c.trim();
+    if c == "" { continue; }
+    if !known.contains(c) { fail(`Unknown role ${c}`); }
+    if !wanted.contains(c) { wanted.push(c); }
+  }
+  let langs = if args.locales == () { [] } else { args.locales };
+  for l in langs {
+    if table("locale").get(l) == () { fail(`Unknown locale ${l}`); }
+  }
+  let roles = table("admin_user").where("id", person).ref("roles");
+  let languages = table("admin_user").where("id", person).ref("languages");
+  let drop_roles = roles.list().filter(|x| !wanted.contains(x.role)).map(|x| x.id);
+  let have = roles.list().map(|x| x.role);
+  let add_roles = wanted.filter(|c| !have.contains(c));
+  let drop_langs = languages.list().filter(|x| !langs.contains(x.locale_code)).map(|x| x.id);
+  let had = languages.list().map(|x| x.locale_code);
+  let add_langs = langs.filter(|l| !had.contains(l));
+  let changed = drop_roles.len() + add_roles.len() + drop_langs.len() + add_langs.len() > 0;
+  // The link rows land together; the sessions end after (end_all can't be rolled back).
+  atomic {
+    for id in drop_roles { roles.delete(id); }
+    for c in add_roles { roles.insert(#{ role: c }); }
+    for id in drop_langs { languages.delete(id); }
+    for l in add_langs { languages.insert(#{ locale_code: l }); }
+  }
+  if changed { session.end_all(person); }
+  #{ changed: changed, sessions_ended: changed }

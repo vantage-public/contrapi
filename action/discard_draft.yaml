@@ -9,6 +9,9 @@
 kind: script
 label: Discard changes
 icon: Undo2
+# Who may change this record (chunk 09, the API's `$actions`; the editorial rule holds): Super
+# Admin; Editor within their languages; an Author on their own; a Translator in theirs.
+when: 'session.roles.contains("super_admin") || (session.roles.contains("editor") && (row.locale == () || session.locales.len() == 0 || session.locales.contains(row.locale))) || (session.roles.contains("author") && row.created_by_id == session.user_id) || (session.roles.contains("translator") && row.locale != () && session.locales.contains(row.locale))'
 atomic: true
 params:
   type: { type: string, label: Content type }
@@ -18,10 +21,10 @@ returns:
   components: { type: int }
 body: |
   import "content" as content;
+  // Who (chunk 09): anyone who may write in the language (Super Admin, Editor, Author, a
+  // Translator in theirs); reviewers change nothing. Whose entry is the editorial rule's: an
+  // author doesn't see another's draft, and the rule refuses a write outside the person's rights.
   let desktop = session.is_desktop();
-  if !desktop && !["super_admin", "editor", "author"].contains(session.role) {
-    fail("You may only change your own entries");
-  }
   let t = args.type;
   if !content::is_type(t) { fail("Unknown content type"); }
   if !content::has_draft_and_publish(t) { fail(content::type_name(t) + " has no draft & publish"); }
@@ -32,12 +35,12 @@ body: |
   }
   let h = #{};
   for k in content::walk_tables() { h[k] = table(k); }
+  if !desktop && !content::may_write_locale(session, locale) {
+    fail(if locale == () { "You may not change entries" } else { "You may not change entries in " + content::locale_name(h, locale) });
+  }
   let draft = content::draft_row(h[t], t, args.document_id, locale);
   if draft == () { fail("This entry no longer exists"); }
   let pub = content::published_row(h[t], t, args.document_id, locale);
   if pub == () { fail("Nothing to discard: this entry has never been published"); }
-  if !desktop && !content::may_change(session.role, session.user_id, [draft]) {
-    fail("You may only change your own entries");
-  }
   let user_id = if desktop { () } else { session.user_id };
   #{ components: content::restore_draft(h, t, draft, pub, user_id) }

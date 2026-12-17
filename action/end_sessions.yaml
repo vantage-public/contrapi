@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop only: sign a person out everywhere (every web session of theirs ends at once).
+# Admin users › "Sign out everywhere". Not in the API. Chunk 09, user-admin.md.
+kind: script
+label: Sign out everywhere
+icon: LogOut
+params:
+  person: { type: string, label: Person }
+body: |
+  if !session.is_desktop() { fail("Only the desktop signs people out"); }
+  if args.person == () { fail("Pick a person"); }
+  session.end_all(args.person);
+  toast("Signed out everywhere", "success");
+  #{ ended: true }

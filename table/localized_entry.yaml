@@ -17,3 +17,4 @@ columns:
   published_at: { type: timestamp, label: Published }
   updated_at: { type: timestamp, label: Updated }
   label: { type: string, flags: [title], label: Title }
+  created_by_id: { type: string, label: Created by }

@@ -12,6 +12,10 @@ columns:
   # The entry row this belongs to, stamped on insert and never changed (chunk 06 status.md).
   entry_type: { type: string, label: Entry type }
   entry_id: { type: int, label: Entry }
+  # The entry's creator and locale (chunk 09), stamped on insert with entry_type / entry_id and
+  # never changed: the editorial rule (datasource/contrapi.yaml) guards the row by them.
+  created_by_id: { type: string, label: Created by }
+  locale: { type: string, label: Locale }
 references:
   left_navbar_items: { table: link, kind: has_many, foreign_key: navbar_left_navbar_items_id }
   right_navbar_items: { table: link, kind: has_many, foreign_key: navbar_right_navbar_items_id }

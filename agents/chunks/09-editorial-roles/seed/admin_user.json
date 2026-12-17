@@ -1,0 +1,8 @@
+[
+  { "id": "usr_tester", "name": "Tester Testing", "email": "admin@contrapi.local", "active": true },
+  { "id": "usr_editor", "name": "Edna Editor", "email": "editor@contrapi.local", "active": true },
+  { "id": "usr_author", "name": "Arthur Author", "email": "author@contrapi.local", "active": true },
+  { "id": "usr_reviewer", "name": "Rita Reviewer", "email": "reviewer@contrapi.local", "active": true },
+  { "id": "usr_translator_fr", "name": "Fran Translator", "email": "translator-fr@contrapi.local", "active": true },
+  { "id": "usr_writer_fr", "name": "Theo Writer", "email": "writer-fr@contrapi.local", "active": true }
+]

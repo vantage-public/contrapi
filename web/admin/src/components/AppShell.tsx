@@ -1,6 +1,6 @@
 import { Tooltip } from "@ark-ui/react/tooltip";
 import { Portal } from "@ark-ui/react/portal";
-import { FileText, Image, LogOut, PenLine, Search, type LucideIcon } from "lucide-react";
+import { FileText, House, Image, LogOut, PenLine, Search, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink, Outlet } from "react-router";
 import { useConnection } from "@vantage-ui/client/react";
@@ -8,9 +8,11 @@ import { useDb, setToken } from "../db";
 import { CommandPalette, openPalette } from "./CommandPalette";
 import { Toaster } from "./Toaster";
 
-type RailItem = { to: string; label: string; icon: LucideIcon; disabled?: boolean };
+type RailItem = { to: string; label: string; icon: LucideIcon; disabled?: boolean; end?: boolean };
 
 const RAIL: RailItem[] = [
+  // Home first, Strapi's place (chunk 09: each person's worklists).
+  { to: "/", label: "Home", icon: House, end: true },
   { to: "/content-manager", label: "Content Manager", icon: PenLine },
   { to: "/media", label: "Media Library (coming)", icon: Image, disabled: true },
 ];
@@ -85,6 +87,7 @@ function RailLink({ item }: { item: RailItem }) {
       ) : (
         <NavLink
           to={item.to}
+          end={item.end}
           aria-label={item.label}
           className={({ isActive }) =>
             `${base} ${isActive ? "bg-primary-100 text-primary-600" : "text-neutral-500 hover:bg-neutral-100"}`

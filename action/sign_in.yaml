@@ -1,5 +1,9 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# Web admin sign-in: email + password against admin_user. Returns the session token.
+# Web admin sign-in: email + password against admin_user. Returns the session token, the
+# person's name, and their roles and languages (chunk 09: copied into the session's two list
+# fields; the web uses them for navigation only, the server decides every right).
+# A person with no role may sign in: the web shows them the "no role yet" state.
+# Spec: agents/chunks/09-editorial-roles/notes/user-admin.md ("Sign-in")
 kind: script
 rate_limit: { per_second: 2, burst: 5 }
 params:
@@ -7,15 +11,20 @@ params:
   password: { type: string }
 returns:
   token: { type: string }
+  id: { type: string }
   name: { type: string }
-  role: { type: string }
+  roles: { type: array }
+  locales: { type: array }
 body: |
   let id = session.check_password(#{ email: args.email }, args.password, "password_hash");
   if id == () { fail("Wrong email or password"); }
   let person = session.identity(id);
   if !person.active { fail("This account is switched off"); }
+  let roles = table("admin_user_role").where("user_id", id).list().map(|r| r.role);
+  let locales = table("admin_user_locale").where("user_id", id).list().map(|r| r.locale_code);
   let token = session.create(id, #{
     user_name: person.name,
-    role: person.role,
+    roles: roles,
+    locales: locales,
   });
-  #{ token: token, name: person.name, role: person.role }
+  #{ token: token, id: id, name: person.name, roles: roles, locales: locales }

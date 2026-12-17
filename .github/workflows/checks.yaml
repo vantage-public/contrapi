@@ -177,16 +177,13 @@ jobs:
           done
 
       # The seed has no passwords (they are set from the desktop, which hashes them with argon2id
-      # through session.set_password). A throwaway admin and author get the same kind of hash here.
-      - name: A CI admin and author with this run's password
+      # through session.set_password). Throwaway people get the same kind of hash here, one per
+      # role (chunk 09: ci-admin, ci-author, ci-editor, ci-reviewer, ci-translator (fr),
+      # ci-writer (author + translator fr) and ci-norole @contrapi.invalid, tests/probe_people.sql).
+      - name: CI people, one per role, with this run's password
         run: |
           hash="$(node tests/hash_password.mjs)"
-          docker exec -i postgres psql -U postgres -d contrapi -q -v ON_ERROR_STOP=1 \
-            -v email="$CI_ADMIN_EMAIL" -v author="$CI_AUTHOR_EMAIL" -v hash="$hash" <<'SQL'
-          INSERT INTO admin_user (name, email, role, active, password_hash)
-          VALUES ('CI Admin', :'email', 'super_admin', true, :'hash'),
-                 ('CI Author', :'author', 'author', true, :'hash');
-          SQL
+          docker exec -i postgres psql -U postgres -d contrapi -q -v ON_ERROR_STOP=1 -v hash="$hash" < tests/probe_people.sql
 
       # The project's Dockerfile: builds web/admin and puts it on vantage-server with the project,
       # the same image publish.yaml pushes on merge.

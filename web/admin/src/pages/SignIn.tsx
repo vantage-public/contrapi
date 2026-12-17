@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { FileText } from "lucide-react";
-import { useDb, setRole, setToken } from "../db";
+import { useDb, setToken } from "../db";
 
 /** The web admin's sign-in: runs the project's `sign_in` action, keeps the token, reconnects. */
 export function SignIn({ notice }: { notice?: string }) {
@@ -29,7 +29,7 @@ export function SignIn({ notice }: { notice?: string }) {
         return;
       }
       setToken(token);
-      setRole((outcome.value as { role?: string } | undefined)?.role ?? null);
+      // The roles and languages come back from the server's `me` once connected (person.tsx).
       const conn = await db.reconnect();
       if (conn.halted) setError(conn.error ?? "Sign-in refused");
     } finally {

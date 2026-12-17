@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop: the dialog behind Admin users › "Roles and languages". Called with the person's row
+# (prefills their current roles and languages); its answer goes to set_roles.
+# Spec: agents/chunks/09-editorial-roles/notes/user-admin.md
+kind: form
+dialog:
+  title: "Roles and languages of ${row.name}"
+  description: "Rights add up across roles. Languages limit translators always, and editors and reviewers when any are ticked. Saving signs this person out everywhere; they sign in again with the new set."
+  confirm_label: Save and sign out
+  size: md
+form:
+  fields:
+    - name: roles
+      type: string
+      label: Roles
+      widget: checklist
+      choices: [super_admin, editor, author, reviewer, translator]
+      default: "${row.role_list}"
+      required: false
+    - name: locales
+      label: Languages
+      widget: checklist
+      references: locale
+      default: "${row.locale_list}"
+      required: false

@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The languages of each admin person (chunk 09): what a translator writes and publishes, and
+# what an editor or reviewer is limited to when they have any. A link table: the id is
+# `<user_id>:<locale_code>`, computed. `locale_code`, not `locale`, so contrapi's editorial rule
+# never guards it. Managed on the desktop (Admin users › Languages); the sign-in copies them
+# into the session's `locales` list, and a change ends that person's sessions.
+# Spec: agents/chunks/09-editorial-roles/notes/locale-rights.md, user-admin.md
+datasource: people
+title: Language
+deny: { actions: [delete_all] }
+columns:
+  id: { type: string, flags: [id], expr: 'sql::concat([sql::ident("user_id"), ":", sql::ident("locale_code")])' }
+  user_id: { type: string, flags: [mandatory], label: Person, references: admin_user }
+  locale_code: { type: string, flags: [title, mandatory], label: Language, references: { table: locale, kind: has_one, name: language } }
+# No web session reads or changes anyone's languages (people are managed on the desktop, whose
+# full access lifts this). Only the sign-in reads them, to copy them into the session.
+invariants:
+  user_id:
+    script: |
+      table.where("user_id", "-");
+      table.before_save(|record, stored| throw "Languages are managed by an administrator");
+      table.before_delete(|id, row| throw "Languages are managed by an administrator");
+    exceptions:
+      # sign_in copies the languages of the person whose password it just checked
+      - { type: action, name: sign_in }
+# The code must be a configured locale (the `locale` table, on contrapi: a hook may read it).
+hook:
+  validate: |
+    import "content" as content;
+    let h = #{ locale: table("locale") };
+    if !content::is_locale(h, record.locale_code) { throw content::unknown_locale(record.locale_code); }

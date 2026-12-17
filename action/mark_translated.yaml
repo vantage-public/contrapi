@@ -25,11 +25,13 @@ body: |
   h.translation = table("translation");
   let s = content::translation_check(h, t, args.document_id, args.locale, args.from_locale);
   if s.error != () { fail(s.error); }
-  if !desktop && !content::may_change(session.role, session.user_id, [s.target]) {
-    fail("You may only change your own entries");
-  }
+  // Who (chunk 09): anyone who may write in the language; an author only on their own version
+  // (the translation record has no owner, so the rule can't tell: checked here).
   if !desktop && !content::may_write_locale(session, args.locale) {
     fail("You may not change entries in " + content::locale_name(h, args.locale));
+  }
+  if !desktop && !content::may_write_any(session, args.locale) && s.target.created_by_id != session.user_id {
+    fail("You may only change your own entries");
   }
   let at = now();
   let key = content::translation_id(t, args.document_id, args.locale);

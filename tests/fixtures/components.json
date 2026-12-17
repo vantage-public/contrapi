@@ -78,7 +78,9 @@
       "position": 1,
       "meta_title": "LaunchPad",
       "meta_description": "Deliver your content into orbit with the LaunchPad content platform.",
-      "updated_at": "2026-01-02T09:00:00Z"
+      "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_author0001",
+      "locale": "en"
     },
     {
       "id": "seo_t_02",
@@ -86,7 +88,9 @@
       "position": 1,
       "meta_title": "LaunchPad",
       "meta_description": "Deliver your content into orbit with the LaunchPad content platform.",
-      "updated_at": "2026-01-02T09:00:00Z"
+      "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_author0001",
+      "locale": "en"
     },
     {
       "id": "seo_t_03",
@@ -94,12 +98,14 @@
       "position": 1,
       "meta_title": "LaunchPad Blog",
       "meta_description": "Tips, trends and case studies on content management and delivery.",
-      "updated_at": "2026-01-02T09:00:00Z"
+      "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_editor0001",
+      "locale": "en"
     }
   ],
   "navbar": [
-    { "id": "nav_t_01", "global_id": 1, "position": 1, "updated_at": "2026-01-02T09:00:00Z" },
-    { "id": "nav_t_02", "global_id": 2, "position": 1, "updated_at": "2026-01-02T09:00:00Z" }
+    { "id": "nav_t_01", "global_id": 1, "position": 1, "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_author0001", "locale": "en" },
+    { "id": "nav_t_02", "global_id": 2, "position": 1, "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_author0001", "locale": "en" }
   ],
   "footer": [
     {
@@ -108,28 +114,30 @@
       "position": 1,
       "description": "Deliver content into orbit.",
       "copyright": "© 2026 LaunchPad",
-      "updated_at": "2026-01-02T09:00:00Z"
+      "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_author0001",
+      "locale": "en"
     }
   ],
   "link": [
-    { "id": "link_t_01", "navbar_left_navbar_items_id": "nav_t_01", "position": 1, "text": "Pricing", "url": "/pricing", "updated_at": "2026-01-02T09:00:00Z" },
-    { "id": "link_t_02", "navbar_left_navbar_items_id": "nav_t_01", "position": 2, "text": "Blog", "url": "/blog", "updated_at": "2026-01-02T09:00:00Z" },
-    { "id": "link_t_03", "navbar_right_navbar_items_id": "nav_t_01", "position": 1, "text": "Login", "url": "/login", "updated_at": "2026-01-02T09:00:00Z" },
-    { "id": "link_t_04", "navbar_left_navbar_items_id": "nav_t_02", "position": 1, "text": "Pricing", "url": "/pricing", "updated_at": "2026-01-02T09:00:00Z" },
-    { "id": "link_t_05", "footer_internal_links_id": "foot_t_01", "position": 1, "text": "Products", "url": "/products", "updated_at": "2026-01-02T09:00:00Z" }
+    { "id": "link_t_01", "navbar_left_navbar_items_id": "nav_t_01", "position": 1, "text": "Pricing", "url": "/pricing", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_author0001", "locale": "en" },
+    { "id": "link_t_02", "navbar_left_navbar_items_id": "nav_t_01", "position": 2, "text": "Blog", "url": "/blog", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_author0001", "locale": "en" },
+    { "id": "link_t_03", "navbar_right_navbar_items_id": "nav_t_01", "position": 1, "text": "Login", "url": "/login", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_author0001", "locale": "en" },
+    { "id": "link_t_04", "navbar_left_navbar_items_id": "nav_t_02", "position": 1, "text": "Pricing", "url": "/pricing", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_author0001", "locale": "en" },
+    { "id": "link_t_05", "footer_internal_links_id": "foot_t_01", "position": 1, "text": "Products", "url": "/products", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_author0001", "locale": "en" }
   ],
   "button": [
-    { "id": "btn_t_01", "plan_id": 1, "position": 1, "text": "Buy now", "url": "/checkout", "variant": "primary", "updated_at": "2026-01-02T09:00:00Z" },
-    { "id": "btn_t_02", "plan_id": 2, "position": 1, "text": "Buy now", "url": "/checkout", "variant": "primary", "updated_at": "2026-01-02T09:00:00Z" }
+    { "id": "btn_t_01", "plan_id": 1, "position": 1, "text": "Buy now", "url": "/checkout", "variant": "primary", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_editor0001", "locale": "en" },
+    { "id": "btn_t_02", "plan_id": 2, "position": 1, "text": "Buy now", "url": "/checkout", "variant": "primary", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_editor0001", "locale": "en" }
   ],
   "perk": [
-    { "id": "perk_t_01", "plan_perks_id": 1, "position": 1, "text": "Basic analytics", "updated_at": "2026-01-02T09:00:00Z" },
-    { "id": "perk_t_02", "plan_perks_id": 1, "position": 2, "text": "Standard delivery", "updated_at": "2026-01-02T09:00:00Z" },
-    { "id": "perk_t_03", "plan_perks_id": 1, "position": 3, "text": "Mission control", "updated_at": "2026-01-02T09:00:00Z" },
-    { "id": "perk_t_04", "plan_additional_perks_id": 1, "position": 1, "text": "Email support", "updated_at": "2026-01-02T09:00:00Z" },
-    { "id": "perk_t_05", "plan_perks_id": 2, "position": 1, "text": "Basic analytics", "updated_at": "2026-01-02T09:00:00Z" }
+    { "id": "perk_t_01", "plan_perks_id": 1, "position": 1, "text": "Basic analytics", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_editor0001", "locale": "en" },
+    { "id": "perk_t_02", "plan_perks_id": 1, "position": 2, "text": "Standard delivery", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_editor0001", "locale": "en" },
+    { "id": "perk_t_03", "plan_perks_id": 1, "position": 3, "text": "Mission control", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_editor0001", "locale": "en" },
+    { "id": "perk_t_04", "plan_additional_perks_id": 1, "position": 1, "text": "Email support", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_editor0001", "locale": "en" },
+    { "id": "perk_t_05", "plan_perks_id": 2, "position": 1, "text": "Basic analytics", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_editor0001", "locale": "en" }
   ],
   "person": [
-    { "id": "person_t_01", "testimonial_id": 1, "position": 1, "firstname": "Jane", "lastname": "Doe", "job": "Content Manager", "updated_at": "2026-01-02T09:00:00Z" }
+    { "id": "person_t_01", "testimonial_id": 1, "position": 1, "firstname": "Jane", "lastname": "Doe", "job": "Content Manager", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_author0001", "locale": "en" }
   ]
 }

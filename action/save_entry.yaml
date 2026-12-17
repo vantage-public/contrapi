@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# A marker (chunk 09, Q10): saving is a patch of the record's writable fields, not an action, so
+# nothing else puts "may edit" in a record's `$actions`. This entry's `when:` is the editorial
+# rule's write test (datasource/contrapi.yaml), inline; the web shows the edit form read-only
+# without it. The rule refuses the patch regardless. Invoked per record it changes nothing.
+# Spec: agents/chunks/09-editorial-roles/notes/hiding-actions-and-403.md ("Edit")
+kind: script
+label: Save
+icon: Save
+when: 'session.roles.contains("super_admin") || (session.roles.contains("editor") && (row.locale == () || session.locales.len() == 0 || session.locales.contains(row.locale))) || (session.roles.contains("author") && row.created_by_id == session.user_id) || (session.roles.contains("translator") && row.locale != () && session.locales.contains(row.locale))'
+returns:
+  ok: { type: bool }
+body: |
+  #{ ok: true }

@@ -1,0 +1,18 @@
+# tests/access/admin_user_locale.yaml (chunk 09): the same cases as admin_user_role.yaml, on
+# languages. People are managed on the desktop only; the table's own rule (table/
+# admin_user_locale.yaml) lets no web session read or write it; sign_in is its one exception.
+app: admin
+table: admin_user_locale
+cases:
+  - name: a web person can't give themselves a language       # intended: refused
+    as: staff.translator
+    insert: { user_id: usr_translator_fr, locale_code: en }
+    expect: refused
+  - name: a web person can't take a language from someone     # intended: refused
+    as: "*"
+    record: { id: "usr_writer_fr:fr" }
+    delete: true
+    expect: refused
+  - name: what a web person reads of everyone's languages     # intended: nothing (0)
+    as: "*"
+    list: { count: 0 }
