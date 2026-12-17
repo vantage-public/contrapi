@@ -2,9 +2,13 @@
 # The edit view's Assignee picker and the list's Assignee filter (chunk 12): active people who
 # may open the entry (Q6: any role but a pure author reads every entry; an author only their
 # own), whose name contains `search` (any case), by name, at most 20. Each with role labels and
-# languages as the wireframe shows them ("Author, Translator (fr)"). Without an entry
-# (`document_id` empty: the list's filter) every active person with a role. Returns names and
-# role labels only; people aren't served as an entity (09).
+# languages as the wireframe shows them ("Author, Translator (fr)").
+# Who gets what (staff details aren't for everyone; people aren't served as an entity, 09):
+# - without an entry (`document_id` empty: the list's filter): every active person with a role,
+#   only to Super Admins, editors and reviewers (and the desktop); anyone else is refused;
+# - with an entry: the entry is read through the editorial rule (a pure author finds only their
+#   own), and the people are those who can open it. Ids, roles and languages only when the caller
+#   may assign on that entry (content::review_refusal(..., "assign") == ()); else names only.
 # Spec: agents/chunks/12-review-workflows/notes/entry-stage-and-assignee.md, lists-home-queue.md
 kind: script
 label: Assignee options
@@ -18,13 +22,26 @@ returns:
   people: { type: array }
 body: |
   import "content" as content;
+  let desktop = session.is_desktop();
   let draft = ();
+  let details = desktop;
   if args.document_id != () && args.document_id != "" {
     let t = args.type;
     if !content::is_type(t) { fail("Unknown content type"); }
     let locale = if content::is_localized(t) { args.locale } else { () };
     draft = content::draft_row(table(t), t, args.document_id, locale);
     if draft == () { fail("This entry no longer exists"); }
+    if !desktop {
+      let h = #{ locale: table("locale") };
+      for k in content::review_tables() { h[k] = table(k); }
+      let st = content::review_state(h, t, args.document_id, locale);
+      details = content::review_refusal(h, session, st, draft, locale, "assign") == ();
+    }
+  } else if !desktop {
+    if !(content::has(session, "super_admin") || content::has(session, "editor") || content::has(session, "reviewer")) {
+      fail("Name an entry to list who may be assigned to it");
+    }
+    details = true;
   }
   let roles = #{};
   for r in table("admin_user_role").list() {
@@ -60,7 +77,7 @@ body: |
       else if (r == "editor" || r == "reviewer") && lang_text != "" { names[r] + " (" + lang_text + ")" }
       else { names[r] }
     });
-    out.push(#{ id: p.id, name: n, roles: content::join_names(labels) });
+    out.push(if details { #{ id: p.id, name: n, roles: content::join_names(labels) } } else { #{ name: n } });
     if out.len() >= 20 { break; }
   }
   #{ people: out }

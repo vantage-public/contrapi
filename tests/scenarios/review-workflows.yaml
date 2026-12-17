@@ -115,6 +115,110 @@ scenarios:
           args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: fr, stage_id: 2 }
         fails: "An entry to move no longer exists"
 
+  # ---------------------------------------------------------------- held roles keep their own languages
+  # Ann as author + reviewer limited to French: the reviewer exception lifts the editorial rule,
+  # so she can read Ed's entries; the author right must not cover their language.
+  author-reviewer-fr-on-others-english:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author, reviewer], locales: [fr] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ed's English Launch (Ready to review) isn't hers to move, and nothing is written
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en, stage_id: 4 }
+        fails: "You may not change the review stage of entries in English (en)"
+        assert:
+          - launch_en_review.first().stage_id == 3
+          - launch_en_review.first().stage_changed_at == date("2026-01-20T09:00:00Z")
+          - launch_reviews.count() == 1
+      - step: nor to reassign
+        do:
+          action: assign_entry
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en, assignee_id: usr_reviewer0001 }
+        fails: "You may not change the review stage of entries in English (en)"
+        assert:
+          - launch_en_review.first().assignee_id == ()
+      - step: The panel offers her nothing on it
+        do:
+          action: review_options
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en }
+        assert:
+          - result.allowed_stage_ids == []
+          - result.hint == "You may not change the review stage of entries in English (en)"
+          - result.may_assign == false
+      - step: and the picker on it gives names only
+        do:
+          action: assignee_options
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en }
+        assert:
+          - result.people.len() > 0
+          - 'result.people.all(|p| p.id == () && p.roles == ())'
+      - step: French Launch is within her reviewer language, but only that right counts there (To do lets authors out, not reviewers)
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: fr, stage_id: 2 }
+        fails: 'You may not move entries out of "To do"'
+        assert:
+          - launch_reviews.count() == 1
+
+  author-reviewer-fr-on-own-english:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author, reviewer], locales: [fr] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Her own English Orbit is hers to move whatever her reviewer languages
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en, stage_id: 2 }
+        assert:
+          - orbit_en_review.first().stage_id == 2
+          - orbit_en_review.first().stage_changed_by_id == "usr_author0001"
+      - step: and to assign
+        do:
+          action: assign_entry
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en, assignee_id: usr_reviewer0001 }
+        assert:
+          - orbit_en_review.first().assignee_id == "usr_reviewer0001"
+
+  # ---------------------------------------------------------------- the staff list
+  assignee-options-for-an-author:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Without an entry an author gets no list of the staff
+        do:
+          action: assignee_options
+          args: { search: "" }
+        fails: "Name an entry to list who may be assigned to it"
+      - step: On her own Orbit she gets the people who can open it, with ids (she may assign)
+        do:
+          action: assignee_options
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en }
+        assert:
+          - 'result.people.map(|p| p.name).contains("Ann Author")'
+          - 'result.people.map(|p| p.name).contains("Rae Reviewer")'
+          - 'result.people.filter(|p| p.name == "Rae Reviewer")[0].id == "usr_reviewer0001"'
+          - 'result.people.filter(|p| p.name == "Fran Translator")[0].roles == "Translator (fr)"'
+          - '!result.people.map(|p| p.name).contains("Gina Gone")'
+          - 'result.people.all(|p| p.id != ())'
+      - step: Ed's Launch is hidden from her (the editorial rule)
+        do:
+          action: assignee_options
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en }
+        fails: "This entry no longer exists"
+
+  assignee-options-without-entry-for-staff:
+    session: { app: admin, user_id: usr_reviewer0001, user_name: Rae Reviewer, roles: [reviewer], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: A reviewer lists every active person with a role (the list's Assignee filter)
+        do:
+          action: assignee_options
+          args: { search: "" }
+        assert:
+          - 'result.people.map(|p| p.name).contains("Ann Author")'
+          - 'result.people.filter(|p| p.name == "Ann Author")[0].id == "usr_author0001"'
+          - '!result.people.map(|p| p.name).contains("Gina Gone")'
+
   # ---------------------------------------------------------------- reviewer: required stage to publish
   reviewer-reviews-and-publishes:
     session: { app: admin, user_id: usr_reviewer0001, user_name: Rae Reviewer, roles: [reviewer], locales: [] }

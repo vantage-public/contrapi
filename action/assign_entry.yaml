@@ -1,7 +1,8 @@
 # yaml-language-server: $schema=./action-schema-1.json
 # Set or clear the assignee of an entry (one document in one locale) in a review workflow
 # (chunk 12). Who may move the entry out of its current stage may reassign it (Strapi's rule),
-# within their languages; the desktop always. The assignee must exist, be switched on and be
+# within their languages (per held role; an author only on their own entry, checked here since
+# reviewers run it under the editorial rule's exception); the desktop always. The assignee must exist, be switched on and be
 # able to open the entry (Q6: any role but a pure author reads every entry; an author only
 # their own). An empty assignee_id clears it. The stage isn't touched; writes entry_review only.
 # Spec: agents/chunks/12-review-workflows/notes/entry-stage-and-assignee.md
@@ -31,7 +32,7 @@ body: |
   let draft = content::draft_row(table(t), t, args.document_id, locale);
   if draft == () { fail("An entry to assign no longer exists"); }
   if !desktop {
-    let refusal = content::review_refusal(h, session, st, locale, "assign");
+    let refusal = content::review_refusal(h, session, st, draft, locale, "assign");
     if refusal != () { fail(refusal); }
   }
   let who = if args.assignee_id == () || args.assignee_id == "" { () } else { args.assignee_id };

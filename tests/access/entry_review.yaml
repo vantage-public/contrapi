@@ -56,6 +56,18 @@ cases:
     as: staff.author
     insert: { id: "article:oqtq05m9iz4bryv5ryjf5wz2:en", type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en, stage_id: 2, created_by_id: usr_editor }
     expect: refused
+  # Arthur as author + French reviewer: the rule (no action exception) lets him write his own
+  # entry's row and nobody else's English one. move_stage / assign_entry, which lift the rule
+  # for reviewers, check the same in their body (scenarios author-reviewer-fr-on-*).
+  - name: an author who reviews French moves his own English entry's row
+    as: odd.author_reviewer_fr
+    record: { id: "article:p6khbwj0s2g1y8xgtl8rpsys:en" }
+    patch: { stage_id: 2 }
+    expect: allowed
+  - name: an author who reviews French can't start a row for someone else's English entry
+    as: odd.author_reviewer_fr
+    insert: { id: "article:oqtq05m9iz4bryv5ryjf5wz2:en", type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en, stage_id: 2, created_by_id: usr_editor }
+    expect: refused
   - name: a reviewer can't delete a review row
     as: staff.reviewer
     record: { id: "article:p6khbwj0s2g1y8xgtl8rpsys:en" }

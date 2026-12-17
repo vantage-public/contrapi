@@ -7,7 +7,7 @@
 // The admin to sign in as comes from the environment (CI_ADMIN_EMAIL, CI_ADMIN_PASSWORD), never
 // from the command line. --signed-out-only runs the checks that need no password (a local run
 // against the desktop's API); without it a missing password fails the probe.
-import { connect, abort, check, ok, refused, equal, done, rows } from "./probe.mjs";
+import { connect, abort, check, ok, refused, equal, done, rows, signOutAndCheck } from "./probe.mjs";
 
 const api = process.argv[2] ?? abort("usage: node tests/admin_probe.mjs <api-url> [--signed-out-only]");
 const signedOutOnly = process.argv.includes("--signed-out-only");
@@ -410,9 +410,9 @@ if (signedOutOnly) {
     await a.invoke("publish_entries", { type: "plan", document_ids: [starter?.document_id ?? "zz"], locale: "en" }), /You may not publish entries/);
   refused("unpublish_entries as an author (must be refused)",
     await a.invoke("unpublish_entries", { type: "plan", document_ids: [starter?.document_id ?? "zz"], locale: "en" }), /You may not unpublish entries/);
-  // Closed rather than signed out: sign_out ends the session and the server may close the
-  // socket before the run's last frame arrives (the CI admin's sign_out at the end is checked).
-  a.close();
+  // sign_out ends the session and the server may close the socket before the run's last frame
+  // arrives: a reply or that close both pass, and the token must then be refused.
+  await signOutAndCheck("sign_out the author", api, a, authorIn.result?.token);
   equal("Starter is still published after the refusals", (await plist("plans", [["document_id", "eq", starter?.document_id ?? "zz"], ["locale", "in", ["en"]]])).length, 2);
 
   const pubStamp = `zz-probe-${Date.now().toString(36)}`;
@@ -564,11 +564,7 @@ if (signedOutOnly) {
   refused("delete_entries on an entry that doesn't exist (must be refused, nothing deleted)",
     await s.invoke("delete_entries", { type: "article", document_ids: ["zz-nothing"], locale: "en" }), /no longer exist/);
 
-  ok("sign_out", await s.invoke("sign_out"));
-  s.close();
-  const after = await connect(api, token);
-  check("the token is refused after sign_out", after.hello.t !== "welcome" || after.hello.anonymous === true, JSON.stringify(after.hello));
-  after.close();
+  await signOutAndCheck("sign_out", api, s, token);
   done();
 }
 
@@ -658,6 +654,12 @@ async function rolesProbe(adminToken) {
   const ownOpts = (await au.invoke("review_options", { type: "article", document_id: own.result?.document_id ?? "zz", locale: "en" })).result;
   equal("…and the panel offers no move, saying why", [ownOpts?.stage_name, ownOpts?.allowed_stage_ids, ownOpts?.hint, ownOpts?.may_assign],
     ["Ready to review", [], 'You may not move entries out of "Ready to review"', false]);
+  // The staff list: an author must name an entry, and gets names only where they may not assign.
+  refused("the author's assignee_options without an entry (must be refused: the staff list)",
+    await au.invoke("assignee_options", { search: "ci " }), /Name an entry/);
+  const ownPeople = (await au.invoke("assignee_options", { type: "article", document_id: own.result?.document_id ?? "zz", locale: "en", search: "ci " })).result?.people ?? [];
+  check("…on their own entry, out of their hands: names only, no ids, roles or languages",
+    ownPeople.length > 0 && ownPeople.every((p) => Object.keys(p).join() === "name"), JSON.stringify(ownPeople));
   ok("…and delete", await au.invoke("delete_entries", { type: "article", document_ids: [own.result?.document_id ?? "zz"], all_locales: true }));
   au.close();
 
@@ -680,6 +682,8 @@ async function rolesProbe(adminToken) {
   const people = ((await ed.invoke("assignee_options", { type: "article", document_id: doc, locale: "en", search: "ci " })).result?.people ?? []).map((p) => p.id);
   check("the assignee picker offers the reviewer, not the author who can't open it",
     people.includes("usr_ci_reviewer") && !people.includes("usr_ci_author") && !people.includes("usr_ci_norole"), JSON.stringify(people));
+  const anyone = ((await ed.invoke("assignee_options", { search: "ci " })).result?.people ?? []).map((p) => p.id);
+  check("an editor lists people without an entry (the list's Assignee filter)", anyone.includes("usr_ci_author") && anyone.includes("usr_ci_reviewer"), JSON.stringify(anyone));
   ed.close();
 
   // Reviewer: reads all, publishes and unpublishes, changes nothing.

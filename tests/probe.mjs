@@ -19,7 +19,8 @@ export function connect(apiUrl, token) {
   return new Promise((resolve) => {
     const ws = new WebSocket(url);
     const pending = new Map(), runs = new Map(), pushed = [];
-    let id = 0, closing = false;
+    // `ending`: a sign_out is in flight, so the server may close the socket before its reply.
+    let id = 0, closing = false, ending = false;
     const send = (frame) => new Promise((res) => {
       frame.id = ++id;
       const timer = setTimeout(() => abort(`no reply to ${frame.t} ${frame.table ?? frame.action ?? ""} in ${REPLY_WAIT_MS / 1000} s`), REPLY_WAIT_MS);
@@ -42,10 +43,21 @@ export function connect(apiUrl, token) {
       else pushed.push(f);
     };
     ws.onerror = () => abort(`can't reach ${url}`);
-    ws.onclose = () => { if (!closing && (pending.size || runs.size)) abort(`${url} closed the connection`); };
+    ws.onclose = () => {
+      if (ending) {
+        // Everything still waiting ends as `closed` (signOut's caller decides what that means).
+        for (const [k, cb] of pending) { pending.delete(k); cb({ t: "closed" }); }
+        for (const [k, cb] of runs) { runs.delete(k); cb({ t: "run", status: "closed" }); }
+        return;
+      }
+      if (!closing && (pending.size || runs.size)) abort(`${url} closed the connection`);
+    };
     ws.onopen = async () => {
       const hello = await send({ t: "hello", protocol: 1, ...(token ? { token } : {}) });
-      resolve({ hello, send, invoke, pushed, close: () => { closing = true; ws.close(); } });
+      // sign_out ends the session, and the server may close the socket before the run's reply
+      // arrives: resolves with the run's end, or `{ t: "closed" }` when the socket closed first.
+      const signOut = () => { ending = true; return invoke("sign_out"); };
+      resolve({ hello, send, invoke, signOut, pushed, close: () => { closing = true; ws.close(); } });
     };
   });
 }
@@ -78,6 +90,19 @@ export function equal(label, actual, expected) {
 export function done() {
   console.log(`${checks} checks, ${failed} failed`);
   process.exitCode = failed ? 1 : 0;
+}
+
+// Signs `conn` out and proves it: the sign_out run ends well, or the server closed the socket
+// right after it (it may, having ended the session); then the same token, on a new connection,
+// is refused. Both checks always run, so a close never hides a sign-out that didn't happen.
+export async function signOutAndCheck(label, apiUrl, conn, token) {
+  const r = await conn.signOut();
+  if (r.t === "closed" || r.status === "closed") check(`${label} (the server closed the socket after it)`, true);
+  else ok(label, r);
+  conn.close();
+  const after = await connect(apiUrl, token);
+  check(`${label}: the token is refused afterwards`, after.hello.t !== "welcome" || after.hello.anonymous === true, JSON.stringify(after.hello));
+  after.close();
 }
 
 // The records of an open_table / open_records reply as a list (`records` may be a map by id).

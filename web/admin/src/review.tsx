@@ -175,12 +175,15 @@ export function StageSelect({ stages, currentId, allowed, disabled, onPick, labe
 
 /* ---------- the assignee picker ---------- */
 
-export type PersonOption = { id: string; name: string; roles: string };
+/** `id` and `roles` come only when this person may assign on the entry (or, without an entry,
+ *  is a Super Admin, editor or reviewer); otherwise assignee_options gives names only. */
+export type PersonOption = { id?: string; name: string; roles?: string };
 
 /**
  * Assignee: a combobox over assignee_options (the server searches as the person types: active
  * people who may open the entry, at most 20), the current person shown, "Clear assignee".
- * `entry` empty: every active person with a role (the list's filter).
+ * `entry` empty: every active person with a role (the list's filter), for Super Admins, editors
+ * and reviewers; anyone else is refused, and with `meFirst` the picker then offers only "Me".
  */
 export function AssigneePicker({ entry, value, valueName, disabled, onPick, label = "Assignee", placeholder = "Unassigned", meFirst }: {
   entry: { type?: string; document_id?: string; locale?: string } | null;
@@ -201,9 +204,13 @@ export function AssigneePicker({ entry, value, valueName, disabled, onPick, labe
     const h = setTimeout(() => {
       void db.run.assignee_options.start({ ...(entry ?? {}), search: text }).done.then((o) => {
         if (!live) return;
-        if (!o.ok) { setError(o.error.message); setPeople([]); return; }
+        if (!o.ok) {
+          // The list's filter for someone who may not list the staff: only "Me" is offered.
+          setError(!entry && meFirst ? null : o.error.message); setPeople([]); return;
+        }
         setError(null);
-        setPeople(((o.value as { people?: PersonOption[] }).people ?? []));
+        // Names without ids can't be picked (the caller may not assign on this entry).
+        setPeople(((o.value as { people?: PersonOption[] }).people ?? []).filter((p) => p.id));
         setHi(0);
       });
     }, text ? 200 : 0);
@@ -219,6 +226,7 @@ export function AssigneePicker({ entry, value, valueName, disabled, onPick, labe
   let list = people ?? [];
   if (meFirst && !text) list = [{ id: meFirst.id, name: `Me (${meFirst.name})`, roles: "" }, ...list.filter((p) => p.id !== meFirst.id)];
   function pick(p: PersonOption) {
+    if (!p.id) return;
     setOpen(false);
     setText("");
     onPick(p.id, p.name.replace(/^Me \((.*)\)$/, "$1"));
