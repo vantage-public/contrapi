@@ -2,8 +2,8 @@
 # What a delete would take, before the confirmation (chunk 09, Q9): per document, its versions
 # (language and who created each) and `others`, the versions by other people that this person
 # may delete only after confirming (an author's Delete in all languages). Reads only, and only
-# languages and names, never content. Refuses as delete_entries would (a document with no
-# version of an author's own: "You may only delete your own entries").
+# languages and names, never content. Refuses as delete_entries would (an author who didn't
+# create the entry's original version: "Only the entry's author may delete it in all languages").
 # Authors run it under the editorial rule's exception (the other versions are rows they can't
 # read); the same checks as delete_entries hold here.
 # Spec: agents/chunks/09-editorial-roles/notes/own-entries.md ("Delete in all languages")
@@ -30,7 +30,7 @@ body: |
   if !every_locale && (args.locale == () || args.locale == "") {
     fail("Name the locale to delete, or choose all locales");
   }
-  let lh = #{ locale: table("locale") };
+  let lh = #{ locale: table("locale"), locale_settings: table("locale_settings") };
   let names = #{};
   let out = [];
   let confirm = false;

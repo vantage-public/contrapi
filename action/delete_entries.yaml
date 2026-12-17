@@ -33,7 +33,8 @@ body: |
   import "content" as content;
   // Who may delete (chunk 09, lib/content.rhai delete_scope): Super Admin and Editor (within
   // their languages) any entry; an Author their own rows, and in all languages every version of
-  // a document they created a version of, other people's included once `confirm_others` is
+  // an entry they are the author of (they created its original version, content::document_owner;
+  // a translation of theirs is not enough), other people's included once `confirm_others` is
   // true (Q9); reviewers and translators nothing. Checked on every row before anything is
   // deleted. Authors run this under the editorial rule's exception (they must reach the other
   // versions), so these checks are what hold for them. The desktop admin may delete any.
@@ -46,7 +47,7 @@ body: |
   if !every_locale && (args.locale == () || args.locale == "") {
     fail("Name the locale to delete, or choose all locales");
   }
-  let lh = #{ locale: table("locale") };
+  let lh = #{ locale: table("locale"), locale_settings: table("locale_settings") };
   // Read every row first, so the permission check covers the whole call.
   let doomed = [];
   let documents = 0;

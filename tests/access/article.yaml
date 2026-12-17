@@ -173,6 +173,16 @@ cases:
     record: { id: 2 }
     delete: true
     expect: refused
+  - name: Theo can't delete Edna's English original directly  # intended: refused (author + translator isn't its author; the all-languages delete is delete_entries, which checks content::document_owner)
+    as: staff.writer
+    record: { id: 2 }
+    delete: true
+    expect: refused
+  - name: Arthur can't delete Fran's French version of his entry directly   # intended: refused (outside his set; only delete_entries in all languages takes it, after confirming)
+    as: staff.author
+    record: { id: 4 }
+    delete: true
+    expect: refused
   - name: Fran deletes nothing, even French                   # intended: refused
     as: staff.translator
     record: { id: 5 }

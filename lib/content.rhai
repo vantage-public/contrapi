@@ -180,8 +180,11 @@ fn may_read_locale(session, locale) { true }  // Q5: everyone reads every langua
 // What deleting `rows` (the rows of one document a delete takes) needs from this person:
 // #{ error, others }. Super Admin and an Editor (within their languages) delete any row. An
 // author deletes their own rows; with `every_locale` (Delete in all languages, Q9) also the
-// other people's versions of a document they created a version of: those are `others`, which
-// the caller confirms. Anyone else is refused. `h` holds `locale` (for language names).
+// other people's versions, but only when they are the entry's author: they created its
+// original version (document_owner). Those versions are `others`, which the caller confirms.
+// Having made some other version (a translation) is not enough. Anyone else is refused.
+// `rows` must be every row of the document when `every_locale`. `h` holds `locale` and
+// `locale_settings`.
 // Spec: agents/chunks/09-editorial-roles/notes/own-entries.md ("Delete in all languages")
 fn delete_scope(h, session, rows, every_locale) {
     let me = session.user_id;
@@ -196,8 +199,34 @@ fn delete_scope(h, session, rows, every_locale) {
         let l = others[0].locale;
         return #{ error: if l == () { "You may not delete entries" } else { "You may not delete entries in " + locale_name(h, l) }, others: [] };
     }
+    // No version of theirs at all (or one language only): their own rows only, as before.
     if !every_locale || !created_by(rows, me) { return #{ error: "You may only delete your own entries", others: [] }; }
+    // A version of theirs (a translation), but not the original: not the entry's author.
+    if document_owner(h, rows) != me { return #{ error: "Only the entry's author may delete it in all languages", others: [] }; }
     #{ error: (), others: others }
+}
+
+// Who created a document's original version (the entry's author, Q9): its row in the default
+// locale when there is one, else its earliest-created row; a draft before its published copy.
+// () when nobody did (the import). `rows`: every row of the document; `h` holds `locale_settings`.
+fn document_owner(h, rows) {
+    let def = default_locale(h);
+    let pool = rows.filter(|r| r.locale == def);
+    if pool.len() == 0 { pool = rows; }
+    let best = ();
+    for r in pool {
+        if best == () || earlier(r, best) { best = r; }
+    }
+    if best == () { () } else { best.created_by_id }
+}
+
+// Is row `a` the original rather than `b`: created earlier, a draft before its published copy
+// at the same time. A row without created_at sorts last.
+fn earlier(a, b) {
+    let ta = if a.created_at == () { "~" } else { a.created_at.to_string() };
+    let tb = if b.created_at == () { "~" } else { b.created_at.to_string() };
+    if ta != tb { return ta < tb; }
+    a.published_at == () && b.published_at != ()
 }
 
 // The other people's versions among `rows`, once per language and creator:

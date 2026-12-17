@@ -144,6 +144,62 @@ scenarios:
         assert:
           - launch_rows.count() == 2
 
+  # Q9 is the entry's author's right: whoever created the original version (the default-locale
+  # row). A translation of one's own is not enough (security fix after review).
+  author-deletes-translators-version:
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ann writes a new English article
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+        do:
+          action: create_entry
+          args: { type: article, locale: en, values: { title: "Ann's field notes" } }
+        assert:
+          - table("article").where("title", "Ann's field notes").count() == 1
+      - step: Fran translates it into French
+        as: { app: admin, user_id: usr_transl0001, user_name: Fran Translator, roles: [translator], locales: [fr] }
+        do: |
+          let a = table("article").where("title", "Ann's field notes").first();
+          actions.create_translation(#{ type: "article", document_id: a.document_id, locale: "fr" })
+        assert:
+          - table("article").where("created_by_id", "usr_transl0001").count() == 1
+      - step: Ann, the entry's author, deletes it in all languages once she confirms Fran's version
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+        do: |
+          let a = table("article").where("title", "Ann's field notes").first();
+          actions.delete_entries(#{ type: "article", document_ids: [a.document_id], all_locales: true, confirm_others: true })
+        assert:
+          - result.deleted == 2
+          - table("article").where("title", "Ann's field notes").count() == 0
+          - table("article").where("created_by_id", "usr_transl0001").count() == 0
+        what_if:
+          - translator-author-cant-delete-original
+
+  translator-author-cant-delete-original:
+    steps:
+      - step: Theo (author + translator fr) makes the French version of Ed's Starter plan
+        as: { app: admin, user_id: usr_writer0001, user_name: Theo Writer, roles: [author, translator], locales: [fr] }
+        do:
+          action: create_translation
+          args: { type: plan, document_id: doc0planstarter000000000, locale: fr }
+        assert:
+          - starter_fr.count() == 1
+      - step: "Theo can't delete Starter in all languages: he made only the French version"
+        as: { app: admin, user_id: usr_writer0001, user_name: Theo Writer, roles: [author, translator], locales: [fr] }
+        do:
+          action: delete_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], all_locales: true, confirm_others: true }
+        fails: "Only the entry's author may delete it in all languages"
+        assert:
+          - starter_en_rows.count() == 2
+          - starter_fr.count() == 1
+      - step: Nor may he check such a delete
+        as: { app: admin, user_id: usr_writer0001, user_name: Theo Writer, roles: [author, translator], locales: [fr] }
+        do:
+          action: check_delete
+          args: { type: plan, document_ids: [doc0planstarter000000000], all_locales: true }
+        fails: "Only the entry's author may delete it in all languages"
+
   # ---------------------------------------------------------------- translator: translates and publishes their languages (Q6)
   translator-creates-and-publishes-french:
     session: { app: admin, user_id: usr_transl0001, user_name: Fran Translator, roles: [translator], locales: [fr] }
