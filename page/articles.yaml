@@ -7,10 +7,27 @@ body:
     observe: article
     params:
       search: true
-      columns: [title, slug, description, locale, locales, status, published_at, updated_at, document_id]
+      columns: [title, slug, description, locale, locales, status, review_stage_name, assignee_name, published_at, updated_at, document_id]
       default_sort: { column: title, direction: asc }
-      filter: [locale, status]
+      filter: [locale, status, review_stage_id, assignee_id]
       row_actions:
+        # Review workflows (chunk 12): move this entry (this locale) to a stage, or assign it.
+        # The desktop admin may move to any stage (no stage roles); the data rules still hold.
+        - label: Move to stage…
+          icon: ArrowRight
+          when: 'row.published_at == ()'
+          action: |
+            let f = actions.move_stage_form(#{ stage_id: row.review_stage_id });
+            let r = actions.move_stage(#{ type: "article", document_id: row.document_id, locale: row.locale, stage_id: f.stage_id });
+            toast(`Moved to ${r.stage_name}`, "success");
+        - label: Assign…
+          icon: UserCheck
+          when: 'row.published_at == ()'
+          action: |
+            let f = actions.assign_entry_form(#{ assignee_id: row.assignee_id });
+            let who = if f.assignee_id == () { "" } else { f.assignee_id };
+            let r = actions.assign_entry(#{ type: "article", document_id: row.document_id, locale: row.locale, assignee_id: who });
+            toast(if r.assignee_name == () { "Assignee cleared" } else { `Assigned to ${r.assignee_name}` }, "success");
         # Draft & publish (chunk 06): the web's Publish, Unpublish and Discard changes, on the
         # draft row of this locale. The desktop admin passes every lock (06 Q4).
         - label: Publish

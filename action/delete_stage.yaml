@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop: delete a review stage that entries are on (chunk 12, Strapi's "moved to the previous
+# stage"): every entry_review row on it moves to the nearest earlier stage by order (else the
+# next), then the stage goes, all at once. Refused (as the table's own delete is) for the
+# workflow's only stage and its required stage. Not served to the web.
+# Review stages page › row action "Delete stage" (after delete_stage_confirm).
+# Spec: agents/chunks/12-review-workflows/notes/workflows-and-stages.md
+kind: script
+table: review_stage
+label: Delete stage
+icon: Trash2
+atomic: true
+returns:
+  moved: { type: int }
+body: |
+  import "content" as content;
+  if !session.is_desktop() { fail("Stages are managed on the desktop"); }
+  let h = #{};
+  for k in content::review_tables() { h[k] = table(k); }
+  // From the row menu `row` is bound; a body calling actions.delete_stage(map) passes args.
+  let target_id = if is_def_var("row") { row.id } else { args.id };
+  let stage = table("review_stage").get(target_id);
+  if stage == () { fail("This stage no longer exists"); }
+  let refusal = content::stage_delete_refusal(h, stage, false);
+  if refusal != () { fail(refusal); }
+  let to = content::stage_to_move_to(h, stage);
+  let moved = 0;
+  for r in table("entry_review").where("stage_id", stage.id).list() {
+    table("entry_review").patch(r.id, #{ stage_id: to.id });
+    moved += 1;
+  }
+  table("review_stage").delete(stage.id);
+  #{ moved: moved }

@@ -28,6 +28,7 @@ import {
 } from "../components/edit/panels";
 import { DiscardDialog, EditTabs, UnpublishDialog } from "../components/edit/publish";
 import type { FieldRule } from "../components/edit/fields";
+import { ReviewPanel, useReviewFilterInfo, useReviewOptions, useReviewTypes, useStages } from "../review";
 
 /*
  * The edit view (agents/chunks/02-edit-view/notes/): one screen for creating, editing and the
@@ -362,10 +363,19 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
   // an unsaved form, which Save writes first).
   // Hidden when none of this person's roles may publish it (chunk 09); disabled for the record's
   // state, as 06 built it.
+  // Review workflows (chunk 12): the type's workflow, this entry's stage and what this person
+  // may do with it (review_options, asked again when the stage or assignee changes). Publish is
+  // disabled until the required stage, with the reason (ours; the server refuses regardless).
+  const reviewType = useReviewTypes()[t.key];
+  const stagesByWorkflow = useStages();
+  const reviewEntry = reviewType && !deleted ? { type: t.key, document_id: documentId, ...(t.localized ? { locale } : {}) } : null;
+  const review = useReviewOptions(reviewEntry, `${String(model.review_stage_id ?? "")}|${String(model.assignee_id ?? "")}`);
+  const needsStage = review.opts && review.opts.has_workflow && !review.opts.ready_to_publish ? review.opts.required_stage_name ?? null : null;
   const publishState: PublishState | undefined = t.draftAndPublish && canPublish ? {
     busy: publishing,
-    disabled: deleted || tab !== "draft" || (!dirty && status === "published"),
-    reason: tab !== "draft" ? "Switch to the draft to publish" : !dirty && status === "published" ? "Already published" : undefined,
+    disabled: deleted || tab !== "draft" || (!dirty && status === "published") || needsStage !== null,
+    reason: tab !== "draft" ? "Switch to the draft to publish" : !dirty && status === "published" ? "Already published"
+      : needsStage !== null ? `Move this entry to "${needsStage}" to publish it` : undefined,
     onPublish: () => { void publish(); },
   } : undefined;
 
@@ -588,7 +598,14 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
                 </Tip>
               </div>
             )}
+            {needsStage !== null && canPublish && tab === "draft" && (
+              <p className="mt-2 text-sm text-neutral-600">Publishing needs the "{needsStage}" stage</p>
+            )}
           </EntryPanel>
+          {reviewType && tab === "draft" && !deleted && (
+            <ReviewPanel entry={reviewEntry} opts={review.opts} error={review.error}
+              stages={stagesByWorkflow[reviewType.workflowId] ?? []} onChanged={review.reload} />
+          )}
           <InformationPanel
             createdAt={row("created_at") as string}
             createdBy={row("created_by.name") as string | null}
@@ -792,7 +809,7 @@ const EntryNav = observer(({ t, documentId, locale, onGo }: {
     if (!p.has("locale") && t.localized) p.set("locale", locale);
     return p;
   }, [params, t, locale]);
-  const { where, sortCol, sortDir } = listQuery(t, listParams);
+  const { where, sortCol, sortDir } = listQuery(t, listParams, undefined, { review: useReviewFilterInfo(t.key), me: usePerson()?.id ?? null });
   const coll = entityOf(db, t.entity).where(where).sort(sortCol, sortDir);
   // One window: the three rows around the entry when the list told us its place (`pos`), else
   // (opened by link, or the list moved) the first 200 rows of the same order, searched once.
@@ -823,6 +840,7 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
   const [params] = useSearchParams();
   const list = params.get("list");
   const { name } = useLocales();
+  const hasWorkflow = Boolean(useReviewTypes()[t.key]);
   // Chunk 07: a new locale version of an existing document, empty or filled in from another
   // locale (`?fill=en` from the worklist or the side-by-side screen fills it at once).
   const [fill, setFill] = useState<PendingFill | null>(null);
@@ -1033,6 +1051,8 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
             draftAndPublish={t.draftAndPublish} canSave={initial !== null} saving={busy} onSave={save}
             publish={{ disabled: true, reason: "Save the entry first", busy: false, onPublish: () => undefined }}
           />
+          {/* Chunk 12: a new entry (or a locale not created yet) has no stage until it is saved. */}
+          {hasWorkflow && <ReviewPanel entry={null} opts={null} error={null} stages={[]} onChanged={() => undefined} />}
         </div>
         <div className="min-w-0 rounded-md bg-neutral-0 p-6 shadow-sm">
           {rules ? (

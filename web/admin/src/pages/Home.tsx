@@ -14,6 +14,8 @@ import {
   EmptyBox, LoadError, LocaleChip, Section, WorkTable, edited, entryHref, rowKey, typeLabel, type QueueRow,
 } from "../components/Worklist";
 import { StatusBadge } from "../components/ui";
+import { relativeDate } from "../format";
+import { StageLabel, useReviewTypes } from "../review";
 import { PublishRowButton } from "./ReviewQueue";
 
 /*
@@ -49,6 +51,8 @@ export const Home = observer(() => {
           </div>
         ) : (
           <>
+            {/* Chunk 12: someone asking you comes first (Strapi's "Assigned to me", placed first). */}
+            <AssignedToYou person={person} />
             {author && <YourDrafts person={person} />}
             {pair ? (
               <div className="grid gap-8 xl:grid-cols-2">
@@ -72,7 +76,7 @@ export const Home = observer(() => {
 const td = "px-3 py-2 align-top";
 
 const QueueLine = observer(({ r, me, columns, action }: {
-  r: QueueRow; me: string | null; columns: ("type" | "locale" | "status" | "edited" | "by")[]; action?: React.ReactNode;
+  r: QueueRow; me: string | null; columns: ("type" | "locale" | "status" | "stage" | "since" | "edited" | "by")[]; action?: React.ReactNode;
 }) => {
   const navigate = useNavigate();
   const href = entryHref(r);
@@ -87,9 +91,48 @@ const QueueLine = observer(({ r, me, columns, action }: {
       {columns.includes("type") && <td className={td}>{typeLabel(r)}</td>}
       {columns.includes("locale") && <td className={td}><LocaleChip code={r.locale} /></td>}
       {columns.includes("status") && <td className={td}>{r.has_draft_and_publish ? <StatusBadge status={r.status} /> : <span className="text-neutral-500">-</span>}</td>}
+      {columns.includes("stage") && <td className={td}><StageLabel name={r.review_stage_name} color={r.review_stage_color} /></td>}
+      {columns.includes("since") && (
+        <td className={`${td} text-sm text-neutral-600`}>
+          {r.stage_changed_at ? `In this stage ${relativeDate(r.stage_changed_at).replace(/ ago$/, "")}${r.stage_changed_by_name ? ` · moved by ${r.stage_changed_by_name}` : ""}` : "Never moved"}
+        </td>
+      )}
       {columns.includes("edited") && <td className={`${td} whitespace-nowrap`}>{edited(r, me)}</td>}
       {action !== undefined && <td className={`${td} text-right`} onClick={(e) => e.stopPropagation()}>{action}</td>}
     </tr>
+  );
+});
+
+/** Chunk 12: is any type in a review workflow (the stage columns show only then). */
+const useWorkflows = () => Object.keys(useReviewTypes()).length > 0;
+
+/**
+ * 0. Assigned to you (chunk 12): entries assigned to this person, any status, newest stage move
+ * first, top 5; "See all" opens To publish › In review with "Assigned to me" on. Shown once any
+ * type has a review workflow. Spec: notes/lists-home-queue.md, mockups/home-assigned.html.
+ */
+const AssignedToYou = observer(({ person }: { person: Person }) => {
+  const workflows = useWorkflows();
+  return workflows ? <AssignedSection person={person} /> : null;
+});
+
+const AssignedSection = observer(({ person }: { person: Person }) => {
+  const db = useDb();
+  const page = useWindow(db.entry_queue.where({ assignee_id: person.id ?? "-" }).sort("stage_changed_at", "desc"), 0, 5);
+  const rows = page.items.filter(Boolean) as unknown as QueueRow[];
+  const count = page.lengthExact ? page.length : null;
+  return (
+    <Section title="Assigned to you" count={rows.length > 0 ? count : undefined}
+      link={rows.length > 0 ? { to: "/content-manager/review?tab=review&assigned=me", label: "See all" } : undefined}>
+      {page.error ? <LoadError what="the entries assigned to you" error={page.error} />
+        : !page.settled && rows.length === 0 ? <p className="text-neutral-600">Loading…</p>
+        : rows.length === 0 ? <EmptyBox text="Nothing is assigned to you." />
+        : (
+          <WorkTable headers={[{ label: "Entry" }, { label: "Content type" }, { label: "Locale" }, { label: "Status" }, { label: "Review stage" }, { label: "In stage" }]}>
+            {rows.map((r) => <QueueLine key={r.id} r={r} me={person.id} columns={["type", "locale", "status", "stage", "since"]} />)}
+          </WorkTable>
+        )}
+    </Section>
   );
 });
 
@@ -97,6 +140,7 @@ const QueueLine = observer(({ r, me, columns, action }: {
 const YourDrafts = observer(({ person }: { person: Person }) => {
   const db = useDb();
   const { defaultCode } = useLocales();
+  const workflows = useWorkflows();
   const coll = db.entry_queue.where({ created_by_id: person.id ?? "-", status: ["draft", "modified"] }).sort("content_updated_at", "desc");
   const { items, loadState, error } = useCollection(coll);
   const rows = items as unknown as QueueRow[];
@@ -113,8 +157,8 @@ const YourDrafts = observer(({ person }: { person: Person }) => {
             )}
           </EmptyBox>
         ) : (
-          <WorkTable headers={[{ label: "Entry" }, { label: "Content type" }, { label: "Locale" }, { label: "Status" }, { label: "Last edited" }]}>
-            {rows.map((r) => <QueueLine key={r.id} r={r} me={person.id} columns={["type", "locale", "status", "edited"]} />)}
+          <WorkTable headers={[{ label: "Entry" }, { label: "Content type" }, { label: "Locale" }, { label: "Status" }, ...(workflows ? [{ label: "Review stage" }] : []), { label: "Last edited" }]}>
+            {rows.map((r) => <QueueLine key={r.id} r={r} me={person.id} columns={["type", "locale", "status", ...(workflows ? ["stage" as const] : []), "edited"]} />)}
           </WorkTable>
         )}
     </Section>
@@ -122,10 +166,17 @@ const YourDrafts = observer(({ person }: { person: Person }) => {
 });
 
 /** The To publish queue's rows for this person: draft & publish entries, Draft or Modified, in the
- *  languages they may publish in, oldest edit first (Q12). Shared with the queue page. */
+ *  languages they may publish in, oldest edit first (Q12). Shared with the queue page.
+ *  Chunk 12: only entries that may be published now (no workflow, or at its required stage). */
 export function queueWhere(person: Person | null, extra: Record<string, unknown> = {}) {
   const langs = publishLocales(person);
-  return { has_draft_and_publish: true, status: ["draft", "modified"], ...(langs === null ? {} : { locale: langs }), ...extra };
+  return { has_draft_and_publish: true, status: ["draft", "modified"], ready_to_publish: true, ...(langs === null ? {} : { locale: langs }), ...extra };
+}
+
+/** Chunk 12: the In review tab's rows: Draft or Modified entries of types in a workflow, not at
+ *  its required stage yet, that this person reads (the rule narrows an author to their own). */
+export function inReviewWhere(extra: Record<string, unknown> = {}) {
+  return { has_draft_and_publish: true, status: ["draft", "modified"], ready_to_publish: false, ...extra };
 }
 
 /** "French (fr)" or "French (fr), Spanish (es)": the person's languages, for the limited views. */
@@ -137,6 +188,7 @@ export function useLanguageNames(codes: string[]) {
 /** 2. Waiting to be published: the top 5 of the To publish queue. */
 const Waiting = observer(({ person, compact }: { person: Person; compact?: boolean }) => {
   const db = useDb();
+  const workflows = useWorkflows();
   const langs = publishLocales(person);
   const langNames = useLanguageNames(langs ?? []);
   const base = db.entry_queue.where(queueWhere(person));
@@ -161,9 +213,9 @@ const Waiting = observer(({ person, compact }: { person: Person; compact?: boole
             {rows.map((r) => <QueueLine key={r.id} r={r} me={person.id} columns={["by", "locale", "status", "edited"]} />)}
           </WorkTable>
         ) : (
-          <WorkTable headers={[{ label: "Entry" }, { label: "Content type" }, { label: "Locale" }, { label: "Status" }, { label: "Last edited" }, ...(publishHere ? [{ label: "" }] : [])]}>
+          <WorkTable headers={[{ label: "Entry" }, { label: "Content type" }, { label: "Locale" }, { label: "Status" }, ...(workflows ? [{ label: "Review stage" }] : []), { label: "Last edited" }, ...(publishHere ? [{ label: "" }] : [])]}>
             {rows.map((r) => (
-              <QueueLine key={r.id} r={r} me={person.id} columns={["type", "locale", "status", "edited"]}
+              <QueueLine key={r.id} r={r} me={person.id} columns={["type", "locale", "status", ...(workflows ? ["stage" as const] : []), "edited"]}
                 action={publishHere ? (actions?.[rowKey(r)]?.includes("publish_entries") ? <PublishRowButton r={r} /> : null) : undefined} />
             ))}
           </WorkTable>
@@ -221,6 +273,7 @@ const TranslationsToDo = observer(({ person }: { person: Person }) => {
 /** 4. Recently edited: the entries this person changed last, newest first, top 10. */
 const RecentlyEdited = observer(({ person, compact }: { person: Person; compact?: boolean }) => {
   const db = useDb();
+  const workflows = useWorkflows();
   const coll = db.entry_queue.where({ updated_by_id: person.id ?? "-" }).sort("content_updated_at", "desc");
   const page = useWindow(coll, 0, 10);
   const { error } = page;
@@ -237,8 +290,8 @@ const RecentlyEdited = observer(({ person, compact }: { person: Person; compact?
             {rows.map((r) => <QueueLine key={r.id} r={r} me={person.id} columns={["by", "locale", "edited"]} />)}
           </WorkTable>
         ) : (
-          <WorkTable headers={[{ label: "Entry" }, { label: "Content type" }, { label: "Locale" }, { label: "Status" }, { label: "Last edited" }]}>
-            {rows.map((r) => <QueueLine key={r.id} r={r} me={person.id} columns={["type", "locale", "status", "edited"]} />)}
+          <WorkTable headers={[{ label: "Entry" }, { label: "Content type" }, { label: "Locale" }, { label: "Status" }, ...(workflows ? [{ label: "Review stage" }] : []), { label: "Last edited" }]}>
+            {rows.map((r) => <QueueLine key={r.id} r={r} me={person.id} columns={["type", "locale", "status", ...(workflows ? ["stage" as const] : []), "edited"]} />)}
           </WorkTable>
         )}
     </Section>

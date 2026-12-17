@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Review stages (chunk 12): each workflow's stages in order, their colour and who may move
+# entries into and out of them (the Roles tab). A stage that entries are on is deleted with the
+# row action Delete stage, which moves them to the previous stage first; the plain Delete
+# refuses it. Spec: agents/chunks/12-review-workflows/notes/workflows-and-stages.md
+title: Review stages
+body:
+  - kind: binder
+    name: stages
+    observe: review_stage
+    params:
+      search: true
+      columns:
+        workflow.name: { label: Workflow }
+        position: { label: Order }
+        name: { label: Stage name }
+        # The seed's colours in the nearest hue (grids can't paint an arbitrary hex).
+        color: { label: Color, color: { blue: ["#4945FF"], red: ["#EE5E52"], magenta: ["#9736E8"], green: ["#328048"] } }
+        roles_to: { label: May move entries here }
+        roles_from: { label: May move entries out }
+        entry_count: { label: Entries moved here }
+      default_sort: { column: position, direction: asc }
+      filter: [workflow_id]
+      row_actions:
+        - label: Delete stage
+          icon: Trash2
+          action: |
+            if !actions.delete_stage_confirm(row) { return; }
+            let r = actions.delete_stage(row);
+            toast(`Stage deleted; ${r.moved} entries moved to the previous stage`, "success");

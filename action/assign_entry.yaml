@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Set or clear the assignee of an entry (one document in one locale) in a review workflow
+# (chunk 12). Who may move the entry out of its current stage may reassign it (Strapi's rule),
+# within their languages; the desktop always. The assignee must exist, be switched on and be
+# able to open the entry (Q6: any role but a pure author reads every entry; an author only
+# their own). An empty assignee_id clears it. The stage isn't touched; writes entry_review only.
+# Spec: agents/chunks/12-review-workflows/notes/entry-stage-and-assignee.md
+kind: script
+label: Assign
+icon: UserCheck
+atomic: true
+params:
+  type: { type: string, label: Content type }
+  document_id: { type: string, label: Entry }
+  locale: { type: string, required: false, label: Locale }
+  assignee_id: { type: string, required: false, label: Assignee }
+returns:
+  assignee_id: { type: string, required: false }
+  assignee_name: { type: string, required: false }
+body: |
+  import "content" as content;
+  let desktop = session.is_desktop();
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  let locale = if content::is_localized(t) { args.locale } else { () };
+  if content::is_localized(t) && (locale == () || locale == "") { fail("Name the locale of the entry to assign"); }
+  let h = #{ locale: table("locale") };
+  for k in content::review_tables() { h[k] = table(k); }
+  let st = content::review_state(h, t, args.document_id, locale);
+  if st.workflow == () { fail(content::type_label(t) + " have no review workflow"); }
+  let draft = content::draft_row(table(t), t, args.document_id, locale);
+  if draft == () { fail("An entry to assign no longer exists"); }
+  if !desktop {
+    let refusal = content::review_refusal(h, session, st, locale, "assign");
+    if refusal != () { fail(refusal); }
+  }
+  let who = if args.assignee_id == () || args.assignee_id == "" { () } else { args.assignee_id };
+  let name = ();
+  if who != () {
+    let person = table("admin_name").get(who);
+    if person == () { fail("Pick someone to assign"); }
+    if person.active == false { fail(`${person.name} is switched off; pick someone else`); }
+    let roles = table("admin_user_role").where("user_id", who).list().map(|r| r.role);
+    if !content::may_read_entry_as(roles, who, draft) { fail(`${person.name} can't open this entry; pick someone who can`); }
+    name = person.name;
+  }
+  if st.assignee_id == who { return #{ assignee_id: who, assignee_name: name }; }
+  let key = content::review_key(t, args.document_id, locale);
+  if st.row == () {
+    table("entry_review").insert(#{ id: key, type: t, document_id: args.document_id, locale: locale,
+                                    created_by_id: draft.created_by_id, assignee_id: who });
+  } else {
+    table("entry_review").patch(key, #{ assignee_id: who });
+  }
+  #{ assignee_id: who, assignee_name: name }

@@ -1,0 +1,58 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Move an entry (one document in one locale) to another stage of its type's review workflow
+# (chunk 12). Checks, in order, before anything is written: the type and its workflow, the draft
+# (read through the editorial rule: an author finds only their own), the stage in the workflow,
+# then, except on the desktop, the language, "may move out of the current stage" and "may move
+# into the target" (review_stage_role; Super Admin always). Writes entry_review only (the
+# content rows aren't touched, so the entry's status can't change). Moving to the current stage
+# writes nothing. Reviewers run it under the editorial rule's exception; the checks here hold.
+# Spec: agents/chunks/12-review-workflows/notes/entry-stage-and-assignee.md, stage-permissions.md
+kind: script
+label: Move to stage
+icon: ArrowRight
+atomic: true
+params:
+  type: { type: string, label: Content type }
+  document_id: { type: string, label: Entry }
+  locale: { type: string, required: false, label: Locale }
+  stage_id: { type: int, label: Stage }
+returns:
+  stage_id: { type: int }
+  stage_name: { type: string }
+body: |
+  import "content" as content;
+  let desktop = session.is_desktop();
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  let locale = if content::is_localized(t) { args.locale } else { () };
+  if content::is_localized(t) && (locale == () || locale == "") { fail("Name the locale of the entry to move"); }
+  let h = #{ locale: table("locale") };
+  for k in content::review_tables() { h[k] = table(k); }
+  let st = content::review_state(h, t, args.document_id, locale);
+  if st.workflow == () { fail(content::type_label(t) + " have no review workflow"); }
+  let draft = content::draft_row(table(t), t, args.document_id, locale);
+  if draft == () { fail("An entry to move no longer exists"); }
+  let target = ();
+  for s in st.stages { if content::same_id(s.id, args.stage_id) { target = s; } }
+  if target == () { fail(`That stage isn't in the "${st.workflow.name}" workflow`); }
+  if st.stage != () && content::same_id(st.stage.id, target.id) {
+    return #{ stage_id: target.id, stage_name: target.name };
+  }
+  if !desktop {
+    let refusal = content::review_refusal(h, session, st, locale, "move");
+    if refusal != () { fail(refusal); }
+    if !content::may_enter_stage(st, session, target.id) { fail(`You may not move entries to "${target.name}"`); }
+  }
+  let key = content::review_key(t, args.document_id, locale);
+  let rec = #{ stage_id: target.id, stage_changed_at: now(), stage_changed_by_id: if desktop { () } else { session.user_id } };
+  if st.row == () {
+    rec.id = key;
+    rec.type = t;
+    rec.document_id = args.document_id;
+    rec.locale = locale;
+    rec.created_by_id = draft.created_by_id;
+    table("entry_review").insert(rec);
+  } else {
+    table("entry_review").patch(key, rec);
+  }
+  #{ stage_id: target.id, stage_name: target.name }

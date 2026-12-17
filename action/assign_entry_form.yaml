@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop: who to assign an entry to (Articles and Pages › row action "Assign…", then
+# assign_entry, which checks the person is switched on and can open the entry). Empty clears it.
+kind: form
+dialog:
+  title: Assign
+  description: "Pick who should look at this entry next, or leave it empty to clear the assignee."
+  confirm_label: Assign
+form:
+  fields:
+    - name: assignee_id
+      label: Assignee
+      type: string
+      required: false
+      widget: dropdown
+      option_label: name
+      options: |
+        table("admin_name").where("active", true)

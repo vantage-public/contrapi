@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The review workflows' history (chunk 12): every stage move and assignment (entry_review) and
+# every configuration change (workflows, stages, stage roles, types), written by `log_changes`
+# within the save. Read-only (only the logger writes a log table); desktop only, not served.
+# Spec: agents/chunks/12-review-workflows/notes/history-webhook-notifications.md
+datasource: contrapi
+title: Review history
+columns:
+  id: { type: string, flags: [id] }
+  at: { type: timestamp, label: When }
+  who: { type: string, label: Who, flags: [searchable] }
+  action: { type: string, label: Change }
+  table: { type: string, label: Table }
+  record: { type: string, label: Record, flags: [searchable] }
+  group: { type: string, flags: [hidden] }
+  before: { type: string, label: Before }
+  after: { type: string, label: After }
+  summary: { type: string, label: Summary, flags: [title, searchable] }

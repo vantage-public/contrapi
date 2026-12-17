@@ -6,7 +6,9 @@
 # queue read it with filters (status, locale, created_by_id, updated_by_id). The editorial rule
 # narrows it for pure authors by `created_by_id` (datasource/contrapi.yaml).
 # Over the Postgres view content_entry (tests/schema.sql), because a query table can't UNION.
-# Live: every content, component and block table.
+# Live: every content, component and block table, and the review tables.
+# Chunk 12 adds each entry's review stage, assignee and ready_to_publish (entry_review_state),
+# for To publish's two tabs, Home's "Assigned to you" and the stage badges.
 # Spec: agents/chunks/09-editorial-roles/notes/worklists.md
 datasource: contrapi
 title: Entry queue
@@ -28,8 +30,20 @@ columns:
   updated_by_id: { type: string, label: Last edited by }
   updated_by_name: { type: string, label: Last edited by name }
   content_updated_at: { type: timestamp, label: Last edited }
+  # Review workflows (chunk 12), from the view entry_review_state: the stage and assignee of
+  # entries of a type in a workflow (NULL otherwise), and whether the entry may be published
+  # now (true for types without a workflow). Spec: agents/chunks/12-review-workflows/notes/lists-home-queue.md
+  review_stage_id: { type: int, label: Review stage }
+  review_stage_name: { type: string, label: Review stage name }
+  review_stage_color: { type: string, label: Review stage colour }
+  review_stage_position: { type: int, label: Review stage order }
+  assignee_id: { type: string, label: Assignee }
+  assignee_name: { type: string, label: Assignee name }
+  stage_changed_at: { type: timestamp, label: In stage since }
+  stage_changed_by_name: { type: string, label: Moved by }
+  ready_to_publish: { type: bool, label: Ready to publish }
 postgres:
-  listen: [article, blog_page, category, faq, global, logo, page, plan, product_page, product, redirection, testimonial,
+  listen: [entry_review, review_stage, review_workflow, review_workflow_type, article, blog_page, category, faq, global, logo, page, plan, product_page, product, redirection, testimonial,
            seo, navbar, footer, link, button, perk, person, block, hero_block, cta_block, features_block, faq_block,
            brands_block, pricing_block, launches_block, how_it_works_block, testimonials_block, related_articles_block,
            related_products_block, form_section_block, globe_card, ray_card, graph_card, social_media_card, step,
@@ -49,6 +63,7 @@ postgres:
         " AND p.locale IS NOT DISTINCT FROM e.locale AND p.published_at IS NOT NULL"))
       .left_join("admin_user", "c", sql::expr("c.id = e.created_by_id"))
       .left_join("admin_user", "u", sql::expr("u.id = e.updated_by_id"))
+      .left_join("entry_review_state", "v", sql::expr("v.type = e.type AND v.document_id = e.document_id AND v.locale IS NOT DISTINCT FROM e.locale"))
       .where(sql::expr("(e.published_at IS NULL OR e.type NOT IN " + dp + ")"))
       .expression(sql::expr("e.type || ':' || e.document_id || ':' || coalesce(e.locale, '')").alias("key"))
       .expression(sql::expr("e.type").alias("type"))
@@ -63,3 +78,12 @@ postgres:
       .expression(sql::expr("e.updated_by_id").alias("updated_by_id"))
       .expression(sql::expr("u.name").alias("updated_by_name"))
       .expression(sql::expr(stamp.call("e")).alias("content_updated_at"))
+      .expression(sql::expr("v.stage_id").alias("review_stage_id"))
+      .expression(sql::expr("v.stage_name").alias("review_stage_name"))
+      .expression(sql::expr("v.stage_color").alias("review_stage_color"))
+      .expression(sql::expr("v.stage_position").alias("review_stage_position"))
+      .expression(sql::expr("v.assignee_id").alias("assignee_id"))
+      .expression(sql::expr("v.assignee_name").alias("assignee_name"))
+      .expression(sql::expr("v.stage_changed_at").alias("stage_changed_at"))
+      .expression(sql::expr("v.stage_changed_by_name").alias("stage_changed_by_name"))
+      .expression(sql::expr("coalesce(v.ready_to_publish, true)").alias("ready_to_publish"))

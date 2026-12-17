@@ -22,6 +22,12 @@ if (!signedOutOnly && (!email || !password || !authorEmail)) abort("CI_ADMIN_EMA
 // draft & publish types, every row on the others) per entity and locale; `null` for the types
 // without locales (logo, redirection). Checked against the seed in SQL. list-view.md names
 // article en 3, testimonial fr 0, category en 9.
+// Chunk 12: a review stage's id by its name (the seeded Default workflow), read as a client does.
+async function stageId(c, name) {
+  const all = rows(await c.send({ t: "open_table", table: "review_stages", limit: 100 }));
+  return Number(all.find((s) => s.name === name)?.id ?? 0);
+}
+
 const LISTS = [
   ["articles", "en", 3], ["articles", "fr", 3],
   ["categories", "en", 9], ["categories", "fr", 9],
@@ -53,14 +59,20 @@ const COMPONENTS = ["seos", "navbars", "footers", "links", "buttons", "perks", "
 equal("the schema lists the 12 content entities, the 32 component tables and the menu's waiting counts",
   tables.map((t) => t.name).sort(),
   [...LISTS.map(([t]) => t).filter((t, i, a) => a.indexOf(t) === i), ...COMPONENTS, "waiting_by_type",
-    "locales", "translation_todo", "entry_queue"].sort());
+    "locales", "translation_todo", "entry_queue", "review_stages", "review_workflow_types"].sort());
 const actionNames = (() => { try { return (JSON.parse(schema).actions ?? []).map((a) => a.name).sort(); } catch { return []; } })();
 // Chunk 09: me, record_actions (who may do what, per record) and check_delete. No action about
 // people (roles, languages, sessions) is served: they are managed on the desktop.
 equal("the schema's actions", actionNames,
-  ["check_delete", "check_publish", "check_uid", "clone_entry", "create_entry", "create_translation", "delete_entries", "describe_fields",
-    "discard_draft", "generate_uid", "mark_translated", "me", "publish_entries", "record_actions", "save_filled_translation", "sign_in", "sign_out",
+  ["assign_entry", "assignee_options", "check_delete", "check_publish", "check_uid", "clone_entry", "create_entry", "create_translation", "delete_entries", "describe_fields",
+    "discard_draft", "generate_uid", "mark_translated", "me", "move_stage", "publish_entries", "record_actions", "review_options", "save_filled_translation", "sign_in", "sign_out",
     "translation_diff", "unpublish_entries"]);
+// Chunk 12: the review configuration is read-only for clients, and an entry's stage row isn't
+// served at all (only move_stage and assign_entry change it).
+check("review stages and workflow types are read-only, entry_review isn't served",
+  tables.find((t) => t.name === "review_stages")?.read_only === true && tables.find((t) => t.name === "review_workflow_types")?.read_only === true
+    && !tables.some((t) => t.name === "entry_review" || t.name === "review_log" || t.name === "review_stage_role"),
+  "a review table is writable or served");
 // Chunk 07: locales are read-only for clients (the desktop manages them) and the translation
 // records aren't served at all.
 check("locales are read-only, translation records aren't served",
@@ -373,6 +385,11 @@ if (signedOutOnly) {
   // A throwaway article without a description (required once published, not on a draft).
   const bare = await p.invoke("create_entry", { type: "article", locale: "fr", values: { title: `zz-probe-${Date.now().toString(36)} bare` } });
   ok("create_entry a throwaway French article without a description", bare);
+  // Chunk 12: Articles publish only from "Reviewed"; that refusal comes before the field rules.
+  refused("publish_entries of it before Reviewed (must be refused by the stage)",
+    await p.invoke("publish_entries", { type: "article", document_ids: [bare.result?.document_id ?? "zz"], locale: "fr" }), /must be in the "Reviewed" stage/);
+  ok("move_stage it to Reviewed (a Super Admin may)",
+    await p.invoke("move_stage", { type: "article", document_id: bare.result?.document_id ?? "zz", locale: "fr", stage_id: await stageId(p, "Reviewed") }));
   refused("publish_entries of it (must be refused by the rules)",
     await p.invoke("publish_entries", { type: "article", document_ids: [bare.result?.document_id ?? "zz"], locale: "fr" }), /Description is required/);
   equal("the refused publish wrote nothing (still a draft only)",
@@ -592,6 +609,18 @@ async function rolesProbe(adminToken) {
   const actionsOf = async (c) => (await c.invoke("record_actions", { type: "article", ids: [enId, frId] })).result?.actions ?? {};
   const patch = (c, id, values) => c.send({ t: "flash", table: "articles", rid: id, patch: values });
   const unchanged = async (label) => equal(`${label}: the article is unchanged`, await versions(), start);
+  // Chunk 12: the throwaway article's review state per locale (the CI admin reads every one), and
+  // that a refusal left it as it was. Articles are in the Default workflow, Reviewed required.
+  const [TODO, PROGRESS, READY, REVIEWED] = [await stageId(admin, "To do"), await stageId(admin, "In progress"),
+    await stageId(admin, "Ready to review"), await stageId(admin, "Reviewed")];
+  check("the Default workflow's four stages are served", TODO && PROGRESS && READY && REVIEWED, JSON.stringify([TODO, PROGRESS, READY, REVIEWED]));
+  const reviewOf = async (locale) => {
+    const r = (await admin.invoke("review_options", { type: "article", document_id: doc, locale })).result ?? {};
+    return [r.stage_name ?? null, r.assignee_name ?? null];
+  };
+  const reviewIs = async (label, locale, expected) => equal(`${label}: the ${locale} review state`, await reviewOf(locale), expected);
+  const move = (c, locale, stage_id) => c.invoke("move_stage", { type: "article", document_id: doc, locale, stage_id });
+  await reviewIs("a new entry is in the first stage", "en", ["To do", null]);
 
   // Author: reads only their own entries; changes and deletes their own; doesn't publish.
   const au = await as("author");
@@ -603,11 +632,25 @@ async function rolesProbe(adminToken) {
   refused("the author's delete of it in all languages (must be refused: no version is theirs)",
     await au.invoke("delete_entries", { type: "article", document_ids: [doc], all_locales: true, confirm_others: true }), /You may only delete your own entries/);
   await unchanged("after the author's refusals");
+  // Chunk 12: the author can't reach the CI admin's article to move or assign it.
+  refused("the author's move_stage of it (must be refused: not theirs)", await move(au, "en", PROGRESS), /An entry to move no longer exists/);
+  refused("the author's assign_entry of it (must be refused)",
+    await au.invoke("assign_entry", { type: "article", document_id: doc, locale: "en", assignee_id: "usr_ci_author" }), /no longer exists/);
+  await reviewIs("after the author's refusals", "en", ["To do", null]);
   const own = await au.invoke("create_entry", { type: "article", locale: "en", values: { title: `${stamp} author's` } });
   ok("the author creates an article of their own", own);
   const ownActions = (await au.invoke("record_actions", { type: "article", ids: [String(own.result?.id)] })).result?.actions?.[String(own.result?.id)];
   equal("…which they may edit, translate, duplicate and delete, not publish", ownActions, ["save_entry", "discard_draft", "create_translation", "clone_entry", "delete_entries"]);
   ok("…and edit", await patch(au, String(own.result?.id), { description: "Mine" }));
+  // Chunk 12: their own entry goes To do → In progress → Ready to review, then out of their hands.
+  const ownMove = (stage_id) => au.invoke("move_stage", { type: "article", document_id: own.result?.document_id ?? "zz", locale: "en", stage_id });
+  refused("the author's move of their own entry straight to Reviewed (must be refused)", await ownMove(REVIEWED), /You may not move entries to "Reviewed"/);
+  ok("…to In progress", await ownMove(PROGRESS));
+  ok("…to Ready to review", await ownMove(READY));
+  refused("…back to In progress (must be refused: out of their hands)", await ownMove(PROGRESS), /You may not move entries out of "Ready to review"/);
+  const ownOpts = (await au.invoke("review_options", { type: "article", document_id: own.result?.document_id ?? "zz", locale: "en" })).result;
+  equal("…and the panel offers no move, saying why", [ownOpts?.stage_name, ownOpts?.allowed_stage_ids, ownOpts?.hint, ownOpts?.may_assign],
+    ["Ready to review", [], 'You may not move entries out of "Ready to review"', false]);
   ok("…and delete", await au.invoke("delete_entries", { type: "article", document_ids: [own.result?.document_id ?? "zz"], all_locales: true }));
   au.close();
 
@@ -619,6 +662,17 @@ async function rolesProbe(adminToken) {
   });
   ok("the editor edits the English draft", await patch(ed, enId, { description: "Edited by the editor" }));
   start[0][3] = "Edited by the editor";
+  // Chunk 12: an editor moves to any stage and assigns; an assignee must be able to open the entry.
+  ok("the editor moves the English version to Ready to review", await move(ed, "en", READY));
+  await reviewIs("after the editor's move", "en", ["Ready to review", null]);
+  refused("the editor's assign of the English version to the throwaway author (must be refused: can't open it)",
+    await ed.invoke("assign_entry", { type: "article", document_id: doc, locale: "en", assignee_id: "usr_ci_author" }), /can't open this entry/);
+  ok("the editor assigns it to the throwaway reviewer",
+    await ed.invoke("assign_entry", { type: "article", document_id: doc, locale: "en", assignee_id: "usr_ci_reviewer" }));
+  await reviewIs("after the editor's assignment", "en", ["Ready to review", "CI Reviewer"]);
+  const people = ((await ed.invoke("assignee_options", { type: "article", document_id: doc, locale: "en", search: "ci " })).result?.people ?? []).map((p) => p.id);
+  check("the assignee picker offers the reviewer, not the author who can't open it",
+    people.includes("usr_ci_reviewer") && !people.includes("usr_ci_author") && !people.includes("usr_ci_norole"), JSON.stringify(people));
   ed.close();
 
   // Reviewer: reads all, publishes and unpublishes, changes nothing.
@@ -631,9 +685,20 @@ async function rolesProbe(adminToken) {
   refused("the reviewer's delete (must be refused)", await rv.invoke("delete_entries", { type: "article", document_ids: [doc], all_locales: true }), /You may not delete entries/);
   refused("the reviewer's discard (must be refused)", await rv.invoke("discard_draft", { type: "article", document_id: doc, locale: "en" }), /You may not change entries in English \(en\)/);
   await unchanged("after the reviewer's refusals");
+  // Chunk 12: publishing waits for Reviewed; a reviewer moves stages (but never to To do).
+  refused("the reviewer's publish before Reviewed (must be refused by the stage)",
+    await rv.invoke("publish_entries", { type: "article", document_ids: [doc], locale: "en" }), /must be in the "Reviewed" stage before it is published/);
+  const checkedStage = (await rv.invoke("check_publish", { type: "article", document_ids: [doc], locale: "en" })).result?.entries?.[0];
+  equal("…check_publish names the stage", [checkedStage?.problem, checkedStage?.stage_name], ['Not in "Reviewed" yet', "Ready to review"]);
+  await unchanged("after the refused publish");
+  refused("the reviewer's move to To do (must be refused)", await move(rv, "en", TODO), /You may not move entries to "To do"/);
+  await reviewIs("after the reviewer's refused move", "en", ["Ready to review", "CI Reviewer"]);
+  ok("the reviewer moves it to Reviewed", await move(rv, "en", REVIEWED));
+  await reviewIs("after the reviewer's move", "en", ["Reviewed", "CI Reviewer"]);
   ok("the reviewer publishes the English version", await rv.invoke("publish_entries", { type: "article", document_ids: [doc], locale: "en" }));
   ok("…and unpublishes it", await rv.invoke("unpublish_entries", { type: "article", document_ids: [doc], locale: "en" }));
   await unchanged("after the reviewer's publish and unpublish");
+  await reviewIs("publishing kept the stage (Q1)", "en", ["Reviewed", "CI Reviewer"]);
   rv.close();
 
   // Translator (fr): reads all; edits, publishes and unpublishes French; no new entries, no deletes.
@@ -649,6 +714,18 @@ async function rolesProbe(adminToken) {
   await unchanged("after the translator's refusals");
   ok("the translator edits the French draft", await patch(tr, frId, { description: "Traduit" }));
   start[1][3] = "Traduit";
+  // Chunk 12: stage moves follow the translator's languages (Q5) and the stage roles (Q4).
+  refused("the translator's move of the English version (must be refused: not their language)",
+    await move(tr, "en", READY), /You may not change the review stage of entries in English \(en\)/);
+  refused("the translator's publish of French before Reviewed (must be refused by the stage)",
+    await tr.invoke("publish_entries", { type: "article", document_ids: [doc], locale: "fr" }), /must be in the "Reviewed" stage/);
+  ok("the translator moves French to In progress", await move(tr, "fr", PROGRESS));
+  ok("…and to Ready to review", await move(tr, "fr", READY));
+  refused("…not on to Reviewed (must be refused)", await move(tr, "fr", REVIEWED), /You may not move entries out of "Ready to review"/);
+  await reviewIs("after the translator's moves", "fr", ["Ready to review", null]);
+  await reviewIs("the English version stays", "en", ["Reviewed", "CI Reviewer"]);
+  await unchanged("after the translator's stage moves");
+  ok("the CI admin moves French to Reviewed (Super Admin: any stage)", await move(admin, "fr", REVIEWED));
   ok("…publishes it", await tr.invoke("publish_entries", { type: "article", document_ids: [doc], locale: "fr" }));
   ok("…and unpublishes it", await tr.invoke("unpublish_entries", { type: "article", document_ids: [doc], locale: "fr" }));
   await unchanged("after the translator's edit, publish and unpublish");
@@ -667,6 +744,9 @@ async function rolesProbe(adminToken) {
   ok("the writer edits the French draft", await patch(wr, frId, { description: "Retraduit" }));
   start[1][3] = "Retraduit";
   await unchanged("after the writer's edit");
+  // Chunk 12: only editors and reviewers move entries out of Reviewed.
+  refused("the writer's move of French out of Reviewed (must be refused)", await move(wr, "fr", PROGRESS), /You may not move entries out of "Reviewed"/);
+  await reviewIs("after the writer's refused move", "fr", ["Reviewed", null]);
   wr.close();
 
   // No role: reads nothing, does nothing.
@@ -674,11 +754,14 @@ async function rolesProbe(adminToken) {
   equal("no role: no roles, no languages", [nr.roles, nr.locales], [[], []]);
   equal("…sees no article", (await nr.list("articles", [["is_list_row", "eq", true]])).length, 0);
   refused("…creates nothing (must be refused)", await nr.invoke("create_entry", { type: "article", locale: "en", values: { title: `${stamp} none` } }), /You may not create entries/);
+  refused("…moves no stage (must be refused)", await move(nr, "en", TODO), /no longer exists/);
   nr.close();
 
   await unchanged("at the end");
+  await reviewIs("at the end", "en", ["Reviewed", "CI Reviewer"]);
   const gone = await admin.invoke("delete_entries", { type: "article", document_ids: [doc], all_locales: true });
   ok("the CI admin deletes the throwaway article in every locale", gone);
-  equal("…both versions", gone.result?.deleted, 2);
+  equal("…both versions (published rows were unpublished)", gone.result?.deleted, 2);
+  refused("…and its review state is gone with it", await admin.invoke("review_options", { type: "article", document_id: doc, locale: "en" }), /no longer exists/);
   admin.close();
 }

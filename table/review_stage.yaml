@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A stage of a review workflow (chunk 12): name (unique in its workflow), colour, order. Its
+# roles (review_stage_role) say who may move entries into and out of it. Deleting a stage that
+# entries are on goes through the Delete stage action (delete_stage), which moves them first.
+# Spec: agents/chunks/12-review-workflows/notes/workflows-and-stages.md
+datasource: contrapi
+title: Review stage
+columns:
+  id: { type: int, flags: [id, auto] }
+  workflow_id: { type: int, flags: [mandatory], label: Workflow, references: { table: review_workflow, kind: has_one, name: workflow } }
+  workflow.name: { type: string, label: Workflow name }
+  position: { type: int, flags: [mandatory], label: Order }
+  name: { type: string, flags: [title, mandatory, searchable], label: Stage name }
+  color: { type: string, flags: [mandatory], label: Color, default: "#4945FF" }
+  # "author, editor" per direction: the stage card's two role lists, for the stages page.
+  roles_to:
+    type: string
+    label: May move entries here
+    expr: 'sql::expr("(SELECT string_agg(r.role, '', '' ORDER BY r.role) FROM review_stage_role r WHERE r.stage_id = \"review_stage\".\"id\" AND r.direction = ''to'')")'
+  roles_from:
+    type: string
+    label: May move entries out
+    expr: 'sql::expr("(SELECT string_agg(r.role, '', '' ORDER BY r.role) FROM review_stage_role r WHERE r.stage_id = \"review_stage\".\"id\" AND r.direction = ''from'')")'
+  entry_count: { type: int, label: Entries moved here, rollup: { relation: entries, op: count } }
+references:
+  roles: { table: review_stage_role, kind: has_many, foreign_key: stage_id }
+  entries: { table: entry_review, kind: has_many, foreign_key: stage_id }
+postgres:
+  listen: [review_stage, review_stage_role, entry_review]
+log_changes: { into: review_log }
+hook:
+  normalise: |
+    if record.name != () { record.name.trim(); }
+    if record.color != () { record.color.trim(); record.color.make_upper(); }
+    record
+  validate: |
+    import "content" as content;
+    let refusal = content::review_stage_problem(#{ review_stage: table("review_stage") }, record, stored, op);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let refusal = content::stage_delete_refusal(#{ review_workflow: table("review_workflow"), review_stage: table("review_stage"), entry_review: table("entry_review") }, row, true);
+    if refusal != () { throw refusal; }

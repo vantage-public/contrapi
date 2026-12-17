@@ -27,6 +27,15 @@ export type QueueRow = {
   updated_by_id?: string | null;
   updated_by_name?: string | null;
   content_updated_at?: string | null;
+  // Chunk 12: the review stage and assignee (types in a review workflow; null otherwise).
+  review_stage_id?: number | null;
+  review_stage_name?: string | null;
+  review_stage_color?: string | null;
+  assignee_id?: string | null;
+  assignee_name?: string | null;
+  stage_changed_at?: string | null;
+  stage_changed_by_name?: string | null;
+  ready_to_publish?: boolean | null;
 };
 
 /** "article:1": the content row behind a queue row, as record_actions keys it. */

@@ -42,6 +42,7 @@ body: |
   if ids.len() > 100 { fail("Publish at most 100 entries at once"); }
   let h = #{};
   for k in content::walk_tables() { h[k] = table(k); }
+  for k in content::review_tables() { h[k] = table(k); }
   // The document × locale pairs (one locale, or several with `locales`), each code configured.
   let sel = content::locale_pairs(h, t, ids, args.locale, args.locales, "publish");
   if sel.error != () { fail(sel.error); }
@@ -58,6 +59,18 @@ body: |
   for pair in sel.pairs {
     let draft = content::draft_row(h[t], t, pair.document_id, pair.locale);
     if draft == () { fail("An entry to publish no longer exists"); }
+    // Chunk 12: a type in a review workflow publishes only from its required stage, checked
+    // before the field rules (Strapi's order). The desktop admin isn't held (a state lock).
+    // Spec: agents/chunks/12-review-workflows/notes/required-stage-to-publish.md
+    if !desktop {
+      let stage = content::stage_problem(h, t, draft);
+      if stage != () {
+        if ids.len() == 1 && sel.locales.len() == 1 {
+          fail(`This entry must be in the "${content::review_state(h, t, draft.document_id, draft.locale).required_stage.name}" stage before it is published`);
+        }
+        fail(content::pair_problem(h, t, draft, stage, ids.len(), sel.locales.len()));
+      }
+    }
     let problem = content::publish_problem(h, t, draft);
     if problem != () {
       // One entry in one locale: the field's own message, so the edit view puts it under the field.
