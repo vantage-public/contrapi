@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { FileText } from "lucide-react";
 import { useDb, setToken } from "../db";
+import { useSettings } from "../settings";
 
-/** The web admin's sign-in: runs the project's `sign_in` action, keeps the token, reconnects. */
+/** The web admin's sign-in: runs the project's `sign_in` action, keeps the token, reconnects.
+ *  Where the environment's settings list demo accounts, one button per role fills them in. */
 export function SignIn({ notice }: { notice?: string }) {
   const db = useDb();
+  const demos = useSettings().demo ?? [];
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +70,26 @@ export function SignIn({ notice }: { notice?: string }) {
         >
           {pending ? "Signing in…" : "Login"}
         </button>
+        {demos.length > 0 && (
+          <div className="mt-6 border-t border-neutral-200 pt-4">
+            <p className="mb-2 text-xs text-neutral-600">Demo accounts: fill in one role</p>
+            <div className="grid grid-cols-2 gap-2">
+              {demos.map((d) => (
+                <button
+                  key={d.email} type="button"
+                  onClick={() => {
+                    setEmail(d.email);
+                    setPassword(d.password);
+                    setError(null);
+                  }}
+                  className="rounded border border-neutral-200 px-3 py-1.5 text-sm text-neutral-800 hover:border-primary-500"
+                >
+                  {d.role}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </form>
     </div>
   );

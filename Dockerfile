@@ -27,5 +27,8 @@ COPY action /app/project/action
 # Rhai modules the actions import (delete_entries: lib/content.rhai).
 COPY lib /app/project/lib
 COPY --from=web /app/out /app/web
+# This image is the hosted demo, so its sign-in page shows one button per demo account
+# (docs/demo-accounts.md). An installation of your own leaves this line out.
+COPY deploy/hosted-demo/settings.json /app/web/config/settings.json
 ENV VANTAGE_API=${API}
 CMD ["--static", "/app/web"]

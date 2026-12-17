@@ -6,7 +6,7 @@ dynamic zones (blocks and their contents) from agents/chunks/05-dynamic-zones/se
 Review workflows (chunk 12) from agents/chunks/12-review-workflows/seed/.
 
 Run from anywhere: python3 -I tests/make_seed.py
-The seed replaces every row (admin people included, so their passwords must be set again).
+The seed replaces every row; the admin people come back with the demo password.
 `python3 -I tests/make_seed.py review` prints only chunk 12's rows, for a database that has the rest.
 """
 import json
@@ -71,6 +71,11 @@ ZONES = [
 ]
 ZONE_TABLES = list(dict.fromkeys(t for t, *_ in ZONES if t not in COMPONENTS))
 
+# Every seeded admin person signs in with the demo password `contrapi-demo-2026`
+# (docs/demo-accounts.md). An argon2id hash from tests/hash_password.mjs, the format
+# session.check_password verifies.
+DEMO_PASSWORD_HASH = "$argon2id$v=19$m=19456,t=2,p=1$9dn1Ylwgie4PatpOM2PI2A$6hDLfGt3ONKarEj0yfm4VS1lcF4eg+KrwjSSaW1t50s"
+
 
 def lit(v):
     if v is None:
@@ -111,7 +116,7 @@ def review_seed_sql():
 
 
 # `make_seed.py review`: only chunk 12's rows (to stdout), for a database that already has the
-# rest (loading the whole seed would wipe the admin passwords).
+# rest (loading the whole seed would reset the admin passwords to the demo one).
 if len(sys.argv) > 1 and sys.argv[1] == "review":
     print("BEGIN;")
     print("\n".join(["DELETE FROM entry_review;", "DELETE FROM review_workflow_type;", "DELETE FROM review_stage_role;",
@@ -150,9 +155,9 @@ lines = [
     *[f"INSERT INTO locale_settings (id, default_locale) VALUES ({r['id']}, {lit(r['default_locale'])});"
       for r in json.loads((SEED_07 / "locale_settings.json").read_text())],
     "-- Admin people (chunk 09: fixed ids, roles and languages in their own tables).",
-    "-- Passwords are set from the desktop (Admin users > Set password).",
-    *[f"INSERT INTO admin_user (id, name, email, active) VALUES "
-      f"({lit(r['id'])}, {lit(r['name'])}, {lit(r['email'])}, {lit(r['active'])});"
+    "-- Demo password for all of them: docs/demo-accounts.md. Never load this seed in production.",
+    *[f"INSERT INTO admin_user (id, name, email, active, password_hash) VALUES "
+      f"({lit(r['id'])}, {lit(r['name'])}, {lit(r['email'])}, {lit(r['active'])}, {lit(DEMO_PASSWORD_HASH)});"
       for r in json.loads((SEED_09 / "admin_user.json").read_text())],
     *[f"INSERT INTO admin_user_role (user_id, role) VALUES ({lit(r['user_id'])}, {lit(r['role'])});"
       for r in json.loads((SEED_09 / "admin_user_role.json").read_text())],

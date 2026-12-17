@@ -2,3 +2,5 @@ dist
 node_modules
 schema.json
 .schema.json.*.tmp
+# Local per-environment settings (demo accounts); the hosted demo's are in deploy/hosted-demo/.
+public/config/
