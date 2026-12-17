@@ -1,0 +1,120 @@
+# tests/access/release.yaml (chunk 14): releases. The table's own rule (table/release.yaml,
+# invariants.id) shows every release to whoever may publish in some language (Super Admin,
+# Editor, Reviewer, a Translator with languages) and lets them write it (a release belongs to no
+# one, rights.md); anyone else reads none and writes none. Pure authors see the releases of their
+# own entries through entry_release only (Q1). Clients never write it directly: the API entity
+# denies every write and the release actions write it (scenarios: tests/scenarios/releases.yaml).
+# Demo data (made through the actions on the local profile, then used in the browser): planned
+# "Launch day" (blocked), "Lancement FR", "Nothing yet" (empty) and "Summer launch"; "Desktop check"
+# ran. Counts are "at least": using the web adds releases.
+# Spec: agents/chunks/14-releases/notes/rights.md
+app: admin
+table: release
+cases:
+  - name: the super admin lists every release
+    as: staff.admin
+    list: { count: { min: 5 } }
+  - name: an editor lists every release
+    as: staff.editor
+    list: { count: { min: 5 } }
+  - name: a reviewer lists every release
+    as: staff.reviewer
+    list: { count: { min: 5 } }
+  - name: a French translator lists every release
+    as: staff.translator
+    list: { count: { min: 5 } }
+  - name: Theo (author + translator) lists every release
+    as: staff.writer
+    list: { count: { min: 5 } }
+  - name: a pure author lists no release
+    as: staff.author
+    list: { count: 0 }
+  - name: nobody with no role lists any
+    as: odd.no_roles
+    list: { count: 0 }
+  - name: nobody with an unknown role lists any
+    as: odd.unknown
+    list: { count: 0 }
+  - name: a translator without languages lists none
+    as: odd.translator_no_languages
+    list: { count: 0 }
+  - name: the super admin reads Launch day
+    as: staff.admin
+    record: { name: Launch day }
+    read: { visible: true }
+  - name: an editor reads Launch day
+    as: staff.editor
+    record: { name: Launch day }
+    read: { visible: true }
+  - name: a reviewer reads Launch day
+    as: staff.reviewer
+    record: { name: Launch day }
+    read: { visible: true }
+  - name: a French translator reads Launch day
+    as: staff.translator
+    record: { name: Launch day }
+    read: { visible: true }
+  - name: Theo (author + translator) reads Launch day
+    as: staff.writer
+    record: { name: Launch day }
+    read: { visible: true }
+  - name: a pure author can't read Launch day
+    as: staff.author
+    record: { name: Launch day }
+    read: { visible: false }
+  - name: an editor renames a planned release
+    as: staff.editor
+    record: { name: Launch day }
+    patch: { name: Launch day (renamed) }
+    expect: allowed
+  - name: a French translator renames a planned release
+    as: staff.translator
+    record: { name: Launch day }
+    patch: { name: Launch day (renamed) }
+    expect: allowed
+  - name: a pure author can't rename a release
+    as: staff.author
+    record: { name: Launch day }
+    patch: { name: Launch day (renamed) }
+    expect: refused
+  - name: a translator without languages can't rename a release
+    as: odd.translator_no_languages
+    record: { name: Launch day }
+    patch: { name: Launch day (renamed) }
+    expect: refused
+  - name: a reviewer creates a release
+    as: staff.reviewer
+    insert: { name: Reviewer's release, state: planned, release_mode: all_or_nothing, epoch: 0 }
+    expect: allowed
+  - name: a pure author can't create a release
+    as: staff.author
+    insert: { name: Author's release, state: planned, release_mode: all_or_nothing, epoch: 0 }
+    expect: refused
+  - name: an editor can't create a second planned "Launch day"
+    as: staff.editor
+    insert: { name: Launch day, state: planned, release_mode: all_or_nothing, epoch: 0 }
+    expect: { refused: A planned release is already called }
+  - name: an editor can't start a release as done
+    as: staff.editor
+    insert: { name: Already done, state: done, release_mode: all_or_nothing, epoch: 0 }
+    expect: { refused: A new release starts planned }
+  - name: an editor deletes an empty planned release
+    as: staff.editor
+    record: { name: Nothing yet }
+    delete: true
+    expect: allowed
+  - name: a pure author can't delete a release
+    as: staff.author
+    record: { name: Nothing yet }
+    delete: true
+    expect: refused
+  - name: an editor can't rename a release that ran
+    as: staff.editor
+    record: { name: Desktop check }
+    patch: { name: Desktop check (again) }
+    expect: { refused: has already run }
+  - name: an editor can't delete a release that ran
+    as: staff.editor
+    record: { name: Desktop check }
+    delete: true
+    expect: { refused: stays as a record }

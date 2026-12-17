@@ -1,0 +1,35 @@
+# tests/access/entry_release.yaml (chunk 14): the planned releases an entry is in (the edit view's
+# Releases box, the list's "To be released in"). Read-only (a query table). The editorial rule
+# (datasource/contrapi.yaml) guards it by `created_by_id`, the entry's creator: everyone with a
+# reading role sees every row; a pure author sees only the releases of their own entries (Q1).
+# Demo data: Arthur's article p6khbwj0s2g1y8xgtl8rpsys (English) is in Launch day, its French
+# version (Fran's) in Lancement FR, and the imported plan ysf6c3nbf9n2ik07vr572kve (Pro Rocket,
+# nobody's) in Launch day.
+# Spec: agents/chunks/14-releases/notes/rights.md, model.md ("entry_release")
+app: admin
+table: entry_release
+cases:
+  - name: an editor lists every planned release entry
+    as: staff.editor
+    list: { count: { min: 3 } }
+  - name: a reviewer lists every planned release entry
+    as: staff.reviewer
+    list: { count: { min: 3 } }
+  - name: Arthur (author) lists only his own entries' releases
+    as: staff.author
+    list: { count: 1 }
+  - name: Arthur sees his article is in Launch day
+    as: staff.author
+    record: { document_id: p6khbwj0s2g1y8xgtl8rpsys, locale: en }
+    read: { visible: true }
+  - name: Arthur can't see the French version's release (Fran's)
+    as: staff.author
+    record: { document_id: p6khbwj0s2g1y8xgtl8rpsys, locale: fr }
+    read: { visible: false }
+  - name: Arthur can't see the release of an entry that isn't his
+    as: staff.author
+    record: { document_id: ysf6c3nbf9n2ik07vr572kve, locale: en }
+    read: { visible: false }
+  - name: nobody with no role sees any
+    as: odd.no_roles
+    list: { count: 0 }

@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The Releases list's "x of y ready" and Ready / Blocked / Empty chips (chunk 14): readiness of the
+# planned releases on screen, worked out now (the same lib/release.rhai entry_state as
+# check_release), counts only. At most 50 releases at once (the list shows 10 a page). Frozen or
+# unknown ids are left out. Writes nothing.
+# Spec: agents/chunks/14-releases/notes/model.md, screens.md §1
+kind: script
+label: Release readiness
+icon: ListChecks
+params:
+  release_ids: { type: array, label: Releases }
+returns:
+  releases: { type: array }
+body: |
+  import "release" as release;
+  let ids = args.release_ids;
+  if ids == () { ids = []; }
+  if ids.len() > 50 { fail("Check at most 50 releases at once"); }
+  let desktop = session.is_desktop();
+  let h = #{};
+  for k in release::release_tables() { h[k] = table(k); }
+  let ints = ids.map(|i| if type_of(i) == "string" { parse_int(i) } else { i });
+  let out = [];
+  if ints.len() == 0 { return #{ releases: out }; }
+  let planned = table("release").where("id", "in", ints).where("state", "planned").list();
+  if planned.len() == 0 { return #{ releases: out }; }
+  // One read for every entry of the releases on screen.
+  let counts = #{};
+  for rel in planned { counts[rel.id.to_string()] = #{ total: 0, ready: 0 }; }
+  for a in table("release_action").where("release_id", "in", planned.map(|r| r.id)).list() {
+    let c = counts[a.release_id.to_string()];
+    if c == () { continue; }
+    c.total += 1;
+    if release::entry_state(h, a, desktop).ready { c.ready += 1; }
+    counts[a.release_id.to_string()] = c;
+  }
+  for rel in planned {
+    let c = counts[rel.id.to_string()];
+    out.push(#{ id: rel.id, total: c.total, ready: c.ready, readiness: release::readiness(rel.release_mode, c.total, c.ready) });
+  }
+  #{ releases: out }

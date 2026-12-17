@@ -3,8 +3,8 @@ import { CircleAlert, CircleCheck, X } from "lucide-react";
 
 const toaster = createToaster({ placement: "top-end", gap: 12, overlap: false });
 
-export function showToast(title: string, type: "success" | "error" = "success") {
-  toaster.create({ title, type, duration: type === "error" ? 6000 : 4000 });
+export function showToast(title: string, type: "success" | "error" = "success", description?: string) {
+  toaster.create({ title, type, description, duration: type === "error" ? 6000 : description ? 6000 : 4000 });
 }
 
 /** Mount once: the app's notices (Strapi's top-right toasts), green for success, red for errors. */
@@ -20,7 +20,10 @@ export function Toaster() {
             }`}
           >
             {error ? <CircleAlert size={18} className="shrink-0 text-red-600" /> : <CircleCheck size={18} className="shrink-0 text-[#2f6846]" />}
-            <Toast.Title className="flex-1 font-semibold">{toast.title}</Toast.Title>
+            <div className="flex-1">
+              <Toast.Title className="font-semibold">{toast.title}</Toast.Title>
+              {toast.description && <Toast.Description className="text-sm">{toast.description}</Toast.Description>}
+            </div>
             <Toast.CloseTrigger aria-label="Close" className="text-neutral-600 hover:text-neutral-800">
               <X size={14} />
             </Toast.CloseTrigger>

@@ -45,5 +45,15 @@ body: |
   }
   // Chunk 12: the review stages and assignees of that locale's entries.
   for r in table("entry_review").where("locale", code).list() { table("entry_review").delete(r.id); }
+  // Chunk 14: that locale's entries leave every planned release; releases that ran keep theirs.
+  let planned = #{};
+  for a in table("release_action").where("locale", code).list() {
+    let rk = a.release_id.to_string();
+    if !(rk in planned) {
+      let r = table("release").get(a.release_id);
+      planned[rk] = r != () && r.state == "planned";
+    }
+    if planned[rk] { table("release_action").delete(a.id); }
+  }
   table("locale").delete(code);
   #{ deleted: deleted, components: components, translations: translations }

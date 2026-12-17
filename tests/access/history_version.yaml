@@ -29,9 +29,11 @@ cases:
   - name: Theo (author + translator) lists every version
     as: staff.writer
     list: { count: { min: 95 } }
+  # Arthur's own entries' versions only: a handful (4 after the baseline; publishing his entries,
+  # by hand or in a release (chunk 14), adds one each), never the 95+ everyone else lists.
   - name: Arthur (author) lists his own entries' versions only
     as: staff.author
-    list: { count: 4 }
+    list: { count: { min: 4, max: 20 } }
   - name: nobody with no role lists none
     as: odd.no_roles
     list: { count: 0 }

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe 14: New / Edit release (schedule)</title>
+<style>
+  /* Wireframe only: layout, no styling work. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #222; background: #fff; }
+  .state-label { background: #ffe; border: 1px dashed #aa8; padding: 6px 10px; margin: 24px 16px 0; font-size: 12px; }
+  .note { font-size: 12px; color: #555; margin: 4px 16px; }
+  .dialog { border: 2px solid #555; margin: 8px 16px 24px; width: 520px; }
+  .dialog header { border-bottom: 1px solid #999; padding: 10px 14px; font-weight: bold; display: flex; }
+  .dialog header span:last-child { margin-left: auto; font-weight: normal; }
+  .dialog section { padding: 10px 14px; border-bottom: 1px solid #ddd; }
+  .dialog footer { padding: 10px 14px; display: flex; gap: 8px; justify-content: flex-end; }
+  h3 { font-size: 13px; margin: 0 0 8px; }
+  label { display: block; font-size: 12px; margin: 8px 0 2px; }
+  .input { border: 1px solid #555; padding: 4px 8px; min-height: 18px; }
+  .select { border: 1px solid #555; padding: 4px 8px; }
+  .select::after { content: " ▾"; float: right; }
+  .grid3 { display: grid; grid-template-columns: 1fr 90px 1.6fr; gap: 8px; }
+  .btn { border: 1px solid #555; padding: 3px 10px; background: #f4f4f4; font-size: 12px; }
+  .btn.primary { background: #333; color: #fff; }
+  .muted { color: #777; font-size: 12px; }
+  .err { color: #a00; font-size: 12px; }
+  .radio { border: 1px solid #999; padding: 8px; margin: 6px 0; }
+  .radio.on { border: 2px solid #333; }
+  .disabled { color: #aaa; }
+  .list { border: 1px solid #555; margin-top: 2px; font-size: 12px; }
+  .list div { padding: 3px 8px; border-bottom: 1px solid #eee; }
+</style>
+</head>
+<body>
+
+<p class="note">Wireframe for approval (14). The "New release" / "Edit release" dialog (Strapi: a side drawer) from
+the Releases list, the release page's Edit, and Add to release (Q12). Every field and message is Strapi's except where
+marked "ours". Saved through <code>save_release</code>; the time is stored as an instant (UTC) and shown in the
+release's own timezone. Timezone starts at the person's browser zone (Q6: no Settings page).</p>
+
+<!-- ============================================================ STATE 1 -->
+<div class="state-label">State 1: New release, scheduled (checkbox cleared).</div>
+<div class="dialog">
+  <header><span>New release</span><span>✕</span></header>
+  <section>
+    <h3>Release info</h3>
+    <label>Release name *</label>
+    <div class="input">Weekly plans</div>
+    <label>Schedule</label>
+    <div>☐ I don't have a release date yet</div>
+    <div class="grid3">
+      <div><label>Date *</label><div class="input">01/02/2026</div></div>
+      <div><label>Time *</label><div class="select">12:00</div></div>
+      <div><label>Timezone *</label><div class="select">UTC+00:00 Europe/London</div></div>
+    </div>
+    <div class="muted">Goes out on Sun 1 Feb 2026 at 12:00 London time (13:00 in Paris).  <i>(ours)</i></div>
+  </section>
+  <section>
+    <h3>Release mode</h3>
+    <div class="radio on">◉ <b>Require every entry to be ready</b><br>
+      <span class="muted">Nothing is released unless every entry is ready at the scheduled time.</span></div>
+    <div class="radio">○ <b>Release all ready entries</b><br>
+      <span class="muted">Releases entries that are ready and skips the rest at the scheduled time.</span></div>
+  </section>
+  <footer><span class="btn">Cancel</span><span class="btn primary">Create release</span></footer>
+</div>
+
+<!-- ============================================================ STATE 2 -->
+<div class="state-label">State 2: no date yet (checkbox ticked): date, time and timezone are hidden; the release is published by hand.</div>
+<div class="dialog">
+  <header><span>New release</span><span>✕</span></header>
+  <section>
+    <h3>Release info</h3>
+    <label>Release name *</label><div class="input">Spring launch</div>
+    <label>Schedule</label>
+    <div>☑ I don't have a release date yet</div>
+  </section>
+  <section><h3>Release mode</h3><div class="radio on">◉ <b>Require every entry to be ready</b></div><div class="radio">○ <b>Release all ready entries</b></div></section>
+  <footer><span class="btn">Cancel</span><span class="btn primary">Create release</span></footer>
+</div>
+
+<!-- ============================================================ STATE 3 -->
+<div class="state-label">State 3: errors from the server, under their fields.</div>
+<div class="dialog">
+  <header><span>New release</span><span>✕</span></header>
+  <section>
+    <label>Release name *</label><div class="input">Spring launch</div>
+    <div class="err">A planned release is already called "Spring launch"</div>
+    <div class="grid3">
+      <div><label>Date *</label><div class="input">01/02/2026</div></div>
+      <div><label>Time *</label><div class="select">09:00</div></div>
+      <div><label>Timezone *</label><div class="select">UTC+00:00 Europe/London</div></div>
+    </div>
+    <div class="err">The scheduled time has already passed</div>
+  </section>
+  <footer><span class="btn">Cancel</span><span class="btn primary">Create release</span></footer>
+</div>
+
+<!-- ============================================================ STATE 4 -->
+<div class="state-label">State 4: Time and Timezone open. Time in 15-minute steps (24 h); timezones by name with today's offset, searchable.</div>
+<div class="dialog">
+  <header><span>Edit release</span><span>✕</span></header>
+  <section>
+    <div class="grid3">
+      <div><label>Date *</label><div class="input">01/02/2026</div></div>
+      <div><label>Time *</label><div class="select">12:00</div>
+        <div class="list"><div>11:30</div><div>11:45</div><div><b>12:00</b></div><div>12:15</div></div></div>
+      <div><label>Timezone *</label><div class="input">par|</div>
+        <div class="list"><div>UTC+01:00 Europe/Paris</div><div>UTC-03:00 America/Paramaribo</div></div></div>
+    </div>
+  </section>
+  <footer><span class="btn">Cancel</span><span class="btn primary">Save</span></footer>
+</div>
+
+<!-- ============================================================ STATE 5 -->
+<div class="state-label">State 5: a release that already ran: Edit isn't offered (the menu shows nothing but "Create release from skipped" for Partial/Failed).</div>
+
+</body>
+</html>

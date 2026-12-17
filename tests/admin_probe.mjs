@@ -59,14 +59,20 @@ const COMPONENTS = ["seos", "navbars", "footers", "links", "buttons", "perks", "
 equal("the schema lists the 12 content entities, the 32 component tables and the menu's waiting counts",
   tables.map((t) => t.name).sort(),
   [...LISTS.map(([t]) => t).filter((t, i, a) => a.indexOf(t) === i), ...COMPONENTS, "waiting_by_type",
-    "locales", "translation_todo", "entry_queue", "review_stages", "review_workflow_types", "history_versions"].sort());
+    "locales", "translation_todo", "entry_queue", "review_stages", "review_workflow_types", "history_versions",
+    "releases", "release_actions", "entry_releases"].sort());
 const actionNames = (() => { try { return (JSON.parse(schema).actions ?? []).map((a) => a.name).sort(); } catch { return []; } })();
 // Chunk 09: me, record_actions (who may do what, per record) and check_delete. No action about
 // people (roles, languages, sessions) is served: they are managed on the desktop.
 equal("the schema's actions", actionNames,
-  ["assign_entry", "assignee_options", "check_delete", "check_publish", "check_uid", "clone_entry", "create_entry", "create_translation", "delete_entries", "describe_fields",
-    "discard_draft", "generate_uid", "mark_translated", "me", "move_stage", "publish_entries", "record_actions", "restore_version", "review_options", "save_filled_translation", "sign_in", "sign_out",
-    "snapshot_version", "translation_diff", "unpublish_entries", "version_preview"]);
+  ["add_to_release", "assign_entry", "assignee_options", "check_delete", "check_publish", "check_release", "check_uid", "clone_entry", "create_entry", "create_translation", "delete_entries",
+    "delete_release", "describe_fields", "discard_draft", "generate_uid", "mark_translated", "me", "move_stage", "publish_entries", "record_actions", "release_from_skipped",
+    "release_publish", "release_readiness", "release_rights", "remove_from_release", "restore_version", "review_options", "save_filled_translation", "save_release",
+    "set_release_action_type", "sign_in", "sign_out", "snapshot_version", "translation_diff", "unpublish_entries", "version_preview"]);
+// Chunk 14: releases are read-only for clients; every write goes through the release actions.
+check("releases, their entries and entry_releases are read-only",
+  ["releases", "release_actions", "entry_releases"].every((n) => tables.find((t) => t.name === n)?.read_only === true),
+  JSON.stringify(["releases", "release_actions", "entry_releases"].map((n) => tables.find((t) => t.name === n)?.read_only)));
 // Chunk 13: versions are read-only for clients and never carry their snapshot (`data`);
 // record_history_baseline and purge_expired_history are desktop only (not in the list above).
 const historyTable = tables.find((t) => t.name === "history_versions");
@@ -556,6 +562,7 @@ if (signedOutOnly) {
 
   await rolesProbe(token);
   await historyProbe(token);
+  await releasesProbe(token);
 
   // delete_entries: its refusals only, so the seeded data stays as it is (the deletes
   // themselves are covered by tests/scenarios/delete-entries.yaml).
@@ -893,5 +900,142 @@ async function historyProbe(adminToken) {
   ok("delete the throwaway plan (history)", gone);
   vs = await versions();
   check("…every version of it now has an expiry date", vs.length === 4 && vs.every((v) => v.expires_at !== null), JSON.stringify(vs.map((v) => v.expires_at)));
+  c.close();
+}
+
+/*
+ * Chunk 14: releases over the API, on throwaway entries the CI admin makes: a plan (ready) and an
+ * article (blocked: the seeded workflow's "Reviewed" stage, and no description). A blocked
+ * release is refused with the entry's reason and writes nothing; role refusals (author, French
+ * translator), each changing nothing; the release goes out all or nothing (done, the plan
+ * published with its history version, the outcomes recorded) and can't run twice or change; a
+ * "Release all ready entries" release goes out partial, and "Create release from skipped" copies
+ * what it skipped; deleting an entry removes it from planned releases only. Clean-up: the
+ * throwaway entries and planned releases go; the releases that ran stay as records (only the
+ * desktop deletes those). Spec: agents/chunks/14-releases/notes/
+ */
+async function releasesProbe(adminToken) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const emailOf = (role) => authorEmail.replace(/^ci-author@/, `ci-${role}@`);
+  const c = await connect(api, adminToken);
+  let n = 0;
+  // Each read with a filter of its own, so an open list never answers with old rows.
+  // (on a column the entity filters by and no row leaves empty)
+  const fresh = { releases: "state", release_actions: "type", entry_releases: "entry_type" };
+  const list = async (conn, table, where) => rows(await conn.send({ t: "open_table", table,
+    where: [...where, [fresh[table] ?? "document_id", "not_in", [`zz-r-${++n}`]]], limit: 100 }));
+  const stamp = `zz-probe-rel-${Date.now().toString(36)}`;
+  const plan = await c.invoke("create_entry", { type: "plan", locale: "en", values: { name: `${stamp} plan` } });
+  ok("create_entry a throwaway plan (releases)", plan);
+  const planDoc = plan.result?.document_id ?? "zz";
+  const plan2 = await c.invoke("create_entry", { type: "plan", locale: "en", values: { name: `${stamp} plan 2` } });
+  ok("…and a second one", plan2);
+  const plan2Doc = plan2.result?.document_id ?? "zz";
+  const art = await c.invoke("create_entry", { type: "article", locale: "en", values: { title: `${stamp} article`, slug: stamp } });
+  ok("…and a throwaway article (no description, in To do)", art);
+  const artDoc = art.result?.document_id ?? "zz";
+  const releaseRow = async (id) => (await list(c, "releases", [["state", "in", ["planned", "done", "partial", "failed"]]])).find((r) => String(r.id) === String(id));
+  const entriesOf = async (id) => list(c, "release_actions", [["release_id", "eq", Number(id)]]);
+
+  // A planned release, filled through the actions only.
+  const made = await c.invoke("save_release", { name: `${stamp} R1`, release_mode: "all_or_nothing" });
+  ok("save_release a throwaway release", made);
+  const r1 = made.result?.id;
+  refused("a second planned release with the same name (must be refused)",
+    await c.invoke("save_release", { name: `${stamp} R1`, release_mode: "all_or_nothing" }), /A planned release is already called/);
+  refused("a client write to releases (must be refused)", await c.send({ t: "flash", table: "releases", rid: String(r1), patch: { state: "done" } }));
+  refused("a client insert into release_actions (must be refused)",
+    await c.send({ t: "flash", table: "release_actions", patch: { release_id: r1, type: "publish", entry_type: "plan", document_id: planDoc, locale: "en" } }));
+  equal("add_to_release the plan", (await c.invoke("add_to_release", { release_id: r1, type: "plan", document_ids: [planDoc], locale: "en", action_type: "publish" })).result,
+    { added: 1, already_in_release: 0, total: 1 });
+  equal("…again: counted as already in the release", (await c.invoke("add_to_release", { release_id: r1, type: "plan", document_ids: [planDoc], locale: "en", action_type: "publish" })).result,
+    { added: 0, already_in_release: 1, total: 1 });
+  ok("add_to_release the article", await c.invoke("add_to_release", { release_id: r1, type: "article", document_ids: [artDoc], locale: "en", action_type: "publish" }));
+  refused("add_to_release a type without draft & publish (must be refused)",
+    await c.invoke("add_to_release", { release_id: r1, type: "category", document_ids: ["zz"], locale: "en", action_type: "publish" }), /has no draft & publish/);
+  const er = await list(c, "entry_releases", [["entry_type", "eq", "plan"], ["document_id", "eq", planDoc]]);
+  equal("entry_releases names the plan's planned release", er.map((r) => [r.release_name, r.type, r.locale]), [[`${stamp} R1`, "publish", "en"]]);
+
+  // Blocked: refused with the article's reason, nothing written.
+  const checked = (await c.invoke("check_release", { release_id: r1 })).result;
+  equal("check_release: blocked by the article (its stage first)", [checked?.readiness, checked?.ready, checked?.total, checked?.entries?.find((e) => !e.ready)?.problem],
+    ["blocked", 1, 2, 'Not in "Reviewed" yet']);
+  const readiness = (await c.invoke("release_readiness", { release_ids: [r1] })).result?.releases?.[0];
+  equal("release_readiness agrees", [readiness?.readiness, readiness?.ready, readiness?.total], ["blocked", 1, 2]);
+  refused("release_publish of the blocked release (must be refused with the entry's reason)",
+    await c.invoke("release_publish", { release_id: r1 }), new RegExp(`${stamp} article \\(English \\(en\\)\\): Not in "Reviewed" yet`));
+  equal("…nothing was written: still planned, no outcomes, the plan not published",
+    [(await releaseRow(r1))?.state, (await entriesOf(r1)).map((a) => a.outcome),
+      (await list(c, "plans", [["document_id", "eq", planDoc], ["is_list_row", "eq", false]])).length],
+    ["planned", [null, null], 0]);
+
+  // Roles: an author manages nothing and sees no release; a French translator can't run English.
+  async function as(role) {
+    await sleep(700);
+    const anonC = await connect(api);
+    const r = await anonC.invoke("sign_in", { email: emailOf(role), password });
+    anonC.close();
+    ok(`sign_in as the throwaway ${role} (releases)`, r);
+    return connect(api, r.result?.token);
+  }
+  const au = await as("author");
+  equal("the author lists no release", (await list(au, "releases", [["state", "eq", "planned"]])).length, 0);
+  refused("the author's save_release (must be refused)", await au.invoke("save_release", { name: `${stamp} author's` }), /You may not manage releases/);
+  refused("the author's add_to_release (must be refused)",
+    await au.invoke("add_to_release", { release_id: r1, type: "plan", document_ids: [plan2Doc], locale: "en", action_type: "publish" }), /You may not publish entries/);
+  refused("the author's release_publish (must be refused)", await au.invoke("release_publish", { release_id: r1 }), /You may not publish entries/);
+  au.close();
+  const tr = await as("translator");
+  equal("the French translator reads the release", (await list(tr, "releases", [["state", "eq", "planned"]])).some((r) => String(r.id) === String(r1)), true);
+  refused("the translator's release_publish of English entries (must be refused)",
+    await tr.invoke("release_publish", { release_id: r1 }), /You may not publish entries in English \(en\)/);
+  refused("the translator's add_to_release in English (must be refused)",
+    await tr.invoke("add_to_release", { release_id: r1, type: "plan", document_ids: [plan2Doc], locale: "en", action_type: "publish" }), /You may not publish entries in English \(en\)/);
+  refused("the translator's removal of an English entry (must be refused)",
+    await tr.invoke("remove_from_release", { action_id: Number((await entriesOf(r1))[0]?.id ?? 0) }), /You may not publish entries in English \(en\)/);
+  tr.close();
+  equal("the refusals changed nothing", [(await releaseRow(r1))?.state, (await entriesOf(r1)).length], ["planned", 2]);
+
+  // All or nothing: without the article the release is ready and goes out whole.
+  const artEntry = (await entriesOf(r1)).find((a) => a.entry_type === "article");
+  ok("remove_from_release the article", await c.invoke("remove_from_release", { action_id: Number(artEntry?.id ?? 0) }));
+  const run = await c.invoke("release_publish", { release_id: r1 });
+  ok("release_publish the ready release", run);
+  equal("…done: one published, nothing skipped", [run.result?.state, run.result?.published, run.result?.skipped, run.result?.message],
+    ["done", 1, 0, "Release was published successfully."]);
+  const after = await releaseRow(r1);
+  equal("…frozen as done with its totals", [after?.state, after?.published_count, after?.skipped_count, after?.released_at !== null], ["done", 1, 0, true]);
+  equal("…the entry's outcome is recorded", (await entriesOf(r1)).map((a) => a.outcome), ["published"]);
+  equal("…the plan is published", (await list(c, "plans", [["document_id", "eq", planDoc], ["is_list_row", "eq", false]])).length, 1);
+  equal("…with a history version of the publish (chunk 13)",
+    (await list(c, "history_versions", [["entry_type", "eq", "plan"], ["document_id", "eq", planDoc]])).map((v) => v.event).includes("published"), true);
+  refused("release_publish again (must be refused)", await c.invoke("release_publish", { release_id: r1 }), /This release has already run/);
+  refused("a rename of the release that ran (must be refused)", await c.invoke("save_release", { id: r1, name: `${stamp} R1 again` }), /has already run and can't be changed/);
+  refused("add_to_release to the release that ran (must be refused)",
+    await c.invoke("add_to_release", { release_id: r1, type: "plan", document_ids: [plan2Doc], locale: "en", action_type: "publish" }), /This release has already run/);
+  refused("delete_release of the release that ran (must be refused)", await c.invoke("delete_release", { release_id: r1 }), /stays as a record/);
+
+  // Release all ready entries: the plan goes out, the article is skipped with its reason.
+  const r2 = (await c.invoke("save_release", { name: `${stamp} R2`, release_mode: "allow_partial" })).result?.id;
+  ok("add the second plan and the article to an allow-partial release",
+    await c.invoke("add_to_release", { release_id: r2, type: "plan", document_ids: [plan2Doc], locale: "en", action_type: "publish" }));
+  ok("…", await c.invoke("add_to_release", { release_id: r2, type: "article", document_ids: [artDoc], locale: "en", action_type: "publish" }));
+  const partial = await c.invoke("release_publish", { release_id: r2 });
+  equal("release_publish: partial, one released, one skipped", [partial.result?.state, partial.result?.published, partial.result?.skipped], ["partial", 1, 1]);
+  equal("…the article skipped with its reason",
+    (await entriesOf(r2)).map((a) => [a.entry_type, a.outcome, a.reason]).sort(), [["article", "skipped_invalid", 'Not in "Reviewed" yet'], ["plan", "published", null]]);
+  const copy = await c.invoke("release_from_skipped", { release_id: r2 });
+  ok("release_from_skipped", copy);
+  equal("…a new planned release with the skipped article", [(await releaseRow(copy.result?.id))?.state, (await entriesOf(copy.result?.id)).map((a) => a.entry_type)],
+    ["planned", ["article"]]);
+
+  // An entry deleted: it leaves the planned release; the releases that ran keep their record.
+  ok("delete the throwaway article", await c.invoke("delete_entries", { type: "article", document_ids: [artDoc], all_locales: true }));
+  equal("…it left the planned release", (await entriesOf(copy.result?.id)).length, 0);
+  equal("…the release that ran still names it", (await entriesOf(r2)).filter((a) => a.entry_type === "article").map((a) => a.outcome), ["skipped_invalid"]);
+
+  // Clean-up: the planned release and the plans go (unpublished first by delete_entries).
+  ok("delete_release the empty planned release", await c.invoke("delete_release", { release_id: copy.result?.id }));
+  ok("delete the throwaway plans", await c.invoke("delete_entries", { type: "plan", document_ids: [planDoc, plan2Doc], all_locales: true }));
   c.close();
 }

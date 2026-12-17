@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# New release / Edit release (chunk 14): its name and release mode (scheduling is postponed). One
+# write; the table's hook holds the data rules (a name, unique among planned releases, frozen
+# once run; lib/release.rhai). Whoever may publish in some language may create and edit any
+# planned release (rights.md: a release belongs to no one).
+# Spec: agents/chunks/14-releases/notes/screens.md §2, rights.md
+kind: script
+label: Save release
+icon: Save
+params:
+  id: { type: int, required: false, label: Release }
+  name: { type: string, label: Release name }
+  release_mode: { type: string, required: false, label: Release mode }
+returns:
+  id: { type: int }
+body: |
+  import "content" as content;
+  import "release" as release;
+  if !session.is_desktop() && !content::may_publish(session) { fail("You may not manage releases"); }
+  let mode = if args.release_mode == () || args.release_mode == "" { "all_or_nothing" } else { args.release_mode };
+  if mode != "all_or_nothing" && mode != "allow_partial" { fail("Pick a release mode"); }
+  let releases = table("release");
+  // The hook's refusal as the sentence the form shows under the name (without "write failed:").
+  if args.id == () {
+    let id = ();
+    try { id = releases.insert(#{ name: args.name, release_mode: mode, state: "planned", epoch: 0 }); }
+    catch (e) { fail(release::error_text(e)); }
+    return #{ id: id };
+  }
+  let rel = releases.get(args.id);
+  if rel == () { fail("This release no longer exists"); }
+  try { releases.patch(rel.id, #{ name: args.name, release_mode: mode }); }
+  catch (e) { fail(release::error_text(e)); }
+  #{ id: rel.id }

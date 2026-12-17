@@ -1,10 +1,12 @@
-import { observer, useCount, useWindow } from "@vantage-ui/client/react";
-import { ArrowDown, ArrowUp, EyeOff, FileX, Plus, Search, Send, Trash2, X } from "lucide-react";
+import { observer, useCollection, useCount, useWindow } from "@vantage-ui/client/react";
+import { ArrowDown, ArrowUp, EyeOff, FileX, PackageCheck, Plus, Search, Send, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { createPath, editPath, findType, type ContentType, type ListColumn } from "../contentTypes";
 import { entityOf, useDb, type ContentRow } from "../db";
-import { mayCreate, usePerson, useRecordActions, type RecordAction } from "../person";
+import { mayCreate, mayPublishIn, usePerson, useRecordActions, type RecordAction } from "../person";
+import { AddToReleaseDialog, ReleaseListCellView, type CellItem } from "../components/releases";
+import { releasePath, type ActionType } from "../releases";
 import { listQuery, serializeFilters } from "../filters";
 import { useLocales } from "../locales";
 import { formatValue, fullDate, relativeDate } from "../format";
@@ -16,7 +18,7 @@ import { BulkPublishDialog, BulkUnpublishDialog } from "../components/BulkPublis
 import { showToast } from "../components/Toaster";
 import { StageLabel, useReviewFilterInfo } from "../review";
 
-type Col = ListColumn & { sortable: boolean; kind: "title" | "plain" | "locales" | "status" | "updated" | "stage" | "assignee" };
+type Col = ListColumn & { sortable: boolean; kind: "title" | "plain" | "locales" | "status" | "updated" | "stage" | "assignee" | "releases" };
 
 function listColumns(t: ContentType, review: boolean): Col[] {
   const cols: Col[] = [
@@ -26,6 +28,8 @@ function listColumns(t: ContentType, review: boolean): Col[] {
   const locales: Col = { name: "locales", label: "Available in", sortable: false, kind: "locales" };
   if (t.localized && !review) cols.push(locales);
   if (t.draftAndPublish) cols.push({ name: "status", label: "Status", sortable: true, kind: "status" });
+  // Chunk 14: the planned releases each entry is in (one entry_releases read for the page).
+  if (t.draftAndPublish) cols.push({ name: "releases", label: "To be released in", sortable: false, kind: "releases" });
   // Chunk 12: types in a review workflow show the stage (sorted by its place in the workflow,
   // ours) and the assignee right after Status, then Available in (lists-home-queue.md,
   // mockups/list-review-columns.html, approved).
@@ -51,6 +55,7 @@ function colRem(c: Col): number {
   if (c.kind === "locales") return 7.5;
   if (c.kind === "stage") return 10.5;
   if (c.kind === "assignee") return 9.5;
+  if (c.kind === "releases") return 9.5;
   if (c.kind === "updated" || c.format === "relative") return 8.5;
   if (c.format === "money") return 6.5;
   if (c.format === "bool") return 5.5;
@@ -63,7 +68,7 @@ const tableMinRem = (cols: Col[]) =>
 /** The full value on hover, for text a narrow cell cuts off. */
 function cellTitle(c: Col, row: ContentRow): string | undefined {
   if (c.kind === "stage") return String(row.review_stage_name ?? "") || undefined;
-  if (c.kind === "locales" || c.kind === "status" || c.kind === "updated" || c.format === "relative") return undefined;
+  if (c.kind === "locales" || c.kind === "status" || c.kind === "updated" || c.kind === "releases" || c.format === "relative") return undefined;
   const v = row[c.name];
   return v === null || v === undefined || v === "" ? undefined : formatValue(v, c.format);
 }
@@ -105,7 +110,7 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
   // Ticked entries, by document id; ticks on rows that leave the list are dropped below.
   const [selected, setSelected] = useState<string[]>([]);
   const [deleting, setDeleting] = useState<DeleteRequest | null>(null);
-  const [bulk, setBulk] = useState<"publish" | "unpublish" | null>(null);
+  const [bulk, setBulk] = useState<"publish" | "unpublish" | "release" | null>(null);
 
   function update(changes: Record<string, string | null>) {
     const next = new URLSearchParams(params);
@@ -141,6 +146,10 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
   const canBulkPublish = bulkPublish && tickedRows.some((r) => r.status !== "published");
   const canBulkUnpublish = bulkPublish && tickedRows.some((r) => r.status === "published" || r.status === "modified");
   const canBulkDelete = tickedRows.length > 0 && tickedRows.every((r) => allow(r, "delete_entries"));
+  // Chunk 14: Add to release, for people who may publish this language.
+  const canAddToRelease = t.draftAndPublish && tickedRows.length > 0 && mayPublishIn(person, t.localized ? locale : null);
+  const showReleases = t.draftAndPublish && cols.some((c) => c.kind === "releases");
+  const releasesOf = useReleasesByDocument(showReleases ? t.key : null, t.localized ? locale : null, pageDocs);
   const canCreate = mayCreate(person);
   const toggle = (doc: string) => setSelected((s) => (s.includes(doc) ? s.filter((x) => x !== doc) : [...s, doc]));
 
@@ -205,6 +214,15 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
                 className="flex items-center gap-2 rounded border border-neutral-200 bg-neutral-0 px-3 py-1.5 font-semibold text-neutral-800 hover:border-neutral-500"
               >
                 <EyeOff size={14} /> Unpublish
+              </button>
+            )}
+            {canAddToRelease && (
+              <button
+                type="button"
+                onClick={() => setBulk("release")}
+                className="flex items-center gap-2 rounded border border-neutral-200 bg-neutral-0 px-3 py-1.5 font-semibold text-neutral-800 hover:border-neutral-500"
+              >
+                <PackageCheck size={14} /> Add to release
               </button>
             )}
             {canBulkDelete && (
@@ -340,7 +358,9 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
                   {cols.map((c) => (
                     <td key={c.name} className="overflow-hidden px-4 text-neutral-800">
                       <div className="truncate" title={cellTitle(c, row)}>
-                        <Cell col={c} row={row} />
+                        {c.kind === "releases"
+                          ? <ReleaseListCellView items={releasesOf[String(row.document_id)] ?? []} onOpen={(id) => navigate(releasePath(id))} />
+                          : <Cell col={c} row={row} />}
                       </div>
                     </td>
                   ))}
@@ -439,6 +459,10 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
           }}
         />
       )}
+      {bulk === "release" && (
+        <AddToReleaseDialog type={t.key} locale={t.localized ? locale : null} documentIds={tickedRows.map((r) => String(r.document_id))}
+          onClose={() => setBulk(null)} onAdded={() => setSelected([])} />
+      )}
       {deleting && (
         <DeleteDialog
           t={t}
@@ -485,3 +509,18 @@ const Cell = observer(({ col, row }: { col: Col; row: ContentRow }) => {
       return <>{formatValue(v, col.format)}</>;
   }
 });
+
+/** The planned releases of the entries on the page, by document id (entry_releases, live). */
+function useReleasesByDocument(type: string | null, locale: string | null, docs: string[]): Record<string, CellItem[]> {
+  const db = useDb();
+  const { items } = useCollection(db.entry_releases.where({
+    // No `in ()` while the page has no rows yet: an id no entry has.
+    entry_type: type ?? "-", document_id: type && docs.length > 0 ? docs : "-", ...(locale ? { locale } : {}),
+  }).sort("release_name", "asc"));
+  const out: Record<string, CellItem[]> = {};
+  for (const r of items) {
+    if (!r.document_id) continue;
+    (out[r.document_id] ??= []).push({ release_id: String(r.release_id), release_name: r.release_name ?? "Untitled", type: (r.type ?? "publish") as ActionType });
+  }
+  return out;
+}

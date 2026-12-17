@@ -10,7 +10,7 @@ import { useDb, setToken } from "../db";
  * Plain sentences only: never a rule, table name or raw error.
  * Spec: agents/chunks/09-editorial-roles/notes/hiding-actions-and-403.md, mockups/review-queue.html.
  */
-export function NoPermissions({ kind, backTo }: { kind: "notFound" | "noRole"; backTo?: string }) {
+export function NoPermissions({ kind, backTo, message }: { kind: "notFound" | "noRole"; backTo?: string; message?: string }) {
   const db = useDb();
   async function signOut() {
     await db.run.sign_out.start({}).done;
@@ -27,7 +27,7 @@ export function NoPermissions({ kind, backTo }: { kind: "notFound" | "noRole"; b
         <h2 className="text-base font-semibold text-neutral-800">You don't have the permissions to access that content</h2>
         {kind === "notFound" ? (
           <>
-            <p className="text-neutral-600">It may belong to someone else, or it was deleted.</p>
+            <p className="text-neutral-600">{message ?? "It may belong to someone else, or it was deleted."}</p>
             <div className="mt-2 flex gap-3">
               {backTo && <Link to={backTo} className={button}>Back to the list</Link>}
               <Link to="/" className={button}>Home</Link>

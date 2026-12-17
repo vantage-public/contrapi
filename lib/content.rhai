@@ -870,10 +870,20 @@ fn entry_label(t, row) {
 // The first rule `draft` breaks as a published row (its fields, the published slug rule, every
 // component and block of its trees), or (). `h`: table handles by key (walk_tables()). The
 // hooks run the same functions on the write; this says it before anything is written.
-fn publish_problem(h, t, draft) {
+fn publish_problem(h, t, draft) { publish_problem_with(h, t, draft, false) }
+
+// publish_problem without re-parsing JSON and rich-text fields (`quick`): every writer's hook
+// already checked them when the draft was saved, and the publish write checks them again. The
+// parse walks the text character by character in Rhai (is_json_text), which a release's readiness
+// over many long articles can't afford (chunk 14: the script operation limit). Every other rule
+// (required, lengths, slugs, components) is checked as publish_problem does.
+fn ready_problem(h, t, draft) { publish_problem_with(h, t, draft, true) }
+
+fn publish_problem_with(h, t, draft, quick) {
     let rec = draft;
     rec.published_at = "publishing";
-    let p = check(t, rec);
+    let list = if quick { fields(t).filter(|f| f.kind != "blocks" && f.kind != "json") } else { fields(t) };
+    let p = fields_problem(list, rec, false);
     if p != () { return p; }
     for f in fields(t) {
         if f.kind != "uid" { continue; }
@@ -885,7 +895,9 @@ fn publish_problem(h, t, draft) {
         }
     }
     for c in component_tree(h, t, draft.id) {
-        let p = component_check(c.table, c.row, false);
+        let p = if quick {
+            fields_problem(component_fields(c.table).filter(|f| f.kind != "blocks" && f.kind != "json"), c.row, false)
+        } else { component_check(c.table, c.row, false) };
         if p != () { return p; }
     }
     ()
@@ -928,6 +940,61 @@ fn restore_draft(h, t, draft, published, user_id) {
     h[t].patch(draft.id, rec);
     delete_tree(h, component_tree(h, t, draft.id));
     copy_tree(h, t, published.id, draft.id, true)
+}
+
+// The writes of one publish (chunk 06; shared by publish_entries and release_publish, chunk 14):
+// the draft and its component and block trees copied over the published row, which keeps its id
+// (inserted on the first publish). The published row is held open with its `publishing` flag
+// (set first, cleared last; the tables' `publishing` rule lets only the publishing actions set
+// it). `user_id`: who publishes (the published row's updated_by), () on the desktop. `history`:
+// write_snapshot's opts (chunk 13: a version, event published, of the draft); its `now` is the
+// published_at, so every row of one run carries the same instant (lib helpers have no now()).
+// The caller has checked the draft (publish_problem, the stage); `h` holds walk_tables() and,
+// with `history`, `history_version`. Returns the number of component rows copied.
+// Spec: agents/chunks/14-releases/notes/release-run.md ("Constraint found")
+fn publish_draft(h, t, draft, user_id, history) {
+    let rec = #{};
+    for f in fields(t) { rec[f.name] = draft[f.name]; }
+    rec.updated_at = draft.updated_at;
+    rec.published_at = history.now;
+    rec.publishing = true;
+    if user_id != () { rec.updated_by_id = user_id; }
+    let pub = published_row(h[t], t, draft.document_id, draft.locale);
+    let pub_id = ();
+    if pub == () {
+        rec.document_id = draft.document_id;
+        rec.locale = draft.locale;
+        rec.created_at = draft.created_at;
+        rec.created_by_id = draft.created_by_id;
+        pub_id = h[t].insert(rec);
+    } else {
+        pub_id = pub.id;
+        h[t].patch(pub_id, rec);
+        // The old published trees go (the row is open, so the component hooks let it through).
+        delete_tree(h, component_tree(h, t, pub_id));
+    }
+    let n = copy_tree(h, t, draft.id, pub_id, true);
+    h[t].patch(pub_id, #{ publishing: false });
+    write_snapshot(h, t, draft, "published", history);
+    n
+}
+
+// The writes of one unpublish: the published row of a document × locale and its trees (rows
+// first, then the trees children first; the component hooks allow it once the row is gone),
+// then a version (event unpublished) of the draft as it is now (`history`: as publish_draft's,
+// or () when the caller writes the versions itself). Returns the
+// number of component rows deleted, or () when the entry isn't published.
+fn unpublish_version(h, t, document_id, locale, history) {
+    let pub = published_row(h[t], t, document_id, locale);
+    if pub == () { return (); }
+    let tree = component_tree(h, t, pub.id);
+    h[t].delete(pub.id);
+    delete_tree(h, tree);
+    if history != () {
+        let draft = draft_row(h[t], t, document_id, locale);
+        if draft != () { write_snapshot(h, t, draft, "unpublished", history); }
+    }
+    tree.len()
 }
 
 // ---------------------------------------------------------------- components (chunk 04)
@@ -1416,11 +1483,14 @@ fn component_tree(h, parent_type, parent_id) {
     let out = [];
     let queue = [#{ table: parent_type, id: as_parent_id(parent_type, parent_id), row: () }];
     let i = 0;
+    // The place catalogue grouped once per walk (child_places_of rebuilds it on every call, which
+    // a release's or a big entry's walk can't afford: the script operation limit).
+    let idx = #{ places: places_by_parent() };
     while i < queue.len() {
         let node = queue[i];
         i += 1;
         // A block reads only its own component's table (child_places_of).
-        for cp in child_places_of(node.table, node.row) {
+        for cp in indexed_child_places(idx, node.table, node.row) {
             for r in h[cp.table].where(cp.column, node.id).sort("position").list() {
                 out.push(#{ table: cp.table, id: r.id, column: cp.column, parent: node.id,
                             root: i == 1, row: r });
@@ -1925,6 +1995,15 @@ fn version_author(session, desktop) {
 // all_places() grouped by parent, built once per walk: child_places_of rebuilds the whole
 // catalogue on every call, which a walk over a big tree can't afford (the script operation
 // limit). #{ places: #{ parent → [place] }, columns: #{ table → copy_columns } }.
+// all_places() grouped by parent only (component_tree's walk; no copy columns).
+fn places_by_parent() {
+    let by_parent = #{};
+    for p in all_places() {
+        if by_parent[p.parent] == () { by_parent[p.parent] = []; }
+        by_parent[p.parent].push(p);
+    }
+    by_parent
+}
 fn place_index() {
     let by_parent = #{};
     let columns = #{};

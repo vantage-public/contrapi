@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe 14: Add to release (edit view, list), Releases panel, list column</title>
+<style>
+  /* Wireframe only: layout, no styling work. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #222; background: #fff; }
+  .state-label { background: #ffe; border: 1px dashed #aa8; padding: 6px 10px; margin: 24px 16px 0; font-size: 12px; }
+  .note { font-size: 12px; color: #555; margin: 4px 16px; }
+  .screen { border: 1px solid #999; margin: 8px 16px 24px; display: grid; grid-template-columns: 1fr 260px; min-height: 260px; }
+  .screen.list { grid-template-columns: 1fr; }
+  .main { padding: 12px 16px; }
+  .side { border-left: 1px solid #999; padding: 10px; font-size: 13px; }
+  .box { border: 1px solid #999; padding: 8px; margin-bottom: 10px; }
+  .box h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; color: #666; }
+  h1 { font-size: 20px; margin: 4px 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+  .spacer { flex: 1; }
+  .pill { border: 1px solid #777; border-radius: 10px; padding: 0 8px; font-size: 12px; white-space: nowrap; }
+  .select { border: 1px solid #555; padding: 4px 8px; }
+  .select::after { content: " ▾"; float: right; }
+  .btn { border: 1px solid #555; padding: 3px 10px; background: #f4f4f4; font-size: 12px; }
+  .btn.primary { background: #333; color: #fff; }
+  .btn.off { color: #aaa; border-color: #aaa; }
+  .dialog { border: 2px solid #555; margin: 8px 16px 24px; width: 460px; }
+  .dialog header { border-bottom: 1px solid #999; padding: 10px 14px; font-weight: bold; }
+  .dialog section { padding: 10px 14px; }
+  .dialog footer { padding: 10px 14px; display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid #ddd; }
+  label { display: block; font-size: 12px; margin: 8px 0 2px; }
+  .seg { border: 1px solid #555; display: inline-flex; }
+  .seg span { padding: 3px 14px; }
+  .seg .on { background: #ddd; font-weight: bold; }
+  .list2 { border: 1px solid #555; font-size: 12px; }
+  .list2 div { padding: 3px 8px; border-bottom: 1px solid #eee; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #bbb; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #eee; font-size: 12px; }
+  .muted { color: #777; font-size: 12px; }
+  .reason { font-size: 12px; color: #a40; }
+  .toast { border: 1px solid #333; background: #f0f0f0; padding: 6px 10px; display: inline-block; margin: 6px 16px; }
+  .pop { border: 1px solid #555; background: #fff; padding: 6px 8px; font-size: 12px; width: 260px; }
+</style>
+</head>
+<body>
+
+<p class="note">Wireframe for approval (14). Three places: the edit view's header button and side panel, the list's bulk
+bar and its "To be released in" column. Shown only for draft &amp; publish types, saved entries, and people who may
+publish the entry's language (rights.md). The entry goes into a release in the language shown (one row per document
+and language).</p>
+
+<!-- ============================================================ STATE 1 -->
+<div class="state-label">State 1: edit view of Starter (plan, English), Ed Editor; the Releases box lists the releases it is in.</div>
+<div class="screen">
+  <div class="main">
+    <div class="muted">‹ Plans</div>
+    <div class="row"><h1>Starter</h1><span class="pill">Modified</span><span class="spacer"></span>
+      <span class="select">English (en)</span><span class="btn">Save</span><span class="btn primary">Publish</span>
+      <span class="btn">⋯ Add to release · Duplicate · Delete</span></div>
+    <div class="muted">(the form, as in 02/04)</div>
+  </div>
+  <div class="side">
+    <div class="box"><h4>Entry</h4><div class="muted">Created … by Ed Editor · Last update …</div></div>
+    <div class="box"><h4>Releases</h4>
+      <div>Will be published in <b>Spring launch</b><br><span class="muted">Not scheduled</span> <span class="btn">⋯</span></div>
+      <hr>
+      <div>Will be published in <b>Weekly plans</b><br><span class="muted">Sun 1 Feb 2026 at 12:00 (UTC+00:00)</span> <span class="btn">⋯</span></div>
+      <div class="muted">⋯ menu: Remove from release · Edit release</div>
+      <hr>
+      <div>Not ready to be published in <b>Launch day</b><div class="reason">Description is required</div></div>
+      <div class="muted">(that line appears when this entry blocks a release; shown here only as an example)</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 2 -->
+<div class="state-label">State 2: "Add to release" dialog from the edit view. The list offers planned releases that don't hold this entry in English yet.</div>
+<div class="dialog">
+  <header>Add to release</header>
+  <section>
+    <label>Select a release</label>
+    <div class="select">Select</div>
+    <div class="list2"><div>Launch day <span class="muted">· not scheduled</span></div><div>Nothing yet <span class="muted">· Sun 1 Feb 2026 12:00</span></div></div>
+    <label>What do you want to do with this entry?</label>
+    <div class="seg"><span class="on">Publish</span><span>Unpublish</span></div>
+  </section>
+  <footer><span class="btn">Cancel</span><span class="btn primary">Continue</span></footer>
+</div>
+<div class="toast">Entry added to release</div>
+
+<!-- ============================================================ STATE 3 -->
+<div class="state-label">State 3: no planned release to pick. "New release" inside the dialog is ours (Q12): it opens the release form and adds the entry once created.</div>
+<div class="dialog">
+  <header>Add to release</header>
+  <section>
+    <p>No available releases. Open the list of releases and create a new one from there.</p>
+    <span class="btn">Open the list of releases</span> <span class="btn primary">New release</span>
+  </section>
+  <footer><span class="btn">Cancel</span><span class="btn off">Continue</span></footer>
+</div>
+
+<!-- ============================================================ STATE 4 -->
+<div class="state-label">State 4: the Articles list (English), three rows selected; bulk bar "Add to release"; the "To be released in" column with its popover.</div>
+<div class="screen list">
+  <div class="main">
+    <div class="row"><h1>Article</h1><span class="spacer"></span><span class="select">English (en)</span></div>
+    <div class="row" style="border:1px solid #555;background:#f0f0f0;padding:6px 10px">3 entries selected
+      <span class="btn">Publish</span><span class="btn">Unpublish</span><span class="btn primary">Add to release</span><span class="btn">Delete</span></div>
+    <table>
+      <tr><th>☑</th><th>Title</th><th>Status</th><th>To be released in</th><th>Updated</th></tr>
+      <tr><td>☑</td><td>Orbit</td><td><span class="pill">Published</span></td><td><u>1 release</u>
+        <div class="pop">Spring launch · Unpublish · Not scheduled</div></td><td>2 Jan 2026</td></tr>
+      <tr><td>☑</td><td>Launch</td><td><span class="pill">Draft</span></td><td><u>1 release</u></td><td>3 Jan 2026</td></tr>
+      <tr><td>☑</td><td>Rocket fuel</td><td><span class="pill">Draft</span></td><td></td><td>5 Jan 2026</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 5 -->
+<div class="state-label">State 5: the bulk dialog and its result when one entry was already in the release.</div>
+<div class="dialog">
+  <header>Add to release</header>
+  <section>
+    <label>Select a release</label><div class="select">Spring launch</div>
+    <label>What do you want to do with these entries?</label>
+    <div class="seg"><span class="on">Publish</span><span>Unpublish</span></div>
+  </section>
+  <footer><span class="btn">Cancel</span><span class="btn primary">Continue</span></footer>
+</div>
+<div class="toast"><b>Successfully added to release.</b><br>1 out of 3 entries were already in the release.</div>
+<div class="toast">You may not publish entries in English (en)  <span class="muted">(a translator for French only; the button is normally hidden)</span></div>
+
+</body>
+</html>

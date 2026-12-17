@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe 14: Releases list</title>
+<style>
+  /* Wireframe only: layout, no styling work. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #222; background: #fff; }
+  .state-label { background: #ffe; border: 1px dashed #aa8; padding: 6px 10px; margin: 24px 16px 0; font-size: 12px; }
+  .note { font-size: 12px; color: #555; margin: 4px 16px; }
+  .screen { border: 1px solid #999; margin: 8px 16px 24px; display: grid; grid-template-columns: 200px 1fr; min-height: 360px; }
+  .menu { border-right: 1px solid #999; padding: 10px; font-size: 13px; }
+  .menu h4 { margin: 12px 0 4px; font-size: 11px; text-transform: uppercase; color: #666; }
+  .menu div { padding: 3px 0; }
+  .menu .on { font-weight: bold; }
+  .main { padding: 12px 16px; }
+  h1 { font-size: 20px; margin: 4px 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+  .spacer { flex: 1; }
+  .tab { border-bottom: 2px solid transparent; padding: 4px 10px; }
+  .tab.on { border-color: #333; font-weight: bold; }
+  .pill { border: 1px solid #777; border-radius: 10px; padding: 0 8px; font-size: 12px; white-space: nowrap; }
+  .select { border: 1px solid #555; padding: 3px 8px; display: inline-block; }
+  .select::after { content: " ▾"; }
+  .btn { border: 1px solid #555; padding: 3px 10px; background: #f4f4f4; font-size: 12px; }
+  .btn.primary { background: #333; color: #fff; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #bbb; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #eee; font-size: 12px; }
+  .muted { color: #777; font-size: 12px; }
+  .empty { border: 1px dashed #888; padding: 40px; text-align: center; margin-top: 16px; }
+</style>
+</head>
+<body>
+
+<p class="note">Wireframe for approval (14). Route <code>/plugins/content-releases</code>, "Releases" in the left
+navigation, for people who may publish in some language (Super Admin, Editor, Reviewer, Translator). Strapi's own
+screen can't be opened (paid feature); words come from its source. Ours: two tabs, Planned and Done (Q14), because
+Ready/Blocked are worked out live. Live: a release moves to Done the moment it runs, by anyone or by the scheduler.
+Times show in the release's own timezone with its offset.</p>
+
+<!-- ============================================================ STATE 1 -->
+<div class="state-label">State 1: Ed Editor, Planned tab, three planned releases.</div>
+<div class="screen">
+  <div class="menu">
+    <h4>Content</h4>
+    <div>Content Manager</div>
+    <div class="on">Releases</div>
+    <div>Media Library</div>
+    <h4>Me</h4>
+    <div>Home</div>
+  </div>
+  <div class="main">
+    <div class="row">
+      <div>
+        <h1>Releases</h1>
+        <div class="muted">5 releases</div>
+      </div>
+      <span class="spacer"></span>
+      <span class="btn primary">+ New Release</span>
+    </div>
+    <div class="row">
+      <span class="tab on">Planned (4)</span>
+      <span class="tab">Done (1)</span>
+      <span class="spacer"></span>
+      <span class="select">Release mode: Any</span>
+      <span class="select">Scheduled for: Any date</span>
+      <span class="select">Sort: Scheduled date (earliest first)</span>
+    </div>
+    <table>
+      <tr><th>Name</th><th>Status</th><th>Schedule</th><th>Entries</th><th>Release mode</th></tr>
+      <tr><td><a href="release-detail.html">Spring launch</a></td><td><span class="pill">Ready</span></td>
+          <td class="muted">Not scheduled</td><td>2 of 2 ready</td><td>All required</td></tr>
+      <tr><td><a href="release-detail.html">Launch day</a></td><td><span class="pill">Blocked</span></td>
+          <td class="muted">Not scheduled</td><td>1 of 2 ready</td><td>All required</td></tr>
+      <tr><td>Weekly plans</td><td><span class="pill">Ready</span></td>
+          <td>Sun 1 Feb 2026 at 12:00 (UTC+00:00)<br><span class="muted">in 2 hours</span></td><td>1 of 1 ready</td><td>All required</td></tr>
+      <tr><td>Nothing yet</td><td><span class="pill">Empty</span></td>
+          <td>Sun 1 Feb 2026 at 12:00 (UTC+00:00)<br><span class="muted">in 2 hours</span></td><td>0 entries</td><td>All required</td></tr>
+    </table>
+    <div class="row"><span class="muted">Unscheduled releases come first, then by date.</span><span class="spacer"></span>
+      <span class="select">10 per page</span> <span>‹ 1 ›</span></div>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 2 -->
+<div class="state-label">State 2: Done tab: frozen releases, newest first; status filter only here (stored values).</div>
+<div class="screen">
+  <div class="menu"><h4>Content</h4><div>Content Manager</div><div class="on">Releases</div></div>
+  <div class="main">
+    <div class="row"><h1>Releases</h1><span class="spacer"></span><span class="btn primary">+ New Release</span></div>
+    <div class="row">
+      <span class="tab">Planned (4)</span><span class="tab on">Done (3)</span><span class="spacer"></span>
+      <span class="select">Status: Any</span><span class="select">Released on: Any date</span>
+      <span class="select">Sort: Released (latest first)</span>
+    </div>
+    <table>
+      <tr><th>Name</th><th>Status</th><th>Released</th><th>Entries</th><th>Release mode</th></tr>
+      <tr><td>Weekly plans</td><td><span class="pill">Done</span></td><td>Sun 1 Feb 2026 at 12:00 (UTC+00:00)</td><td>1 released</td><td>All required</td></tr>
+      <tr><td>Partners</td><td><span class="pill">Partial</span></td><td>Thu 22 Jan 2026 at 08:00 (UTC+01:00)</td><td>3 released, 1 skipped</td><td>Allow partial</td></tr>
+      <tr><td>January</td><td><span class="pill">Failed</span></td><td>Thu 15 Jan 2026 at 10:00 (UTC+01:00)</td><td>Nothing released, 2 skipped</td><td>All required</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 3 -->
+<div class="state-label">State 3: overdue: the scheduled time passed and it hasn't run (worker down, or parked after 3 tries).</div>
+<div class="screen">
+  <div class="menu"><h4>Content</h4><div class="on">Releases</div></div>
+  <div class="main">
+    <table>
+      <tr><th>Name</th><th>Status</th><th>Schedule</th><th>Entries</th><th>Release mode</th></tr>
+      <tr><td>Weekly plans</td><td><span class="pill">Overdue</span></td>
+          <td>Sun 1 Feb 2026 at 12:00 (UTC+00:00)<br><span class="muted">3 minutes ago, not run yet</span></td><td>1 of 1 ready</td><td>All required</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 4 -->
+<div class="state-label">State 4: no releases. Translator (fr) Fran sees the same page and may create one.</div>
+<div class="screen">
+  <div class="menu"><h4>Content</h4><div class="on">Releases</div></div>
+  <div class="main">
+    <div class="row"><h1>Releases</h1><span class="spacer"></span><span class="btn primary">+ New Release</span></div>
+    <div class="row"><span class="tab on">Planned (0)</span><span class="tab">Done (0)</span></div>
+    <div class="empty">No releases</div>
+  </div>
+</div>
+
+</body>
+</html>

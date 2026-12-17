@@ -103,6 +103,8 @@ invariants:
     exceptions:
       # publish_entries opens the published row for its own transaction (notes/publish.md)
       - { type: action, name: publish_entries, when: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("reviewer") || session.roles.contains("translator")' }
+      # Chunk 14: a release publishes through the same writes (lib/content.rhai publish_draft)
+      - { type: action, name: release_publish, when: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("reviewer") || session.roles.contains("translator")' }
 # The status reads the tree tables: their changes re-read open lists and records (status.md).
 postgres:
   listen: [global, seo, navbar, footer, link, entry_review, review_stage, review_workflow_type]

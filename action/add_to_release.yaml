@@ -1,0 +1,82 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Add entries to a planned release (chunk 14): the edit view's "Add to release" (one document) and
+# the list's bulk bar (several), in the language shown (one release entry per document × locale;
+# none on types without locales). A single type's document is found from the locale when no id
+# is given. Entries already in the release are skipped and counted (Strapi's "{n} out of {total}
+# entries were already in the release."). Rights as publishing by hand (09, rights.md): only in a
+# language the caller may publish.
+# Spec: agents/chunks/14-releases/notes/entries.md
+kind: script
+label: Add to release
+icon: CalendarPlus
+# atomic: every entry of the call lands, or none (a refusal for one leaves the release as it was).
+atomic: true
+params:
+  release_id: { type: int, label: Release }
+  type: { type: string, label: Content type }
+  document_ids: { type: array, required: false, label: Entries }
+  locale: { type: string, required: false, label: Locale }
+  action_type: { type: string, required: false, label: Publish or unpublish }
+returns:
+  added: { type: int }
+  already_in_release: { type: int }
+  total: { type: int }
+body: |
+  import "content" as content;
+  import "release" as release;
+  let desktop = session.is_desktop();
+  if args.release_id == () { fail("Pick a release"); }
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  if !content::has_draft_and_publish(t) { fail(content::type_name(t) + " has no draft & publish"); }
+  let action_type = if args.action_type == () || args.action_type == "" { "publish" } else { args.action_type };
+  if action_type != "publish" && action_type != "unpublish" { fail("Pick Publish or Unpublish"); }
+  let lh = #{ locale: table("locale"), locale_settings: table("locale_settings") };
+  let locale = if content::is_localized(t) { args.locale } else { () };
+  if content::is_localized(t) {
+    if locale == () || locale == "" { fail("Name the locale of the entries to add"); }
+    if !content::is_locale(lh, locale) { fail(content::unknown_locale(locale)); }
+  }
+  // Rights first (09): the same rule and words as publishing by hand.
+  if !desktop {
+    if !content::may_publish(session) { fail("You may not publish entries"); }
+    let refusal = release::locale_refusal(lh, session, locale);
+    if refusal != () { fail(refusal); }
+  }
+  let rel = table("release").get(args.release_id);
+  if rel == () { fail("This release no longer exists"); }
+  if rel.state != "planned" { fail("This release has already run"); }
+  // Single types: the document of that locale.
+  let ids = if args.document_ids == () { [] } else { args.document_ids };
+  if ids.len() == 0 && content::is_single(t) {
+    let q = table(t).where("published_at", "is", null());
+    q = if locale == () { q.where("locale", "is", null()) } else { q.where("locale", locale) };
+    let d = q.first();
+    if d != () { ids = [d.document_id]; }
+  }
+  if ids.len() == 0 { fail("Pick the entries to add"); }
+  if ids.len() > release::max_entries() { fail(`A release holds at most ${release::max_entries()} entries`); }
+  let actions = table("release_action");
+  let added = 0;
+  let already = 0;
+  let seen = #{};
+  let fresh = [];
+  for d in ids {
+    if d in seen { continue; }
+    seen[d] = true;
+    let draft = content::draft_row(table(t), t, d, locale);
+    if draft == () { fail("An entry to add no longer exists"); }
+    let q = actions.where("release_id", rel.id).where("entry_type", t).where("document_id", d);
+    q = if locale == () { q.where("locale", "is", null()) } else { q.where("locale", locale) };
+    if q.count() > 0 { already += 1; continue; }
+    fresh.push(#{ document_id: d, title: content::entry_label(t, draft) });
+  }
+  if actions.where("release_id", rel.id).count() + fresh.len() > release::max_entries() {
+    fail(`A release holds at most ${release::max_entries()} entries`);
+  }
+  for f in fresh {
+    actions.insert(#{ release_id: rel.id, type: action_type, entry_type: t, document_id: f.document_id,
+                      locale: locale, entry_title: f.title });
+    added += 1;
+  }
+  #{ added: added, already_in_release: already, total: seen.len() }

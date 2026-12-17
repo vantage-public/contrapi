@@ -19,6 +19,12 @@ items:
       - { page: blog_page, label: /blog, icon: FileText }
       - { page: product_page, label: /products, icon: FileText }
       - { page: global, label: Global, icon: Globe }
+  # Releases (chunk 14): publish several entries together.
+  - section: Releases
+    icon: Send
+    children:
+      - { page: releases, label: Releases, icon: Send }
+      - { page: release_actions, label: Release entries, icon: ListChecks }
   - section: Components
     icon: Puzzle
     children:

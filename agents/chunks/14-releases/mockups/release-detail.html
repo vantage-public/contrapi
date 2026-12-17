@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe 14: Release detail</title>
+<style>
+  /* Wireframe only: layout, no styling work. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #222; background: #fff; }
+  .state-label { background: #ffe; border: 1px dashed #aa8; padding: 6px 10px; margin: 24px 16px 0; font-size: 12px; }
+  .note { font-size: 12px; color: #555; margin: 4px 16px; }
+  .screen { border: 1px solid #999; margin: 8px 16px 24px; display: grid; grid-template-columns: 200px 1fr; min-height: 360px; }
+  .menu { border-right: 1px solid #999; padding: 10px; font-size: 13px; }
+  .menu h4 { margin: 12px 0 4px; font-size: 11px; text-transform: uppercase; color: #666; }
+  .menu .on { font-weight: bold; }
+  .main { padding: 12px 16px; }
+  h1 { font-size: 20px; margin: 4px 0; }
+  h3 { font-size: 13px; margin: 14px 0 4px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+  .spacer { flex: 1; }
+  .tab { border-bottom: 2px solid transparent; padding: 4px 10px; }
+  .tab.on { border-color: #333; font-weight: bold; }
+  .pill { border: 1px solid #777; border-radius: 10px; padding: 0 8px; font-size: 12px; white-space: nowrap; }
+  .select { border: 1px solid #555; padding: 3px 8px; display: inline-block; }
+  .select::after { content: " ▾"; }
+  .seg { border: 1px solid #555; display: inline-flex; font-size: 12px; }
+  .seg span { padding: 1px 8px; }
+  .seg .on { background: #ddd; font-weight: bold; }
+  .btn { border: 1px solid #555; padding: 3px 10px; background: #f4f4f4; font-size: 12px; }
+  .btn.primary { background: #333; color: #fff; }
+  .btn.off { color: #aaa; border-color: #aaa; background: #fafafa; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #bbb; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #eee; font-size: 12px; }
+  .muted { color: #777; font-size: 12px; }
+  .reason { font-size: 12px; color: #a40; }
+  .banner { border: 2px solid #555; padding: 6px 10px; margin: 10px 0; background: #f6f6f6; }
+  .toast { border: 1px solid #333; background: #f0f0f0; padding: 6px 10px; display: inline-block; margin: 6px 0; }
+  .empty { border: 1px dashed #888; padding: 30px; text-align: center; margin-top: 12px; }
+</style>
+</head>
+<body>
+
+<p class="note">Wireframe for approval (14). Route <code>/plugins/content-releases/:id</code>. Readiness is checked
+live against the current drafts (<code>check_release</code>); nothing to refresh. Publish runs the whole release in one
+transaction ("Require every entry to be ready") and is offered only to someone who may publish every entry's
+language. "Why not ready" is a sentence in the row; "Open entry" shows the error under its field (Q10, instead of
+Strapi's drawer).</p>
+
+<!-- ============================================================ STATE 1 -->
+<div class="state-label">State 1: Spring launch, planned, all entries ready; grouped by content type.</div>
+<div class="screen">
+  <div class="menu"><h4>Content</h4><div>Content Manager</div><div class="on">Releases</div></div>
+  <div class="main">
+    <div class="muted">‹ Releases</div>
+    <div class="row">
+      <div><h1>Spring launch</h1>
+        <div class="muted">2 entries · Not scheduled · <span class="pill">Ready</span></div>
+        <div class="muted">Created 20 Jan 2026 by Ed Editor</div></div>
+      <span class="spacer"></span>
+      <span class="btn">⋯ (Edit, Delete)</span>
+      <span class="btn primary">Publish</span>
+    </div>
+    <div class="row">
+      <span class="tab on">All (2)</span><span class="tab">Ready (2)</span><span class="tab">Not ready (0)</span>
+      <span class="spacer"></span><span class="select">Group by Content-Types</span>
+    </div>
+    <h3>Article</h3>
+    <table>
+      <tr><th>Name</th><th>Locale</th><th>Content-type</th><th>Action</th><th>Status</th><th></th></tr>
+      <tr><td>Orbit <span class="pill">Published</span></td><td>English (en)</td><td>Article</td>
+          <td><span class="seg"><span>Publish</span><span class="on">Unpublish</span></span></td>
+          <td>Ready</td><td>⋯ Open entry · Remove from release</td></tr>
+    </table>
+    <h3>Plan</h3>
+    <table>
+      <tr><th>Name</th><th>Locale</th><th>Content-type</th><th>Action</th><th>Status</th><th></th></tr>
+      <tr><td>Starter <span class="pill">Modified</span></td><td>English (en)</td><td>Plan</td>
+          <td><span class="seg"><span class="on">Publish</span><span>Unpublish</span></span></td>
+          <td>Ready</td><td>⋯</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 2 -->
+<div class="state-label">State 2: Launch day, blocked; Not ready tab. Publish is disabled with its reason (hover/under the button).</div>
+<div class="screen">
+  <div class="menu"><h4>Content</h4><div class="on">Releases</div></div>
+  <div class="main">
+    <div class="row">
+      <div><h1>Launch day</h1><div class="muted">2 entries · Not scheduled · <span class="pill">Blocked</span></div></div>
+      <span class="spacer"></span><span class="btn">⋯</span><span class="btn off">Publish</span>
+    </div>
+    <div class="muted" style="text-align:right">Some entries aren't ready. This release only publishes when every entry is ready.</div>
+    <div class="row"><span class="tab">All (2)</span><span class="tab">Ready (1)</span><span class="tab on">Not ready (1)</span></div>
+    <table>
+      <tr><th>Name</th><th>Locale</th><th>Content-type</th><th>Action</th><th>Status</th><th></th></tr>
+      <tr><td>Launch <span class="pill">Draft</span></td><td>English (en)</td><td>Article</td>
+          <td><span class="seg"><span class="on">Publish</span><span>Unpublish</span></span></td>
+          <td>Not ready<div class="reason">Description is required</div></td><td>⋯ Open entry · Remove from release</td></tr>
+    </table>
+    <p class="muted">A deleted entry reads: <i>Deleted entry</i> · Not ready · "This entry no longer exists".</p>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 3 -->
+<div class="state-label">State 3: Weekly plans, scheduled; Ed pressed Publish early. Confirmation, then the result toast; the page turns frozen (state 4 layout, Done).</div>
+<div class="screen">
+  <div class="menu"><h4>Content</h4><div class="on">Releases</div></div>
+  <div class="main">
+    <div class="row">
+      <div><h1>Weekly plans</h1><div class="muted">1 entry · Scheduled for Sun 1 Feb 2026 at 12:00 (UTC+00:00) · <span class="pill">Ready</span></div></div>
+      <span class="spacer"></span><span class="btn primary">Publish</span>
+    </div>
+    <div class="banner"><b>Publish now?</b> This release is scheduled for 12:00 (in 2 hours). Publishing now releases its 1 entry at once and cancels the schedule. <span class="btn">Cancel</span> <span class="btn primary">Publish now</span> <i class="muted">(ours: Strapi publishes without asking)</i></div>
+    <div class="toast">Release was published successfully.</div>
+    <div class="toast">Released 3 of 4 entries, 1 skipped</div>
+    <div class="toast">Nothing was released: Launch (en): Description is required</div>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 4 -->
+<div class="state-label">State 4: January, frozen as Failed (scheduled run); Skipped tab; "Create release from skipped" (Q11). Missed-schedule wording below.</div>
+<div class="screen">
+  <div class="menu"><h4>Content</h4><div class="on">Releases</div></div>
+  <div class="main">
+    <div class="row">
+      <div><h1>January</h1>
+        <div class="muted">2 entries · Ran on Thu 15 Jan 2026 at 10:00 (UTC+01:00) · <span class="pill">Failed</span> · Nothing was released · 2 skipped</div></div>
+      <span class="spacer"></span><span class="btn">Create release from skipped</span>
+    </div>
+    <div class="row"><span class="tab">All (2)</span><span class="tab">Released (0)</span><span class="tab on">Skipped (2)</span>
+      <span class="spacer"></span><span class="select">Group by Locales</span></div>
+    <h3>French (fr)</h3>
+    <table>
+      <tr><th>Name</th><th>Locale</th><th>Content-type</th><th>Action</th><th>Outcome</th><th></th></tr>
+      <tr><td>Lancement</td><td>French (fr)</td><td>Article</td><td>Publish</td>
+          <td>Validation error<div class="reason">Description is required</div></td><td>Open entry</td></tr>
+    </table>
+    <h3>English (en)</h3>
+    <table>
+      <tr><th>Name</th><th>Locale</th><th>Content-type</th><th>Action</th><th>Outcome</th><th></th></tr>
+      <tr><td>Starter</td><td>English (en)</td><td>Plan</td><td>Publish</td>
+          <td>Waiting on other entries<div class="muted">This release requires every entry to be ready and released together: another entry wasn't ready or couldn't be released, so none were.</div></td><td>Open entry</td></tr>
+    </table>
+    <p class="muted">Missed schedule (Q3): header "Failed · Nothing was released"; every row "Server unavailable — The server was down at the scheduled time, so the release didn't run."
+    Not allowed (Q4, ours): "Not allowed — Ed Editor may no longer publish entries in English (en)".</p>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 5 -->
+<div class="state-label">State 5: empty planned release.</div>
+<div class="screen">
+  <div class="menu"><h4>Content</h4><div class="on">Releases</div></div>
+  <div class="main">
+    <div class="row"><div><h1>Nothing yet</h1><div class="muted">No entries · Scheduled for Sun 1 Feb 2026 at 12:00 (UTC+00:00) · <span class="pill">Empty</span></div></div>
+      <span class="spacer"></span><span class="btn off">Publish</span></div>
+    <div class="muted" style="text-align:right">This release is empty.</div>
+    <div class="empty">This release is empty. Open the Content Manager, select an entry and add it to the release.<br><br><span class="btn">Open the Content Manager</span></div>
+  </div>
+</div>
+
+</body>
+</html>

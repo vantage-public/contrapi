@@ -179,6 +179,27 @@ the session re-check gets on `people` (one `admin_session` + `admin_user` pair p
 A new version arrives live on an open History page (`history_version` notifies like every table);
 the desktop's history page re-reads its 100-row window on each history write.
 
+## Chunk 14: releases (Releases list, release page)
+
+Measured 2026-12-17, local profile, seed data plus demo releases (6 planned: 3, 2, 2, 1, 1 and 0
+entries; frozen ones from the probe and the browser runs), Chromium at 1440 px, signed in as a
+throwaway editor, query log on; each screen opened fresh from `about:blank`, then left 20 s.
+Counts are queries on `contrapi`; every action run also has the session re-check gets on `people`.
+
+| screen | queries on open | slowest query | changed |
+|---|---|---|---|
+| Releases, Planned tab (`/plugins/content-releases`) | the shell (`locale`, stages, workflow types) + 1 `release` window (10, newest first; `entry_count` is a rollup subquery in it) + 2 `release` counts (the Planned and Done tabs) + the `release_readiness` run for the page: 1 `release` list, 1 `release_action` list (every entry of the page's releases in one read), then per entry its draft (1 window), its workflow (`review_workflow_type` get, and for a type in a workflow its stage reads) and its component lists | 9.6 ms (an article draft window inside the run) | the tab count and the list's own count were two queries (`state = 'planned'` and `state IN ('planned')`, then the same description counted twice by two `useCount`s): the pager now uses the window's own total, so two counts remain, one per tab |
+| Release page (`/plugins/content-releases/:id`, 3 entries) | the shell + 1 `release_action` window (the release's entries, live) + the `check_release` run (1 `release` get, 1 `release_action` list, per entry as above) + the `release_rights` run (1 `release_action` list) | 3.3 ms | `check_release` ran three times on open (once per step of loading: no entries yet, entries, the record); it now waits for both and runs once, then on each change; `release_rights` likewise |
+| Idle, release page open (55 s) | 0 on `contrapi`; only the session re-checks on `people` | — | none |
+
+Readiness is read-time by design (model.md: nothing stored that a draft save would have to
+refresh), so opening a release reads each entry's draft and tree inside one action run; at most
+100 entries per release (Q8) and the list checks only the 10 releases on screen. To keep that
+within the script's operation budget, readiness skips re-parsing rich-text and JSON fields
+(`content::ready_problem`): every save's hook already checked them and the publish write checks
+them again (a release with 41 entries checks in 0.46 s on the seed). `component_tree` now groups
+the place catalogue once per walk instead of once per node, which also speeds up 06's publish.
+
 ## What is left, and why
 
 - **Each save re-reads every open collection of the table twice**: once after the API's own

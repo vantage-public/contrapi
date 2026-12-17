@@ -1,12 +1,13 @@
 import { Menu } from "@ark-ui/react/menu";
 import { Portal } from "@ark-ui/react/portal";
 import { observer, useCollection, useCount, useServo, useWindow } from "@vantage-ui/client/react";
-import { ArrowLeft, CheckCheck, Columns2, Copy, Ellipsis, EyeOff, History, ListChecks, Lock, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, CheckCheck, Columns2, Copy, Ellipsis, EyeOff, History, ListChecks, Lock, PackageCheck, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { editPath, findType, listPath, type ContentType } from "../contentTypes";
 import { entityOf, useDb, type ContentRow } from "../db";
-import { has, usePerson, useRecordActionsOf, type Person, type RecordAction } from "../person";
+import { has, mayPublishIn, usePerson, useRecordActionsOf, type Person, type RecordAction } from "../person";
+import { AddToReleaseDialog, ReleasesPanel } from "../components/releases";
 import { NoPermissions } from "../components/NoPermissions";
 import { listQuery } from "../filters";
 import { useLocales } from "../locales";
@@ -191,6 +192,8 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [quiet, setQuiet] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<DeleteRequest | null>(null);
+  // Chunk 14: the Add to release dialog.
+  const [addingToRelease, setAddingToRelease] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState<(() => void) | null>(null);
   const [help, setHelp] = useState(false);
   const deletedByMe = useRef(false);
@@ -551,6 +554,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
             onCopyId={() => { void navigator.clipboard?.writeText(documentId); showToast("Copied document ID"); }}
             onHistory={deleted ? undefined : () => leave(() => navigate(historyPath(t, documentId, locale)))}
             onDelete={may("delete_entries") ? (allLocales) => setDeleting({ documentIds: [documentId], allLocales, title }) : undefined}
+            onAddToRelease={t.draftAndPublish && !deleted && mayPublishIn(person, t.localized ? locale : null) ? () => setAddingToRelease(true) : undefined}
             publish={t.draftAndPublish && !deleted && (canPublish || may("discard_draft")) ? {
               canUnpublish: canPublish && hasPublished,
               showUnpublish: canPublish,
@@ -619,6 +623,12 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
             publishedBy={t.draftAndPublish ? (row("published_by_name") as string | null) : null}
             documentId={documentId}
           />
+          {/* Chunk 14: the planned releases this entry is in (authors read-only, Q1). */}
+          {t.draftAndPublish && !deleted && (
+            <ReleasesPanel type={t.key} documentId={documentId} locale={t.localized ? locale : null}
+              canManage={mayPublishIn(person, t.localized ? locale : null)}
+              watch={`${String(row(t.draftAndPublish ? "content_updated_at" : "updated_at") ?? "")}|${String(model.review_stage_id ?? "")}`} />
+          )}
         </div>
         <div className="min-w-0 rounded-md bg-neutral-0 shadow-sm">
           {t.draftAndPublish && (
@@ -663,6 +673,9 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
       )}
       {dialog === "discard" && (
         <DiscardDialog pending={dialogPending} error={dialogError} onCancel={() => setDialog(null)} onConfirm={() => { void discard(); }} />
+      )}
+      {addingToRelease && (
+        <AddToReleaseDialog type={t.key} locale={t.localized ? locale : null} documentIds={[documentId]} onClose={() => setAddingToRelease(false)} />
       )}
       {deleting && (
         <DeleteDialog
@@ -712,17 +725,20 @@ const EditLocaleSwitcher = observer(({ t, documentId, locale, versions, onPick }
 /** The edit view's ⋯ menu. `onHistory` undefined shows Content History disabled (an entry or
  *  locale not saved, or deleted: chunk 13, history-page.md "Route and entry point"). */
 export function HeaderMenu({
-  t, locale, localeName, onMarkTranslated, onDuplicate, onCopyId, onDelete, publish, onHistory,
+  t, locale, localeName, onMarkTranslated, onDuplicate, onCopyId, onDelete, publish, onHistory, onAddToRelease,
 }: {
   t: ContentType; locale: string; localeName: string; onMarkTranslated?: () => void;
   onDuplicate?: () => void; onCopyId?: () => void; onDelete?: (all: boolean) => void;
   publish?: MenuPublish; onHistory?: () => void;
+  /** Chunk 14: draft & publish types, saved entries, people who may publish this language. */
+  onAddToRelease?: () => void;
 }) {
   const item = "flex cursor-pointer items-center gap-2 px-3 py-1.5 data-[highlighted]:bg-primary-100 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40";
   return (
     <Menu.Root
       onSelect={(d) => {
-        if (d.value === "history") onHistory?.();
+        if (d.value === "release") onAddToRelease?.();
+        else if (d.value === "history") onHistory?.();
         else if (d.value === "mark") onMarkTranslated?.();
         else if (d.value === "unpublish") publish?.onUnpublish();
         else if (d.value === "discard") publish?.onDiscard();
@@ -738,6 +754,7 @@ export function HeaderMenu({
       <Portal>
         <Menu.Positioner>
           <Menu.Content className="z-50 min-w-60 rounded border border-neutral-150 bg-neutral-0 py-1 shadow-lg outline-none">
+            {onAddToRelease && <Menu.Item value="release" className={item}><PackageCheck size={14} /> Add to release</Menu.Item>}
             <Menu.Item value="history" disabled={!onHistory} className={item}><History size={14} /> Content History</Menu.Item>
             {(publish || onMarkTranslated || onDuplicate || onCopyId || onDelete) && <Menu.Separator className="my-1 border-neutral-150" />}
             {publish && (
