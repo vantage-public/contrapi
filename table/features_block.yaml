@@ -11,6 +11,9 @@ columns:
   heading: { type: string, flags: [title, searchable], label: Heading }
   sub_heading: { type: string, flags: [searchable], label: Sub heading }
   updated_at: { type: timestamp, label: Updated }
+  # The entry row this belongs to, stamped on insert and never changed (chunk 06 status.md).
+  entry_type: { type: string, label: Entry type }
+  entry_id: { type: int, label: Entry }
 references:
   globe_card: { table: globe_card, kind: has_many, foreign_key: features_block_id }
   ray_card: { table: ray_card, kind: has_many, foreign_key: features_block_id }
@@ -24,7 +27,9 @@ hook:
     content::component_normalise("features_block", record, stored, op, now())
   before_insert: |
     import "content" as content;
-    content::with_position("features_block", table("features_block"), record)
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    content::component_before_insert("features_block", h, record)
   before_patch: |
     import "content" as content;
     let refusal = content::component_moved("features_block", patch, stored);

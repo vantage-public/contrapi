@@ -12,6 +12,9 @@ columns:
   description: { type: string, flags: [searchable], label: Description }
   span: { type: string, enum: [one, two, three], label: Span }
   updated_at: { type: timestamp, label: Updated }
+  # The entry row this belongs to, stamped on insert and never changed (chunk 06 status.md).
+  entry_type: { type: string, label: Entry type }
+  entry_id: { type: int, label: Entry }
 references:
   before_ray_items: { table: ray_items, kind: has_many, foreign_key: ray_card_before_ray_items_id }
   after_ray_items: { table: ray_items, kind: has_many, foreign_key: ray_card_after_ray_items_id }
@@ -23,7 +26,9 @@ hook:
     content::component_normalise("ray_card", record, stored, op, now())
   before_insert: |
     import "content" as content;
-    content::with_position("ray_card", table("ray_card"), record)
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    content::component_before_insert("ray_card", h, record)
   before_patch: |
     import "content" as content;
     let refusal = content::component_moved("ray_card", patch, stored);

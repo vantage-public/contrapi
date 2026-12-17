@@ -11,6 +11,9 @@ columns:
   heading: { type: string, flags: [title, searchable], label: Heading }
   sub_heading: { type: string, flags: [searchable], label: Sub heading }
   updated_at: { type: timestamp, label: Updated }
+  # The entry row this belongs to, stamped on insert and never changed (chunk 06 status.md).
+  entry_type: { type: string, label: Entry type }
+  entry_id: { type: int, label: Entry }
 references:
   steps: { table: step, kind: has_many, foreign_key: how_it_works_block_id }
 # Every writer (web saves, actions, the desktop, scripts) passes these rules, in
@@ -21,7 +24,9 @@ hook:
     content::component_normalise("how_it_works_block", record, stored, op, now())
   before_insert: |
     import "content" as content;
-    content::with_position("how_it_works_block", table("how_it_works_block"), record)
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    content::component_before_insert("how_it_works_block", h, record)
   before_patch: |
     import "content" as content;
     let refusal = content::component_moved("how_it_works_block", patch, stored);

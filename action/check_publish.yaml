@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The list's "Publish entries" table: for each document, its draft's label and the first rule
+# it would break as published (content::publish_problem, the hooks' own functions), or ().
+# Writes nothing; anyone who may read the list may call it.
+# Spec: agents/chunks/06-draft-publish/notes/bulk.md
+kind: script
+label: Check before publishing
+icon: ListChecks
+params:
+  type: { type: string, label: Content type }
+  document_ids: { type: array, label: Entries }
+  locale: { type: string, required: false, label: Locale }
+returns:
+  entries: { type: array }
+body: |
+  import "content" as content;
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  if !content::has_draft_and_publish(t) { fail(content::type_name(t) + " has no draft & publish"); }
+  let ids = args.document_ids;
+  if ids == () || ids.len() == 0 { fail("Pick the entries to check"); }
+  if ids.len() > 100 { fail("Check at most 100 entries at once"); }
+  let locale = ();
+  if content::is_localized(t) {
+    if args.locale == () || args.locale == "" { fail("Name the locale to check"); }
+    locale = args.locale;
+  }
+  let h = #{};
+  for k in content::walk_tables() { h[k] = table(k); }
+  let entries = [];
+  for d in ids {
+    let draft = content::draft_row(h[t], t, d, locale);
+    if draft == () {
+      entries.push(#{ document_id: d, title: (), problem: "This entry no longer exists" });
+    } else {
+      entries.push(#{ document_id: d, title: content::entry_label(t, draft),
+                      problem: content::publish_problem(h, t, draft) });
+    }
+  }
+  #{ entries: entries }

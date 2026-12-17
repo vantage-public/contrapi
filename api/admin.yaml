@@ -4,7 +4,8 @@ description: The web admin for content editors (Strapi-like Content Manager).
 # Content entities: clients save an entry by updating its editable fields (`writable:`, the
 # web's record draft and `$flash()`); the hooks in lib/content.rhai refuse the published row,
 # identity changes, other people's entries for authors and broken field rules. Inserts go
-# through create_entry / clone_entry, deletes through delete_entries; publish is chunk 06.
+# through create_entry / clone_entry, deletes through delete_entries, publishing through
+# publish_entries / unpublish_entries / discard_draft (chunk 06).
 # `filter` lists what the list's search (search_text), locale picker, Filters popover and
 # ⌘K palette may narrow by.
 entities:
@@ -13,7 +14,7 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [title, description, slug, content]
     params:
-      columns: [title, description, slug, content, document_id, locale, published_at, published_version_at, created_at, updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      columns: [title, description, slug, content, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [title, description, slug, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: title
   - name: categories
@@ -45,7 +46,7 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [slug]
     params:
-      columns: [slug, document_id, locale, published_at, published_version_at, created_at, updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      columns: [slug, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [slug, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: slug
   - name: plans
@@ -53,7 +54,7 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [name, price, sub_text, featured]
     params:
-      columns: [name, price, sub_text, featured, document_id, locale, published_at, published_version_at, created_at, updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      columns: [name, price, sub_text, featured, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [name, price, sub_text, featured, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: name
   - name: products
@@ -61,7 +62,7 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [name, price, description, slug, featured]
     params:
-      columns: [name, price, description, slug, featured, document_id, locale, published_at, published_version_at, created_at, updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      columns: [name, price, description, slug, featured, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [name, price, description, slug, featured, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: name
   - name: redirections
@@ -69,7 +70,7 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [source, destination]
     params:
-      columns: [source, destination, document_id, locale, published_at, published_version_at, created_at, updated_at, status, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      columns: [source, destination, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [source, destination, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: source
   - name: testimonials
@@ -77,7 +78,7 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [text]
     params:
-      columns: [text, document_id, locale, published_at, published_version_at, created_at, updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      columns: [text, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [text, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: text
   - name: blog_page
@@ -101,7 +102,7 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [admin_title, add_to_cart, your_cart, buy_now]
     params:
-      columns: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, published_at, published_version_at, created_at, updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      columns: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: admin_title
   # Components (chunk 04): the edit form saves each changed component row as its own record
@@ -352,7 +353,11 @@ entities:
 # against lib/content.rhai inside the action).
 # create_entry, clone_entry: new entries and duplicates; generate_uid, check_uid: the slug
 # field; describe_fields: the field rules the form shows (`*`, counters, hints).
-actions: [sign_in, sign_out, delete_entries, create_entry, clone_entry, generate_uid, check_uid, describe_fields]
+# publish_entries, unpublish_entries, discard_draft, check_publish: draft & publish (chunk 06;
+# the role checks are inside). `publishing`, the flag publish_entries holds while it rewrites
+# the published row, is in no entity's columns or writable; published_at stays read-only.
+actions: [sign_in, sign_out, delete_entries, create_entry, clone_entry, generate_uid, check_uid, describe_fields,
+          publish_entries, unpublish_entries, discard_draft, check_publish]
 
 auth:
   local: session

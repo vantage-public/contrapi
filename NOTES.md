@@ -56,6 +56,35 @@ While `tests/admin_probe.mjs` runs, the API feed warns about background queries 
 `faq_blocks`, `perks`, `plans` and `waiting_by_type`: the probe opens a subscription per read and
 keeps it open, so each of its writes refreshes them all. The web admin doesn't do this.
 
+## Chunk 06: draft & publish (status over the whole tree)
+
+Measured 2026-12-16, local profile, fresh seed (624 component and block rows), Chromium at
+1440 px, one signed-in editor, query log on; the desktop window on the Articles page. The
+`status` of the 7 draft & publish tables now reads `entry_tree_row` (a view over the 32 component
+tables) four times per row (tree size and latest stamp, draft and published), plus
+`content_updated_at` and `published_by_name` beside it.
+
+| screen | queries on open | slowest query | changed |
+|---|---|---|---|
+| Articles list (en) | 1 count + 1 window (3 rows, status per row) + 1 menu dots + 2 session gets | 36 ms (menu dots; the list window 13 ms) | nothing; within budget |
+| Article edit view (Case Study, en) | 1 record + 1 count + 1 next/previous window + 1 menu dots + 1 SEO list + 1 block list + 1 block-content read + 2 session gets | 55 ms (menu dots; the record 16 ms) | nothing; within budget |
+| Published tab | 1 published-row read + its component lists (as the draft's) | — | only when the tab is opened |
+| Idle, edit view and desktop list open (60 s) | only the 30 s session re-check (2 gets) | — | none |
+
+No query repeated within an open; no query per row. The menu dots (`waiting_by_type`) are the
+slowest read: 36-55 ms at rest, up to 120 ms while a burst of writes re-reads it several times
+at once (see below). Within budget at rest; first thing to look at if the content grows.
+
+Check that the view and `lib/content.rhai` agree (run_data_script): `component_types()` is 32
+tables holding 624 rows, `entry_tree_row` has 624 rows, none without `entry_id`.
+
+Live status has a cost on writes: each D&P table `listen`s to the tables of its trees, so a
+write to `button` (used by plans, CTA blocks and heroes) re-reads every open article, page,
+plan and product collection. Two button updates with the web edit view, the web list's
+surviving window and the desktop Articles page open: 17 article windows, 9 button windows and 9
+menu-dot reads (each write twice, FEEDBACK.md's double refresh). A typical save touches one
+table, so this is a burst per save, not a steady load.
+
 ## What is left, and why
 
 - **Each save re-reads every open collection of the table twice**: once after the API's own

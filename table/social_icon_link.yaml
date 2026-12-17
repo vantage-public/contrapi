@@ -9,6 +9,9 @@ columns:
   form_section_block_id: { type: string, label: Form next to section block, references: { table: form_section_block, kind: has_one, name: form_section_block } }
   position: { type: int, label: Position }
   updated_at: { type: timestamp, label: Updated }
+  # The entry row this belongs to, stamped on insert and never changed (chunk 06 status.md).
+  entry_type: { type: string, label: Entry type }
+  entry_id: { type: int, label: Entry }
 references:
   link: { table: link, kind: has_many, foreign_key: social_icon_link_id }
 # Every writer (web saves, actions, the desktop, scripts) passes these rules, in
@@ -19,7 +22,9 @@ hook:
     content::component_normalise("social_icon_link", record, stored, op, now())
   before_insert: |
     import "content" as content;
-    content::with_position("social_icon_link", table("social_icon_link"), record)
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    content::component_before_insert("social_icon_link", h, record)
   before_patch: |
     import "content" as content;
     let refusal = content::component_moved("social_icon_link", patch, stored);

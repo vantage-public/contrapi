@@ -1,11 +1,11 @@
 import { Menu } from "@ark-ui/react/menu";
 import { Portal } from "@ark-ui/react/portal";
 import { observer, useCollection, useCount, useServo, useWindow } from "@vantage-ui/client/react";
-import { ArrowLeft, Copy, Ellipsis, FileX, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Ellipsis, EyeOff, FileX, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { editPath, findType, listPath, localeName, type ContentType } from "../contentTypes";
-import { entityOf, useDb, type ContentRow } from "../db";
+import { entityOf, mayPublish, useDb, type ContentRow } from "../db";
 import { listQuery } from "../filters";
 import { DeleteDialog, type DeleteRequest } from "../components/DeleteDialog";
 import { showToast } from "../components/Toaster";
@@ -17,8 +17,9 @@ import { ComponentArea, ComponentsProvider, useDraftVersion } from "../component
 import { DynamicZoneField } from "../components/edit/dynamicZone";
 import {
   ChangedElsewhereBanner, ClashNotice, EntryNavigator, EntryPanel, InformationPanel, ShortcutsSheet, UnsavedDialog,
-  type ElsewhereState,
+  type ElsewhereState, type PublishState,
 } from "../components/edit/panels";
+import { DiscardDialog, EditTabs, UnpublishDialog } from "../components/edit/publish";
 import type { FieldRule } from "../components/edit/fields";
 
 /*
@@ -155,12 +156,19 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
   const [confirmLeave, setConfirmLeave] = useState<(() => void) | null>(null);
   const [help, setHelp] = useState(false);
   const deletedByMe = useRef(false);
+  // Draft & publish (chunk 06): the Draft | Published tab, Publish's progress and the ⋯ menu's
+  // Unpublish / Discard changes dialogs.
+  const [tab, setTab] = useState<"draft" | "published">("draft");
+  const [publishing, setPublishing] = useState(false);
+  const [dialog, setDialog] = useState<"unpublish" | "discard" | null>(null);
+  const [dialogPending, setDialogPending] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
 
   // Once the row is deleted its record empties; the form keeps showing the last values seen
   // (the user's own unsaved ones included), read-only, so the text can still be copied.
   const frozen = useRef<Record<string, unknown>>({});
   if (!deleted) {
-    const info = ["status", "created_at", "updated_at", "published_at", "published_version_at", "created_by.name", "updated_by.name"];
+    const info = ["status", "created_at", "updated_at", "content_updated_at", "published_at", "published_version_at", "published_by_name", "created_by.name", "updated_by.name"];
     frozen.current = {
       ...Object.fromEntries(info.map((n) => [n, model[n]])),
       ...Object.fromEntries([...names, t.titleColumn].map((n) => [n, servo[n]])),
@@ -197,12 +205,13 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
 
   // Save: the entry's own fields (one write of its changed fields), then the component rows
   // (inserts, patches, deletes; componentDraft.ts). What the hooks would refuse inside a
-  // component is checked first, so nothing is written while one is invalid.
-  async function save() {
+  // component is checked first, so nothing is written while one is invalid. True when all of it
+  // was written (Publish goes on only then).
+  async function save(): Promise<boolean> {
     const entryDirty = Boolean(servo.$isDirty);
     const compDirty = draft.isDirty;
-    if (deleted || saving.current || (!entryDirty && !compDirty)) return;
-    if (compDirty && draft.check(t.draftAndPublish) > 0) { showToast(VALIDATION_TOAST, "error"); return; }
+    if (deleted || saving.current || (!entryDirty && !compDirty)) return !deleted && !saving.current;
+    if (compDirty && draft.check(t.draftAndPublish) > 0) { showToast(VALIDATION_TOAST, "error"); return false; }
     saving.current = true;
     setBusy(true);
     try {
@@ -212,16 +221,17 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
           const fe = fieldErrorsOf(res.error, rules);
           setErrors(fe);
           showToast(Object.keys(fe).length ? VALIDATION_TOAST : refusalText(res.error.message), "error");
-          return;
+          return false;
         }
         setBase(snap());
         setErrors({});
       }
       if (compDirty) {
         const out = await draft.save(String(model.id), apiWriter(db));
-        if (!out.ok) { showToast(componentToast(out), "error"); return; }
+        if (!out.ok) { showToast(componentToast(out), "error"); return false; }
       }
       showToast("Saved document");
+      return true;
     } finally {
       saving.current = false;
       setBusy(false);
@@ -244,7 +254,71 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
     });
   }
 
-  useEditShortcuts({ save, help: () => setHelp(true) });
+  /* ---------- draft & publish (agents/chunks/06-draft-publish/notes/web.md) ---------- */
+  const status = String(row("status") ?? "");
+  const hasPublished = status === "published" || status === "modified";
+  const canPublish = mayPublish();
+  const localeArg = t.localized ? { locale } : {};
+  // Publish: Draft tab, a role that may publish, and something to publish (a draft, changes, or
+  // an unsaved form, which Save writes first).
+  const publishState: PublishState | undefined = t.draftAndPublish ? {
+    busy: publishing,
+    disabled: deleted || tab !== "draft" || !canPublish || (!dirty && status === "published"),
+    reason: !canPublish ? "Only editors can publish" : tab !== "draft" ? "Switch to the draft to publish" : !dirty && status === "published" ? "Already published" : undefined,
+    onPublish: () => { void publish(); },
+  } : undefined;
+
+  async function publish() {
+    if (!publishState || publishState.disabled || publishing || saving.current) return;
+    setPublishing(true);
+    try {
+      if (dirty && !(await save())) return;
+      const o = await db.run.publish_entries.start({ type: t.key, document_ids: [documentId], ...localeArg }).done;
+      if (!o.ok) {
+        // A field's refusal goes under the field; a component's under its component field.
+        const fe = fieldErrorsOf(o.error, rules);
+        setErrors(fe);
+        const inComponents = Object.keys(fe).length === 0 && draft.check(false) > 0;
+        showToast(Object.keys(fe).length || inComponents ? VALIDATION_TOAST : refusalText(o.error.message), "error");
+        return;
+      }
+      showToast("Published document");
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  // Unpublish: a Published entry goes at once; a Modified one asks Keep draft / Replace draft.
+  async function unpublish(replaceDraft: boolean) {
+    setDialogPending(true);
+    setDialogError(null);
+    if (replaceDraft) { servo.$revert(); draft.revert(); }
+    const o = await db.run.unpublish_entries.start({ type: t.key, document_ids: [documentId], ...localeArg, ...(replaceDraft ? { replace_draft: true } : {}) }).done;
+    setDialogPending(false);
+    if (!o.ok) {
+      if (dialog) setDialogError(refusalText(o.error.message));
+      else showToast(refusalText(o.error.message), "error");
+      return;
+    }
+    setDialog(null);
+    setTab("draft");
+    showToast("Unpublished document");
+  }
+
+  async function discard() {
+    setDialogPending(true);
+    setDialogError(null);
+    servo.$revert();
+    draft.revert();
+    const o = await db.run.discard_draft.start({ type: t.key, document_id: documentId, ...localeArg }).done;
+    setDialogPending(false);
+    if (!o.ok) { setDialogError(refusalText(o.error.message)); return; }
+    setDialog(null);
+    setErrors({});
+    showToast("Changes discarded");
+  }
+
+  useEditShortcuts({ save: () => { void save(); }, publish: () => { void publish(); }, help: () => setHelp(true) });
 
   const set = (name: string, v: unknown) => {
     servo[name] = v;
@@ -329,6 +403,12 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
             onDuplicate={() => leave(() => { void duplicate(); })}
             onCopyId={() => { void navigator.clipboard?.writeText(documentId); showToast("Copied document ID"); }}
             onDelete={(allLocales) => setDeleting({ documentIds: [documentId], allLocales, title })}
+            publish={t.draftAndPublish && !deleted ? {
+              canUnpublish: canPublish && hasPublished,
+              canDiscard: status === "modified",
+              onUnpublish: () => { if (status === "modified") { setDialogError(null); setDialog("unpublish"); } else void unpublish(false); },
+              onDiscard: () => { setDialogError(null); setDialog("discard"); },
+            } : undefined}
           />
         </div>
       </div>
@@ -346,22 +426,32 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
 
       <div className="mt-6 grid gap-6 @5xl:grid-cols-[minmax(0,1fr)_17rem]">
         <div className="grid content-start gap-4 @xl:grid-cols-2 @5xl:sticky @5xl:top-4 @5xl:order-2 @5xl:grid-cols-1 @5xl:self-start">
-          <EntryPanel draftAndPublish={t.draftAndPublish} canSave={dirty} saving={busy} onSave={save} />
+          <EntryPanel draftAndPublish={t.draftAndPublish} canSave={dirty && tab === "draft"} saving={busy} onSave={() => { void save(); }} publish={publishState} />
           <InformationPanel
             createdAt={row("created_at") as string}
             createdBy={row("created_by.name") as string | null}
-            updatedAt={row("updated_at") as string}
+            updatedAt={row(t.draftAndPublish ? "content_updated_at" : "updated_at") as string}
             updatedBy={row("updated_by.name") as string | null}
             publishedAt={publishedAt}
+            publishedBy={t.draftAndPublish ? (row("published_by_name") as string | null) : null}
             documentId={documentId}
           />
         </div>
-        <div className="min-w-0 rounded-md bg-neutral-0 p-6 shadow-sm">
-          {rules ? (
-            <ComponentsProvider draft={draft} readOnly={deleted}>
-              <FormGrid t={t} rules={rules} render={renderField} />
-            </ComponentsProvider>
-          ) : <EditSkeleton />}
+        <div className="min-w-0 rounded-md bg-neutral-0 shadow-sm">
+          {t.draftAndPublish && (
+            <div className="px-6 pt-2">
+              <EditTabs value={tab} onChange={setTab} published={hasPublished && !deleted} />
+            </div>
+          )}
+          <div className="p-6">
+            {!rules ? <EditSkeleton /> : tab === "published" && hasPublished ? (
+              <PublishedVersion t={t} documentId={documentId} locale={locale} rules={rules} />
+            ) : (
+              <ComponentsProvider draft={draft} readOnly={deleted}>
+                <FormGrid t={t} rules={rules} render={renderField} />
+              </ComponentsProvider>
+            )}
+          </div>
         </div>
       </div>
 
@@ -378,6 +468,12 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
         }}
       />
       <ShortcutsSheet open={help} onClose={() => setHelp(false)} />
+      {dialog === "unpublish" && (
+        <UnpublishDialog pending={dialogPending} error={dialogError} onCancel={() => setDialog(null)} onConfirm={(r) => { void unpublish(r); }} />
+      )}
+      {dialog === "discard" && (
+        <DiscardDialog pending={dialogPending} error={dialogError} onCancel={() => setDialog(null)} onConfirm={() => { void discard(); }} />
+      )}
       {deleting && (
         <DeleteDialog
           t={t}
@@ -397,14 +493,21 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
   );
 });
 
+type MenuPublish = { canUnpublish: boolean; canDiscard: boolean; onUnpublish: () => void; onDiscard: () => void };
+
 function HeaderMenu({
-  t, locale, onDuplicate, onCopyId, onDelete,
-}: { t: ContentType; locale: string; onDuplicate: () => void; onCopyId: () => void; onDelete: (all: boolean) => void }) {
-  const item = "flex cursor-pointer items-center gap-2 px-3 py-1.5 data-[highlighted]:bg-primary-100";
+  t, locale, onDuplicate, onCopyId, onDelete, publish,
+}: {
+  t: ContentType; locale: string; onDuplicate: () => void; onCopyId: () => void; onDelete: (all: boolean) => void;
+  publish?: MenuPublish;
+}) {
+  const item = "flex cursor-pointer items-center gap-2 px-3 py-1.5 data-[highlighted]:bg-primary-100 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40";
   return (
     <Menu.Root
       onSelect={(d) => {
-        if (d.value === "duplicate") onDuplicate();
+        if (d.value === "unpublish") publish?.onUnpublish();
+        else if (d.value === "discard") publish?.onDiscard();
+        else if (d.value === "duplicate") onDuplicate();
         else if (d.value === "copy") onCopyId();
         else if (d.value === "delete-locale") onDelete(false);
         else if (d.value === "delete-all") onDelete(true);
@@ -416,6 +519,13 @@ function HeaderMenu({
       <Portal>
         <Menu.Positioner>
           <Menu.Content className="z-50 min-w-60 rounded border border-neutral-150 bg-neutral-0 py-1 shadow-lg outline-none">
+            {publish && (
+              <>
+                <Menu.Item value="unpublish" disabled={!publish.canUnpublish} className={`${item} text-red-600`}><EyeOff size={14} /> Unpublish</Menu.Item>
+                <Menu.Item value="discard" disabled={!publish.canDiscard} className={`${item} text-red-600`}><Undo2 size={14} /> Discard changes</Menu.Item>
+                <Menu.Separator className="my-1 border-neutral-150" />
+              </>
+            )}
             {t.kind === "collection" && <Menu.Item value="duplicate" className={item}><Copy size={14} /> Duplicate</Menu.Item>}
             <Menu.Item value="copy" className={item}><Copy size={14} /> Copy document ID</Menu.Item>
             <Menu.Separator className="my-1 border-neutral-150" />
@@ -433,6 +543,39 @@ function HeaderMenu({
     </Menu.Root>
   );
 }
+
+/**
+ * The Published tab: the published row of the document in this locale and its component and
+ * block trees, read-only (a component draft of its own, never saved).
+ */
+const PublishedVersion = observer(({ t, documentId, locale, rules }: {
+  t: ContentType; documentId: string; locale: string; rules: FieldRule[];
+}) => {
+  const db = useDb();
+  const where: Record<string, unknown> = { document_id: documentId, is_list_row: false };
+  if (t.localized) where.locale = locale;
+  const { items, loadState, error } = useCollection<ContentRow>(entityOf(db, t.entity).where(where));
+  const pub = items[0];
+  const draft = useMemo(() => new ComponentDraft(cachedRules), []);
+  useDraftVersion(draft);
+  if (error) return <p role="alert" className="text-red-700">{error}</p>;
+  if (!pub) return loadState === "complete" ? <p className="text-neutral-600">Not published yet.</p> : <EditSkeleton />;
+  const render = (rule: FieldRule) => {
+    if (isComponentRule(rule)) return <ComponentArea rule={rule} parentKey={ROOT} parentId={String(pub.id)} />;
+    if (isZoneRule(rule)) return <DynamicZoneField rule={rule} parentKey={ROOT} parentId={String(pub.id)} />;
+    return <FieldFor rule={rule} value={pub[rule.name] ?? null} onChange={() => undefined} disabled />;
+  };
+  return (
+    <div aria-label="Published version">
+      <p className="mb-4 rounded bg-neutral-100 px-3 py-2 text-sm text-neutral-600">
+        The published version, read-only. Edit the draft and publish it to change it.
+      </p>
+      <ComponentsProvider draft={draft} readOnly>
+        <FormGrid t={t} rules={rules} render={render} />
+      </ComponentsProvider>
+    </div>
+  );
+});
 
 /**
  * "‹ 3 of 11 ›": the entry's place in the list it was opened from (`list=` keeps that list's
@@ -625,7 +768,10 @@ const CreateScreen = observer(({ t, locale }: { t: ContentType; locale: string }
         <div className="grid content-start gap-4 @xl:grid-cols-2 @5xl:order-2 @5xl:grid-cols-1">
           {/* A new entry is a change by itself: Save works as soon as the form is ready, even
               with only defaults; the hooks refuse what isn't valid. */}
-          <EntryPanel draftAndPublish={t.draftAndPublish} canSave={initial !== null} saving={busy} onSave={save} />
+          <EntryPanel
+            draftAndPublish={t.draftAndPublish} canSave={initial !== null} saving={busy} onSave={save}
+            publish={{ disabled: true, reason: "Save the entry first", busy: false, onPublish: () => undefined }}
+          />
         </div>
         <div className="min-w-0 rounded-md bg-neutral-0 p-6 shadow-sm">
           {rules ? (

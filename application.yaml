@@ -8,7 +8,9 @@ profiles:
 session:
   table: admin_session
   identity: admin_user
-  desktop: '#{ user_name: user + "@desktop", role: "super_admin" }'
+  # `desktop: true` lets the hooks tell the desktop admin apart (lib/content.rhai is_desktop):
+  # it passes every access and state lock (06 questions.md Q4). Sign-in never sets it.
+  desktop: '#{ user_name: user + "@desktop", role: "super_admin", desktop: true }'
   valid: >-
     (identity == () || identity.active)
     && (session.assumed || session.expires_at > now())
@@ -23,3 +25,4 @@ session:
     user_id: {}
     user_name: {}
     role: {}
+    desktop: {}

@@ -11,6 +11,9 @@ columns:
   title: { type: string, flags: [title, searchable], label: Title }
   description: { type: string, flags: [searchable], label: Description }
   updated_at: { type: timestamp, label: Updated }
+  # The entry row this belongs to, stamped on insert and never changed (chunk 06 status.md).
+  entry_type: { type: string, label: Entry type }
+  entry_id: { type: int, label: Entry }
 # Every writer (web saves, actions, the desktop, scripts) passes these rules, in
 # lib/content.rhai (agents/chunks/05-dynamic-zones/notes/storage.md, "Hooks").
 hook:
@@ -19,7 +22,9 @@ hook:
     content::component_normalise("step", record, stored, op, now())
   before_insert: |
     import "content" as content;
-    content::with_position("step", table("step"), record)
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    content::component_before_insert("step", h, record)
   before_patch: |
     import "content" as content;
     let refusal = content::component_moved("step", patch, stored);

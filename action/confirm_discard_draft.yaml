@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The desktop pages' confirmation before discard_draft (the web admin asks in its own dialog).
+kind: confirm
+dialog:
+  title: Are you sure?
+  description: "Discard the changes of this draft (document ${row.document_id}, this locale)? It goes back to the published version, components included."
+  confirm_label: Discard changes
