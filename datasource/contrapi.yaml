@@ -101,7 +101,11 @@ invariants:
       - { type: action, name: publish_entries, when: 'session.roles.contains("reviewer") || session.roles.contains("translator")' }
       - { type: action, name: unpublish_entries, when: 'session.roles.contains("reviewer") || session.roles.contains("translator")' }
       # An author deleting in all languages removes other people's versions too (Q9), after
-      # confirming them; the body checks the author created a version of each document.
+      # confirming them. The body is the boundary: content::delete_scope lets an author past
+      # their own rows only in all languages and only as the entry's author (the creator of its
+      # original version, content::document_owner). A `when:` here reads only `session` and
+      # `app` (an `args.all_locales` test closed the exception in the scenarios), so it can't
+      # be narrowed to that case.
       - { type: action, name: delete_entries, when: 'session.roles.contains("author")' }
       # An author translating their own entry must see the document's versions by others (the
       # language may exist already, and a fill may read another's version); the body checks they
