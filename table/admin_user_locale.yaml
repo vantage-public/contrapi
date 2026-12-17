@@ -23,6 +23,9 @@ invariants:
     exceptions:
       # sign_in copies the languages of the person whose password it just checked
       - { type: action, name: sign_in }
+      # Chunk 12: the assignee picker shows each person's languages after their roles
+      # ("Author, Translator (fr)", the approved wireframe); it returns the labels only.
+      - { type: action, name: assignee_options }
 # The code must be a configured locale (the `locale` table, on contrapi: a hook may read it).
 hook:
   validate: |

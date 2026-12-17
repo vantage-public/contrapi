@@ -2,13 +2,15 @@ import { Popover } from "@ark-ui/react/popover";
 import { Portal } from "@ark-ui/react/portal";
 import { ListFilter, X } from "lucide-react";
 import { useState } from "react";
-import { OPERATORS, STATUS_VALUES, chipText, type Filter, type FilterField, type Op } from "../filters";
+import { NO_VALUE, OPERATORS, STATUS_VALUES, chipText, personValue, type Filter, type FilterField, type Op } from "../filters";
+import { AssigneePicker } from "../review";
 import { SimpleSelect } from "./ui";
 
-/** Strapi's Filters: field → operator → value → Add filter. The chips sit beside the button. */
+/** Strapi's Filters: field → operator → value → Add filter. The chips sit beside the button.
+ *  Chunk 12: Review stage (the workflow's stages) and Assignee (a person, "Me" first; or empty). */
 export function FiltersPopover({
-  fields, filters, onChange,
-}: { fields: FilterField[]; filters: Filter[]; onChange: (f: Filter[]) => void }) {
+  fields, filters, onChange, me = null,
+}: { fields: FilterField[]; filters: Filter[]; onChange: (f: Filter[]) => void; me?: { id: string; name: string } | null }) {
   const [open, setOpen] = useState(false);
   const [field, setField] = useState("");
   const [op, setOp] = useState<Op | "">("");
@@ -21,12 +23,13 @@ export function FiltersPopover({
     const d = fields.find((f) => f.name === name);
     setField(name);
     setOp(d ? OPERATORS[d.kind][0]!.op : "");
-    setValue(d?.kind === "bool" ? "true" : d?.kind === "status" ? "draft" : "");
+    setValue(d?.kind === "bool" ? "true" : d?.kind === "status" ? "draft" : d?.kind === "stage" ? d.options?.[0]?.value ?? "" : "");
   }
 
+  const needsValue = !(op && NO_VALUE.includes(op));
   function add() {
-    if (!def || !op || value === "") return;
-    onChange([...filters, { field, op, value }]);
+    if (!def || !op || (needsValue && value === "")) return;
+    onChange([...filters, { field, op, value: needsValue ? value : "" }]);
     setOpen(false);
     setField("");
     setOp("");
@@ -78,13 +81,22 @@ export function FiltersPopover({
                   className={input}
                 />
               )}
+              {def?.kind === "stage" && (
+                <SimpleSelect ariaLabel="Value" value={value} onChange={setValue} className="w-full"
+                  options={(def.options ?? []).map((o) => ({ value: o.value, label: o.label }))} />
+              )}
+              {def?.kind === "person" && needsValue && (
+                <AssigneePicker entry={null} value={value ? value.split("|")[0]! : null} valueName={value ? value.split("|").slice(1).join("|") : null}
+                  disabled={false} label="Value" placeholder="Pick a person" meFirst={me}
+                  onPick={(id, name) => setValue(id ? personValue(id, name ?? id) : "")} />
+              )}
               {def?.kind === "date" && (
                 <input aria-label="Value" type="date" value={value} onChange={(e) => setValue(e.target.value)} className={input} />
               )}
               <button
                 type="button"
                 onClick={add}
-                disabled={!def || !op || value === ""}
+                disabled={!def || !op || (needsValue && value === "")}
                 className="rounded bg-primary-600 px-3 py-1.5 font-semibold text-white hover:bg-primary-700 disabled:opacity-40"
               >
                 Add filter

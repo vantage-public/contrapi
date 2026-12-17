@@ -43,5 +43,7 @@ body: |
   for tr in table("translation").where("source_locale", code).list() {
     table("translation").patch(tr.id, #{ source_locale: (), source_updated_at: () });
   }
+  // Chunk 12: the review stages and assignees of that locale's entries.
+  for r in table("entry_review").where("locale", code).list() { table("entry_review").delete(r.id); }
   table("locale").delete(code);
   #{ deleted: deleted, components: components, translations: translations }

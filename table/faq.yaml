@@ -28,10 +28,42 @@ columns:
     type: string
     label: Search text
     expr: 'sql::concat_ws(" ", [sql::ident("question"), sql::ident("answer"), sql::ident("document_id")])'
+  # Review workflows (chunk 12): the entry's stage and assignee from the view entry_review_state
+  # (no row there, all NULL: the type has no workflow). The published row reads its document's.
+  # Spec: agents/chunks/12-review-workflows/notes/lists-home-queue.md
+  review_stage_id:
+    type: int
+    label: Review stage
+    expr: 'sql::expr("(SELECT v.stage_id FROM entry_review_state v WHERE v.type = ''faq'' AND v.document_id = \"faq\".\"document_id\" AND v.locale IS NOT DISTINCT FROM \"faq\".\"locale\")")'
+  review_stage_name:
+    type: string
+    label: Review stage name
+    expr: 'sql::expr("(SELECT v.stage_name FROM entry_review_state v WHERE v.type = ''faq'' AND v.document_id = \"faq\".\"document_id\" AND v.locale IS NOT DISTINCT FROM \"faq\".\"locale\")")'
+  review_stage_color:
+    type: string
+    label: Review stage colour
+    expr: 'sql::expr("(SELECT v.stage_color FROM entry_review_state v WHERE v.type = ''faq'' AND v.document_id = \"faq\".\"document_id\" AND v.locale IS NOT DISTINCT FROM \"faq\".\"locale\")")'
+  review_stage_position:
+    type: int
+    label: Review stage order
+    expr: 'sql::expr("(SELECT v.stage_position FROM entry_review_state v WHERE v.type = ''faq'' AND v.document_id = \"faq\".\"document_id\" AND v.locale IS NOT DISTINCT FROM \"faq\".\"locale\")")'
+  # '' when nobody is assigned: a client's `where` compares with `=`, which never matches NULL
+  # (the list's "is empty" / "is not" filters, FEEDBACK.md).
+  assignee_id:
+    type: string
+    label: Assignee
+    expr: 'sql::expr("coalesce((SELECT v.assignee_id FROM entry_review_state v WHERE v.type = ''faq'' AND v.document_id = \"faq\".\"document_id\" AND v.locale IS NOT DISTINCT FROM \"faq\".\"locale\"), '''')")'
+  assignee_name:
+    type: string
+    label: Assignee name
+    expr: 'sql::expr("(SELECT v.assignee_name FROM entry_review_state v WHERE v.type = ''faq'' AND v.document_id = \"faq\".\"document_id\" AND v.locale IS NOT DISTINCT FROM \"faq\".\"locale\")")'
 references:
   translations: { table: faq, kind: has_many, keys: { document_id: document_id } }
 # Every writer (web saves, actions, the desktop, scripts): ids, stamps and the field rules,
 # in lib/content.rhai (agents/chunks/02-edit-view/notes/save-and-create.md, validation.md).
+# Chunk 12: the review columns read entry_review_state.
+postgres:
+  listen: [faq, entry_review, review_stage, review_workflow_type]
 hook:
   normalise: |
     import "content" as content;

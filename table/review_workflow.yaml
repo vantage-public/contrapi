@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A review workflow (chunk 12): its stages in order, the stage an entry must reach before it is
+# published, and the content types that use it (one workflow per type). Configured on the
+# desktop only; the web reads the stages and the types read-only.
+# Spec: agents/chunks/12-review-workflows/notes/workflows-and-stages.md
+datasource: contrapi
+title: Review workflow
+columns:
+  id: { type: int, flags: [id, auto] }
+  name: { type: string, flags: [title, mandatory, searchable], label: Workflow name }
+  required_stage_id:
+    type: int
+    label: Required stage for publishing
+    references: { table: review_stage, kind: has_one, name: required_stage }
+  required_stage.name: { type: string, label: Required stage }
+  created_at: { type: timestamp, label: Created }
+  updated_at: { type: timestamp, label: Updated }
+  stage_count: { type: int, label: Stages, rollup: { relation: stages, op: count } }
+  type_names:
+    type: string
+    label: Associated to
+    expr: 'sql::expr("(SELECT string_agg(t.type, '', '' ORDER BY t.type) FROM review_workflow_type t WHERE t.workflow_id = \"review_workflow\".\"id\")")'
+references:
+  stages: { table: review_stage, kind: has_many, foreign_key: workflow_id }
+  types: { table: review_workflow_type, kind: has_many, foreign_key: workflow_id }
+postgres:
+  listen: [review_workflow, review_stage, review_workflow_type]
+log_changes: { into: review_log }
+hook:
+  normalise: |
+    if record.name != () { record.name.trim(); }
+    if op == "insert" && record.created_at == () { record.created_at = now(); }
+    record.updated_at = now();
+    record
+  validate: |
+    import "content" as content;
+    let refusal = content::review_workflow_problem(#{ review_workflow: table("review_workflow"), review_stage: table("review_stage") }, record, stored, op);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let types = table("review_workflow_type").where("workflow_id", id).list();
+    if types.len() > 0 {
+      let names = types.map(|t| content::type_label(t.type));
+      throw `"${row.name}" is used by ${content::join_names(names)}; remove them from it first`;
+    }

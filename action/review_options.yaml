@@ -1,0 +1,78 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# What the edit view's Review Workflows panel shows for one entry (chunk 12): the workflow, the
+# current stage (the first one when the entry was never moved), the stages this person may move
+# it to now (empty, with the reason in `hint`, when they may not move it), the stage required
+# to publish, the assignee and whether this person may change it, and the last move. Writes
+# nothing; the stage names and colours come from the `review_stages` entity.
+# Spec: agents/chunks/12-review-workflows/notes/entry-stage-and-assignee.md,
+# stage-permissions.md, required-stage-to-publish.md
+kind: script
+label: Review stage options
+icon: ListChecks
+params:
+  type: { type: string, label: Content type }
+  document_id: { type: string, label: Entry }
+  locale: { type: string, required: false, label: Locale }
+returns:
+  has_workflow: { type: bool }
+  workflow_name: { type: string, required: false }
+  stage_id: { type: int, required: false }
+  stage_name: { type: string, required: false }
+  stage_color: { type: string, required: false }
+  allowed_stage_ids: { type: array }
+  hint: { type: string, required: false }
+  required_stage_name: { type: string, required: false }
+  ready_to_publish: { type: bool }
+  assignee_id: { type: string, required: false }
+  assignee_name: { type: string, required: false }
+  may_assign: { type: bool }
+  stage_changed_at: { type: string, required: false }
+  stage_changed_by_name: { type: string, required: false }
+body: |
+  import "content" as content;
+  let desktop = session.is_desktop();
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  let locale = if content::is_localized(t) { args.locale } else { () };
+  let h = #{ locale: table("locale") };
+  for k in content::review_tables() { h[k] = table(k); }
+  let st = content::review_state(h, t, args.document_id, locale);
+  if st.workflow == () {
+    return #{ has_workflow: false, allowed_stage_ids: [], ready_to_publish: true, may_assign: false };
+  }
+  if content::draft_row(table(t), t, args.document_id, locale) == () { fail("This entry no longer exists"); }
+  let allowed = [];
+  let hint = ();
+  if st.stages.len() < 2 {
+    hint = "This workflow has only one stage. Add stages to move entries between them.";
+  } else if desktop {
+    for s in st.stages { if !content::same_id(s.id, st.stage.id) { allowed.push(s.id); } }
+  } else {
+    hint = content::review_refusal(h, session, st, locale, "move");
+    if hint == () {
+      for s in st.stages {
+        if !content::same_id(s.id, st.stage.id) && content::may_enter_stage(st, session, s.id) { allowed.push(s.id); }
+      }
+    }
+  }
+  let may_assign = desktop || content::review_refusal(h, session, st, locale, "assign") == ();
+  let row = st.row;
+  let assignee_name = ();
+  let moved_by = ();
+  if row != () {
+    if row.assignee_id != () { let p = table("admin_name").get(row.assignee_id); if p != () { assignee_name = p.name; } }
+    if row.stage_changed_by_id != () { let p = table("admin_name").get(row.stage_changed_by_id); if p != () { moved_by = p.name; } }
+  }
+  #{
+    has_workflow: true,
+    workflow_name: st.workflow.name,
+    stage_id: st.stage.id, stage_name: st.stage.name, stage_color: st.stage.color,
+    allowed_stage_ids: allowed,
+    hint: hint,
+    required_stage_name: if st.required_stage == () { () } else { st.required_stage.name },
+    ready_to_publish: st.ready_to_publish,
+    assignee_id: st.assignee_id, assignee_name: assignee_name,
+    may_assign: may_assign,
+    stage_changed_at: if row == () || row.stage_changed_at == () { () } else { row.stage_changed_at.to_string() },
+    stage_changed_by_name: moved_by
+  }

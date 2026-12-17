@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop: the stage to move an entry to (Articles and Pages › row action "Move to stage…",
+# then move_stage). The desktop admin may move to any stage of the type's workflow; move_stage
+# refuses a stage of another workflow.
+kind: form
+dialog:
+  title: Move to stage
+  description: "Move this entry (this locale) to another review stage."
+  confirm_label: Move
+form:
+  fields:
+    - name: stage_id
+      label: Review stage
+      type: int
+      widget: dropdown
+      option_label: name
+      options: |
+        table("review_stage").sort("position")

@@ -55,6 +55,35 @@ columns:
     type: string
     label: Search text
     expr: 'sql::concat_ws(" ", [sql::ident("admin_title"), sql::ident("add_to_cart"), sql::ident("your_cart"), sql::ident("buy_now"), sql::ident("document_id")])'
+  # Review workflows (chunk 12): the entry's stage and assignee from the view entry_review_state
+  # (no row there, all NULL: the type has no workflow). The published row reads its document's.
+  # Spec: agents/chunks/12-review-workflows/notes/lists-home-queue.md
+  review_stage_id:
+    type: int
+    label: Review stage
+    expr: 'sql::expr("(SELECT v.stage_id FROM entry_review_state v WHERE v.type = ''global'' AND v.document_id = \"global\".\"document_id\" AND v.locale IS NOT DISTINCT FROM \"global\".\"locale\")")'
+  review_stage_name:
+    type: string
+    label: Review stage name
+    expr: 'sql::expr("(SELECT v.stage_name FROM entry_review_state v WHERE v.type = ''global'' AND v.document_id = \"global\".\"document_id\" AND v.locale IS NOT DISTINCT FROM \"global\".\"locale\")")'
+  review_stage_color:
+    type: string
+    label: Review stage colour
+    expr: 'sql::expr("(SELECT v.stage_color FROM entry_review_state v WHERE v.type = ''global'' AND v.document_id = \"global\".\"document_id\" AND v.locale IS NOT DISTINCT FROM \"global\".\"locale\")")'
+  review_stage_position:
+    type: int
+    label: Review stage order
+    expr: 'sql::expr("(SELECT v.stage_position FROM entry_review_state v WHERE v.type = ''global'' AND v.document_id = \"global\".\"document_id\" AND v.locale IS NOT DISTINCT FROM \"global\".\"locale\")")'
+  # '' when nobody is assigned: a client's `where` compares with `=`, which never matches NULL
+  # (the list's "is empty" / "is not" filters, FEEDBACK.md).
+  assignee_id:
+    type: string
+    label: Assignee
+    expr: 'sql::expr("coalesce((SELECT v.assignee_id FROM entry_review_state v WHERE v.type = ''global'' AND v.document_id = \"global\".\"document_id\" AND v.locale IS NOT DISTINCT FROM \"global\".\"locale\"), '''')")'
+  assignee_name:
+    type: string
+    label: Assignee name
+    expr: 'sql::expr("(SELECT v.assignee_name FROM entry_review_state v WHERE v.type = ''global'' AND v.document_id = \"global\".\"document_id\" AND v.locale IS NOT DISTINCT FROM \"global\".\"locale\")")'
 references:
   translations: { table: global, kind: has_many, keys: { document_id: document_id } }
   # Component fields (chunk 04): the component rows whose parent column is this row's id.
@@ -76,7 +105,7 @@ invariants:
       - { type: action, name: publish_entries, when: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("reviewer") || session.roles.contains("translator")' }
 # The status reads the tree tables: their changes re-read open lists and records (status.md).
 postgres:
-  listen: [global, seo, navbar, footer, link]
+  listen: [global, seo, navbar, footer, link, entry_review, review_stage, review_workflow_type]
 # Every writer (web saves, actions, the desktop, scripts): ids, stamps and the field rules,
 # in lib/content.rhai (agents/chunks/02-edit-view/notes/save-and-create.md, validation.md).
 hook:

@@ -1,0 +1,16 @@
+{
+ "_comment": "Demo only (Home 'Assigned to you', the In review tab): Arthur's '(Draft) 5 Reasons Why Your Content Needs to Go Orbital' (en) in Ready to review, assigned to Rita. Every other Article and Page has no row: To do. Q3 and Q4 answered 2026-12-17: Article and Page in Default, Reviewed required, the proposed roles.",
+ "rows": [
+  {
+   "id": "article:p6khbwj0s2g1y8xgtl8rpsys:en",
+   "type": "article",
+   "document_id": "p6khbwj0s2g1y8xgtl8rpsys",
+   "locale": "en",
+   "stage_id": 3,
+   "assignee_id": "usr_reviewer",
+   "created_by_id": "usr_author",
+   "stage_changed_at": "2026-02-18T10:00:00Z",
+   "stage_changed_by_id": "usr_author"
+  }
+ ]
+}

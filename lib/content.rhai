@@ -1607,6 +1607,203 @@ fn locale_pairs(h, t, ids, locale, locales_arg, verb) {
     #{ pairs: pairs, locales: codes }
 }
 
+// ---------------------------------------------------------------- review workflows (chunk 12)
+// An entry's stage and assignee per document × locale (entry_review; no row = the workflow's
+// first stage), who may move entries into and out of a stage (review_stage_role), and the stage
+// required to publish. `h` holds the review tables (review_tables()) plus whatever else the
+// caller passes. The lists read the same rule from the view entry_review_state
+// (tests/schema.sql): keep both in step.
+// Spec: agents/chunks/12-review-workflows/notes/
+
+fn review_tables() { ["review_workflow", "review_workflow_type", "review_stage", "review_stage_role", "entry_review", "admin_name"] }
+
+// How a type is named where people read it: the menu's names (Articles, /blog, FAQ, Global).
+fn type_label(t) {
+    let m = #{ article: "Articles", blog_page: "/blog", category: "Categories", faq: "FAQ", global: "Global",
+               logo: "Logos", page: "Pages", plan: "Plans", product_page: "/products", product: "Products",
+               redirection: "Redirection", testimonial: "Testimonials" };
+    let l = m[t];
+    if l == () { t.to_string() } else { l }
+}
+
+// "A, B, C" (messages).
+fn join_names(list) { list.reduce(|s, x| if s == "" { x } else { s + ", " + x }, "") }
+
+// Two ids are the same whatever their type (an int column, a text id from a client).
+fn same_id(a, b) { a != () && b != () && a.to_string() == b.to_string() }
+
+// entry_review's id: `<type>:<document_id>:<locale or "">` (entry_queue's key).
+fn review_key(t, document_id, locale) {
+    t + ":" + document_id + ":" + (if locale == () { "" } else { locale.to_string() })
+}
+
+// The review state of one document × locale: #{ workflow, stages, stage, required_stage,
+// ready_to_publish, assignee_id, row }. `workflow` is () for a type without a workflow (then
+// ready_to_publish is true). `stage`: the row's stage when it is one of the workflow's stages,
+// else (no row, NULL, a stage of a workflow the type has left) the first stage.
+fn review_state(h, t, document_id, locale) {
+    let none = #{ workflow: (), stages: [], stage: (), required_stage: (), ready_to_publish: true, assignee_id: (), row: () };
+    let wt = h.review_workflow_type.get(t);
+    if wt == () { return none; }
+    let wf = h.review_workflow.get(wt.workflow_id);
+    if wf == () { return none; }
+    let stages = h.review_stage.where("workflow_id", wf.id).sort("position", "asc").list();
+    let row = h.entry_review.get(review_key(t, document_id, locale));
+    let stage = ();
+    if row != () && row.stage_id != () {
+        for s in stages { if same_id(s.id, row.stage_id) { stage = s; } }
+    }
+    if stage == () && stages.len() > 0 { stage = stages[0]; }
+    let required = ();
+    if wf.required_stage_id != () {
+        for s in stages { if same_id(s.id, wf.required_stage_id) { required = s; } }
+    }
+    // Who may move entries into / out of each stage: one read for the whole workflow.
+    let roles = #{};
+    let ids = stages.map(|s| s.id);
+    if ids.len() > 0 {
+        for r in h.review_stage_role.where("stage_id", "in", ids).list() {
+            let k = r.stage_id.to_string() + ":" + r.direction;
+            if roles[k] == () { roles[k] = []; }
+            roles[k].push(r.role);
+        }
+    }
+    #{
+        workflow: wf, stages: stages, stage: stage, required_stage: required,
+        ready_to_publish: required == () || (stage != () && same_id(stage.id, required.id)),
+        assignee_id: if row == () { () } else { row.assignee_id },
+        row: row, roles: roles
+    }
+}
+
+// The roles that may move entries into ("to") or out of ("from") a stage of `state`'s workflow.
+fn stage_roles(state, stage_id, direction) {
+    let l = state.roles[stage_id.to_string() + ":" + direction];
+    if l == () { [] } else { l }
+}
+fn any_role(session, roles) {
+    for r in roles { if has(session, r) { return true; } }
+    false
+}
+// Super Admin always; else any of the person's roles is listed (rights add up). `state`:
+// review_state's answer for the entry.
+fn may_enter_stage(state, session, stage_id) {
+    has(session, "super_admin") || any_role(session, stage_roles(state, stage_id, "to"))
+}
+fn may_leave_stage(state, session, stage_id) {
+    has(session, "super_admin") || any_role(session, stage_roles(state, stage_id, "from"))
+}
+// Languages, as for publishing (Q5): translators only theirs; editors and reviewers within theirs
+// when they have any; authors any (ownership is the rule's); Super Admin any.
+fn may_review_locale(session, locale) {
+    has(session, "super_admin") || has(session, "author")
+      || ((has(session, "editor") || has(session, "reviewer")) && lang_ok(session, locale))
+      || translator_lang(session, locale)
+}
+
+// Why `session` may not move this entry at all (the language, then leaving the current stage),
+// or (). `verb` "move" words the stage refusal for move_stage, "assign" for assign_entry.
+fn review_refusal(h, session, state, locale, verb) {
+    if !may_review_locale(session, locale) {
+        return `You may not change the review stage of entries in ${locale_name(h, locale)}`;
+    }
+    if state.stage != () && !may_leave_stage(state, session, state.stage.id) {
+        if verb == "assign" { return `You may not change the assignee while the entry is in "${state.stage.name}"`; }
+        return `You may not move entries out of "${state.stage.name}"`;
+    }
+    ()
+}
+
+// The stage problem of a draft about to be published (lower case, for pair_problem), or ().
+fn stage_problem(h, t, draft) {
+    let st = review_state(h, t, draft.document_id, draft.locale);
+    if st.ready_to_publish { return (); }
+    `not in "${st.required_stage.name}" yet`
+}
+fn capitalised(s) {
+    if s == () || s == "" { return s; }
+    let first = s.sub_string(0, 1);
+    first.make_upper();
+    first + s.sub_string(1)
+}
+
+// May a person with `roles` (a list) open this entry row? Any role but author reads every
+// entry; someone who is only an author reads the rows they created (the editorial rule's read).
+fn may_read_entry_as(roles, user_id, draft) {
+    for r in ["super_admin", "editor", "reviewer", "translator"] { if roles.contains(r) { return true; } }
+    roles.contains("author") && user_id != () && draft.created_by_id == user_id
+}
+
+// review_workflow's validate: name required and short, unique; the required stage one of its own.
+fn review_workflow_problem(h, record, stored, op) {
+    let name = if record.name == () { "" } else { record.name.to_string() };
+    if name == "" { return "Name is required"; }
+    if name.len() > 255 { return "Name can not be longer than 255 characters"; }
+    for w in h.review_workflow.where("name", name).list() {
+        if op == "insert" || !same_id(w.id, stored.id) { return "A workflow with this name already exists"; }
+    }
+    if record.required_stage_id != () {
+        let s = h.review_stage.get(record.required_stage_id);
+        if s == () || op == "insert" || !same_id(s.workflow_id, stored.id) {
+            return "The stage required to publish must be one of this workflow's stages";
+        }
+    }
+    ()
+}
+
+// review_stage's validate: name required, short, unique in its workflow; colour #RRGGBB; the
+// workflow fixed after insert.
+fn review_stage_problem(h, record, stored, op) {
+    let name = if record.name == () { "" } else { record.name.to_string() };
+    if name == "" { return "Name is required"; }
+    if name.len() > 255 { return "Name can not be longer than 255 characters"; }
+    if op != "insert" && !same_id(record.workflow_id, stored.workflow_id) { return "A stage can't move to another workflow"; }
+    for s in h.review_stage.where("workflow_id", record.workflow_id).where("name", name).list() {
+        if op == "insert" || !same_id(s.id, stored.id) { return "Stage names must be unique"; }
+    }
+    if !hex_colour(record.color) { return "Color must be a hex colour such as #4945FF"; }
+    ()
+}
+fn hex_colour(c) {
+    if c == () { return false; }
+    let s = c.to_string();
+    if s.len() != 7 || s.sub_string(0, 1) != "#" { return false; }
+    for ch in s.sub_string(1).chars() {
+        let x = ch.to_string();
+        if !((x >= "0" && x <= "9") || (x >= "A" && x <= "F") || (x >= "a" && x <= "f")) { return false; }
+    }
+    true
+}
+
+// Why a stage can't be deleted, or (): the workflow's only stage; its required stage; and, with
+// `with_entries` (a plain delete), entries still on it (delete_stage moves them first).
+fn stage_delete_refusal(h, row, with_entries) {
+    let wf = h.review_workflow.get(row.workflow_id);
+    if wf == () { return (); }   // the workflow is being deleted: its stages go with it
+    if h.review_stage.where("workflow_id", row.workflow_id).count() <= 1 { return "A workflow must have at least one stage"; }
+    if same_id(wf.required_stage_id, row.id) {
+        return `"${row.name}" is required to publish in "${wf.name}"; choose another required stage first`;
+    }
+    if with_entries {
+        let n = h.entry_review.where("stage_id", row.id).count();
+        if n == 1 { return `1 entry is in "${row.name}"; use Delete stage to move it to the previous stage`; }
+        if n > 1 { return `${n} entries are in "${row.name}"; use Delete stage to move them to the previous stage`; }
+    }
+    ()
+}
+
+// Where a deleted stage's entries go: the nearest earlier stage by position, else the next.
+fn stage_to_move_to(h, row) {
+    let before = ();
+    let after = ();
+    for s in h.review_stage.where("workflow_id", row.workflow_id).sort("position", "asc").list() {
+        if same_id(s.id, row.id) { continue; }
+        if s.position < row.position || (s.position == row.position && s.id < row.id) { before = s; }
+        else if after == () { after = s; }
+    }
+    if before != () { before } else { after }
+}
+
 // A refusal about one (document, locale) pair, worded for the call: the problem alone for one
 // document in one locale; "French (fr): …" for one document in several; "Orbit: …" for several
 // documents, with " (French (fr))" after the label when several locales are given.

@@ -1,0 +1,73 @@
+# tests/access/entry_review.yaml (chunk 12): an entry's review stage and assignee, per document
+# x locale. The editorial rule (datasource/contrapi.yaml, `entry_review` in its owned list)
+# narrows reads for pure authors by created_by_id and checks writes by language and owner;
+# reviewers write it only through move_stage / assign_entry (the rule's exceptions, checked
+# there and in the scenarios). No API entity serves it: these cases are the rule itself.
+# Seed: one row, Arthur's "(Draft) 5 Reasons…" (en) in Ready to review, assigned to Rita.
+# Spec: agents/chunks/12-review-workflows/notes/entry-stage-and-assignee.md
+app: admin
+table: entry_review
+cases:
+  - name: rows each person lists
+    as: staff.*
+    list: { count: 1 }
+  - name: rows nobody with no role lists
+    as: odd.no_roles
+    list: { count: 0 }
+  - name: Arthur reads his entry's review row
+    as: staff.author
+    record: { id: "article:p6khbwj0s2g1y8xgtl8rpsys:en" }
+    read: { visible: true }
+  - name: Arthur moves his own entry's stage
+    as: staff.author
+    record: { id: "article:p6khbwj0s2g1y8xgtl8rpsys:en" }
+    patch: { stage_id: 2 }
+    expect: allowed
+  - name: an editor moves it
+    as: staff.editor
+    record: { id: "article:p6khbwj0s2g1y8xgtl8rpsys:en" }
+    patch: { stage_id: 4 }
+    expect: allowed
+  - name: an English-only editor moves it
+    as: odd.editor_en
+    record: { id: "article:p6khbwj0s2g1y8xgtl8rpsys:en" }
+    patch: { stage_id: 4 }
+    expect: allowed
+  - name: a reviewer writes it only through move_stage, not directly
+    as: staff.reviewer
+    record: { id: "article:p6khbwj0s2g1y8xgtl8rpsys:en" }
+    patch: { stage_id: 4 }
+    expect: refused
+  - name: a French translator can't change the English entry's stage
+    as: staff.translator
+    record: { id: "article:p6khbwj0s2g1y8xgtl8rpsys:en" }
+    patch: { stage_id: 2 }
+    expect: refused
+  - name: Theo (author + French translator) can't change Arthur's English entry
+    as: staff.writer
+    record: { id: "article:p6khbwj0s2g1y8xgtl8rpsys:en" }
+    patch: { stage_id: 2 }
+    expect: refused
+  - name: a French translator starts the French version's review row
+    as: staff.translator
+    insert: { id: "article:p6khbwj0s2g1y8xgtl8rpsys:fr", type: article, document_id: p6khbwj0s2g1y8xgtl8rpsys, locale: fr, stage_id: 2, created_by_id: usr_translator_fr }
+    expect: allowed
+  - name: Arthur can't start a review row for someone else's entry
+    as: staff.author
+    insert: { id: "article:oqtq05m9iz4bryv5ryjf5wz2:en", type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en, stage_id: 2, created_by_id: usr_editor }
+    expect: refused
+  - name: a reviewer can't delete a review row
+    as: staff.reviewer
+    record: { id: "article:p6khbwj0s2g1y8xgtl8rpsys:en" }
+    delete: true
+    expect: refused
+  - name: a translator can't delete a review row
+    as: staff.translator
+    record: { id: "article:p6khbwj0s2g1y8xgtl8rpsys:en" }
+    delete: true
+    expect: refused
+  - name: an editor deletes a review row
+    as: staff.editor
+    record: { id: "article:p6khbwj0s2g1y8xgtl8rpsys:en" }
+    delete: true
+    expect: allowed

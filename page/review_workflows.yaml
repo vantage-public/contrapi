@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Review workflows (chunk 12): name, required stage for publishing, stages, content types.
+# Configured here only (the desktop admin); the hooks refuse duplicate names, a required stage
+# of another workflow and deleting a workflow that types still use.
+# Spec: agents/chunks/12-review-workflows/notes/workflows-and-stages.md
+title: Review workflows
+body:
+  - kind: binder
+    name: workflows
+    observe: review_workflow
+    params:
+      search: true
+      columns:
+        name: { label: Workflow name }
+        required_stage.name: { label: Required stage for publishing }
+        stage_count: { label: Stages }
+        type_names: { label: Associated to }
+        updated_at: { label: Updated, render: relative }
+      default_sort: { column: name, direction: asc }

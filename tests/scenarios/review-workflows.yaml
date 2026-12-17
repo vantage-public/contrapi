@@ -1,0 +1,447 @@
+# Review workflows (chunk 12): stage moves allowed and refused per role, the assignee, the
+# stage required to publish, per-locale stages, what deletes and edits do to the stage, and the
+# desktop's stage pages. Fixture: tests/fixtures/review-workflows.json. Matches the
+# user's answers of 2026-12-17 (questions.md: Q1 no reset, Q2 order, Q4 roles, Q5 languages,
+# Q6 assignee); the expected texts follow the notes' binding messages.
+# Spec: agents/chunks/12-review-workflows/notes/
+#
+# Fixtures:
+# - two-articles: Ann (author, usr_author0001), Ed (editor, usr_editor0001). Orbit
+#   doc0aaaaaaaaaaaaaaaaaaaaa (Ann's): en draft 1 / published 2, fr draft 3 / published 4; its
+#   English draft has no description (06: it can't be published). Launch
+#   doc0bbbbbbbbbbbbbbbbbbbbb (Ed's): en draft 5, fr draft 6, never published, complete.
+# - components: plan Starter doc0planstarter000000000 (Ed's), English.
+# - editorial-people: Rae (reviewer), Fran (translator, fr), Theo (author + translator, fr).
+# - review-workflows (new): workflow 1 "Default", stages 1 To do, 2 In progress, 3 Ready to
+#   review, 4 Reviewed (required to publish), Q4's roles; Article in it, Plan not. Launch en in
+#   Ready to review (entry_review row); everything else has no row (To do). Gina Gone, switched off.
+# The scenarios run on 2026-02-01.
+fixtures: [locales, two-articles, admin-users, components, editorial-people, review-workflows]
+vars:
+  orbit_en_review:  { vista: entry_review, where: { id: "article:doc0aaaaaaaaaaaaaaaaaaaaa:en" } }
+  orbit_fr_review:  { vista: entry_review, where: { id: "article:doc0aaaaaaaaaaaaaaaaaaaaa:fr" } }
+  launch_en_review: { vista: entry_review, where: { id: "article:doc0bbbbbbbbbbbbbbbbbbbbb:en" } }
+  launch_reviews:   { vista: entry_review, where: { document_id: doc0bbbbbbbbbbbbbbbbbbbbb } }
+  # Launch has drafts only: a second row in a locale is its published row.
+  launch_en_rows:   { vista: article, where: { document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en } }
+  launch_fr_rows:   { vista: article, where: { document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: fr } }
+
+scenarios:
+  # ---------------------------------------------------------------- author: To do → Ready to review on her own entry
+  author-moves-own-entry:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: With no row, Orbit (en) is in the first stage and Ann may move it on, not back
+        do:
+          action: review_options
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en }
+        assert:
+          - result.has_workflow == true
+          - result.stage_name == "To do"
+          - result.allowed_stage_ids == [2, 3]
+          - result.ready_to_publish == false
+          - orbit_en_review.count() == 0
+      - step: Ann moves it to In progress; the entry row itself isn't written
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en, stage_id: 2 }
+        assert:
+          - result.stage_name == "In progress"
+          - orbit_en_review.first().stage_id == 2
+          - orbit_en_review.first().created_by_id == "usr_author0001"
+          - orbit_en_review.first().stage_changed_by_id == "usr_author0001"
+          - orbit_en_review.first().stage_changed_at == date("2026-02-01T10:00:00Z")
+          - table("article").get(1).updated_at == date("2026-01-02T09:00:00Z")
+          - orbit_fr_review.count() == 0
+        what_if:
+          - author-cant-skip-to-reviewed
+      - step: and on to Ready to review
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en, stage_id: 3 }
+        assert:
+          - orbit_en_review.first().stage_id == 3
+      # The what-ifs below replace this step, so they start with Orbit (en) in Ready to review.
+      - step: Moving it to the stage it is in writes nothing
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en, stage_id: 3 }
+        assert:
+          - result.stage_id == 3
+        what_if:
+          - author-cant-move-back-from-ready
+          - author-cant-assign-in-ready
+
+  author-cant-skip-to-reviewed:
+    steps:
+      - step: Only editors and reviewers move entries into Reviewed
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en, stage_id: 4 }
+        fails: 'You may not move entries to "Reviewed"'
+
+  author-cant-move-back-from-ready:
+    steps:
+      - step: Once ready to review, the entry is out of Ann's hands
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en, stage_id: 2 }
+        fails: 'You may not move entries out of "Ready to review"'
+      - step: and the panel says why, offering no stage
+        do:
+          action: review_options
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en }
+        assert:
+          - result.allowed_stage_ids == []
+          - 'result.hint == "You may not move entries out of \"Ready to review\""'
+          - result.may_assign == false
+
+  author-cant-assign-in-ready:
+    steps:
+      - step: Who may not move the entry may not reassign it (Strapi's rule)
+        do:
+          action: assign_entry
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en, assignee_id: usr_reviewer0001 }
+        fails: 'You may not change the assignee while the entry is in "Ready to review"'
+
+  author-cant-move-others-entry:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ann can't reach Ed's Launch at all (the editorial rule hides it)
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: fr, stage_id: 2 }
+        fails: "An entry to move no longer exists"
+
+  # ---------------------------------------------------------------- reviewer: required stage to publish
+  reviewer-reviews-and-publishes:
+    session: { app: admin, user_id: usr_reviewer0001, user_name: Rae Reviewer, roles: [reviewer], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Launch (en) is ready to review but not reviewed, so publishing it is refused first
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], locale: en }
+        fails: 'This entry must be in the "Reviewed" stage before it is published'
+        assert:
+          - launch_en_rows.count() == 1
+      - step: Rae may send it back or on, not to To do
+        # two-articles leaves Launch without a description (06); give it one so it can publish later.
+        before: |
+          set("article", 5, #{ description: "Countdown" })
+        do:
+          action: review_options
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en }
+        assert:
+          - result.stage_name == "Ready to review"
+          - result.allowed_stage_ids == [2, 4]
+          - result.required_stage_name == "Reviewed"
+          - result.ready_to_publish == false
+        what_if:
+          - reviewer-sends-back
+      - step: Rae moves it to Reviewed (a reviewer changes no content, but moves stages)
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en, stage_id: 4 }
+        assert:
+          - launch_en_review.first().stage_id == 4
+          - launch_en_review.first().stage_changed_by_id == "usr_reviewer0001"
+      - step: Now it publishes; the stage stays Reviewed after publishing (Strapi's behaviour, Q1)
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], locale: en }
+        assert:
+          - result.published == 1
+          - launch_en_rows.count() == 2
+          - launch_en_review.first().stage_id == 4
+
+  reviewer-sends-back:
+    steps:
+      - step: Rae sends Launch back to In progress
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en, stage_id: 2 }
+        assert:
+          - launch_en_review.first().stage_id == 2
+
+  check-publish-names-stage:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The bulk dialog's table names the stage problem for Launch and the field problem for Orbit
+        do:
+          action: check_publish
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa, doc0bbbbbbbbbbbbbbbbbbbbb], locale: en }
+        assert:
+          - 'result.entries[0].problem == "Not in \"Reviewed\" yet"'
+          - result.entries[0].stage_name == "To do"
+          - 'result.entries[1].problem == "Not in \"Reviewed\" yet"'
+          - result.entries[1].stage_name == "Ready to review"
+      - step: Publishing both is refused as a whole, naming the first
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa, doc0bbbbbbbbbbbbbbbbbbbbb], locale: en }
+        fails: 'Orbit (draft): not in "Reviewed" yet'
+
+  # ---------------------------------------------------------------- per locale
+  per-locale:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ed moves English Launch to Reviewed; French Launch stays in To do
+        before: |
+          set("article", 5, #{ description: "Countdown" });
+          set("article", 6, #{ description: "Compte à rebours" })
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en, stage_id: 4 }
+        assert:
+          - launch_en_review.first().stage_id == 4
+          - launch_reviews.count() == 1
+      - step: The French version reads To do
+        do:
+          action: review_options
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: fr }
+        assert:
+          - result.stage_name == "To do"
+          - result.ready_to_publish == false
+      - step: Publishing both languages is refused naming French, and nothing is published
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], locales: [en, fr] }
+        fails: 'French (fr): not in "Reviewed" yet'
+        assert:
+          - launch_en_rows.count() == 1
+          - launch_fr_rows.count() == 1
+      - step: English alone publishes
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], locale: en }
+        assert:
+          - launch_en_rows.count() == 2
+
+  translator-languages:
+    session: { app: admin, user_id: usr_transl0001, user_name: Fran Translator, roles: [translator], locales: [fr] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Fran takes French Orbit from To do to In progress
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: fr, stage_id: 2 }
+        assert:
+          - orbit_fr_review.first().stage_id == 2
+          - orbit_fr_review.first().created_by_id == "usr_author0001"
+      - step: English Orbit isn't hers to move (Q5)
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en, stage_id: 2 }
+        fails: "You may not change the review stage of entries in English (en)"
+        assert:
+          - orbit_en_review.count() == 0
+
+  # ---------------------------------------------------------------- the assignee
+  assign:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ed assigns English Launch to Rae; the stage is untouched
+        do:
+          action: assign_entry
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en, assignee_id: usr_reviewer0001 }
+        assert:
+          - result.assignee_name == "Rae Reviewer"
+          - launch_en_review.first().assignee_id == "usr_reviewer0001"
+          - launch_en_review.first().stage_id == 3
+          - launch_en_review.first().stage_changed_at == date("2026-01-20T09:00:00Z")
+      - step: Assigning French Launch makes its row, in To do
+        do:
+          action: assign_entry
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: fr, assignee_id: usr_transl0001 }
+        assert:
+          - launch_reviews.count() == 2
+          - table("entry_review").get("article:doc0bbbbbbbbbbbbbbbbbbbbb:fr").stage_id == ()
+      - step: Someone switched off can't be assigned
+        do:
+          action: assign_entry
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en, assignee_id: usr_gone0001 }
+        fails: "Gina Gone is switched off; pick someone else"
+      - step: Nor an author who can't open Ed's entry (Q6)
+        do:
+          action: assign_entry
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en, assignee_id: usr_author0001 }
+        fails: "Ann Author can't open this entry; pick someone who can"
+      - step: Clearing the assignee
+        do:
+          action: assign_entry
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en, assignee_id: "" }
+        assert:
+          - launch_en_review.first().assignee_id == ()
+      - step: The assignee picker offers active people who can open the entry
+        do:
+          action: assignee_options
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en }
+        assert:
+          - 'result.people.map(|p| p.name).contains("Rae Reviewer")'
+          - 'result.people.map(|p| p.name).contains("Fran Translator")'
+          - '!result.people.map(|p| p.name).contains("Ann Author")'
+          - '!result.people.map(|p| p.name).contains("Gina Gone")'
+          - 'result.people.filter(|p| p.name == "Fran Translator")[0].roles == "Translator (fr)"'
+          - 'result.people.filter(|p| p.name == "Theo Writer")[0].roles == "Author, Translator (fr)"'
+
+  # ---------------------------------------------------------------- what other actions do
+  no-reset-on-edit:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: "Ed edits English Launch while it is ready to review; the stage stays (Q1: no reset, like Strapi)"
+        do: |
+          table("article").patch(5, #{ title: "Launch day" })
+        assert:
+          - launch_en_review.first().stage_id == 3
+
+  delete-takes-review-rows:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: French Launch gets a row too
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: fr, stage_id: 2 }
+        assert:
+          - launch_reviews.count() == 2
+      - step: Deleting the French version takes its row only
+        do:
+          action: delete_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], locale: fr }
+        assert:
+          - launch_reviews.count() == 1
+      - step: Deleting in all languages takes the rest
+        do:
+          action: delete_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], all_locales: true }
+        assert:
+          - launch_reviews.count() == 0
+
+  type-without-workflow:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Plans have no workflow
+        do:
+          action: review_options
+          args: { type: plan, document_id: doc0planstarter000000000, locale: en }
+        assert:
+          - result.has_workflow == false
+      - step: so there is no stage to move to
+        do:
+          action: move_stage
+          args: { type: plan, document_id: doc0planstarter000000000, locale: en, stage_id: 1 }
+        fails: "Plans have no review workflow"
+      - step: and publishing needs none
+        do:
+          action: publish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: en }
+        assert:
+          - result.published == 1
+
+  stage-must-belong:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: A stage of no workflow (or another one) is refused
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en, stage_id: 99 }
+        fails: 'That stage isn''t in the "Default" workflow'
+
+  # ---------------------------------------------------------------- the desktop admin is never restricted
+  desktop-not-restricted:
+    session: desktop
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The desktop moves English Orbit straight from To do to Reviewed (no stage roles)
+        before: |
+          set("article", 5, #{ description: "Countdown" })
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en, stage_id: 4 }
+        assert:
+          - orbit_en_review.first().stage_id == 4
+          - orbit_en_review.first().stage_changed_by_id == ()
+      - step: and publishes Launch while it is only ready to review (a state lock, lifted)
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], locale: en }
+        assert:
+          - launch_en_rows.count() == 2
+      - step: The data rules still hold on the desktop
+        do:
+          action: move_stage
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en, stage_id: 99 }
+        fails: 'That stage isn''t in the "Default" workflow'
+
+  # ---------------------------------------------------------------- the desktop's stage pages
+  stage-delete-moves-entries:
+    session: desktop
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: A plain delete of a stage with entries on it is refused
+        do: |
+          table("review_stage").delete(3)
+        fails: '1 entry is in "Ready to review"; use Delete stage to move it to the previous stage'
+      - step: Delete stage moves Launch (en) to In progress, then deletes the stage
+        do: |
+          let stage = table("review_stage").get(3);
+          actions.delete_stage(stage)
+        assert:
+          - result.moved == 1
+          - launch_en_review.first().stage_id == 2
+          - table("review_stage").where("workflow_id", 1).count() == 3
+
+  stage-delete-refusals:
+    session: desktop
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The required stage can't go
+        do: |
+          table("review_stage").delete(4)
+        fails: '"Reviewed" is required to publish in "Default"; choose another required stage first'
+      - step: Stage names are unique in a workflow
+        do: |
+          table("review_stage").insert(#{ workflow_id: 1, name: "To do", color: "#123456", position: 5 })
+        fails: "Stage names must be unique"
+      - step: Colours are hex
+        do: |
+          table("review_stage").patch(1, #{ color: "blue" })
+        fails: "Color must be a hex colour such as #4945FF"
+      - step: The required stage must be one of the workflow's
+        do: |
+          let w = table("review_workflow").insert(#{ name: "Translations" });
+          table("review_stage").insert(#{ workflow_id: w, name: "Translate", color: "#4945FF", position: 1 });
+          table("review_workflow").patch(1, #{ required_stage_id: table("review_stage").where("name", "Translate").first().id })
+        fails: "The stage required to publish must be one of this workflow's stages"
+      - step: A workflow with types can't be deleted
+        do: |
+          table("review_workflow").delete(1)
+        fails: '"Default" is used by Articles; remove them from it first'
+
+  type-moved-to-another-workflow:
+    session: desktop
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Articles move to a new one-stage workflow
+        do: |
+          let w = table("review_workflow").insert(#{ name: "Translations" });
+          table("review_stage").insert(#{ workflow_id: w, name: "Translate", color: "#4945FF", position: 1 });
+          table("review_workflow_type").patch("article", #{ workflow_id: w })
+      - step: Launch (en) now reads the new first stage; its old row is ignored, its assignee kept
+        do:
+          action: review_options
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en }
+        assert:
+          - result.workflow_name == "Translations"
+          - result.stage_name == "Translate"
+          - result.ready_to_publish == true
+          - launch_en_review.first().stage_id == 3

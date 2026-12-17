@@ -14,8 +14,8 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [title, description, slug, content]
     params:
-      columns: [title, description, slug, content, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
-      filter: [title, description, slug, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
+      columns: [title, description, slug, content, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [title, description, slug, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
       default_sort: title
       row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
   - name: categories
@@ -23,8 +23,8 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [name]
     params:
-      columns: [name, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
-      filter: [name, document_id, locale, created_at, updated_at, is_list_row, search_text]
+      columns: [name, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [name, document_id, locale, created_at, updated_at, is_list_row, search_text, review_stage_id, assignee_id]
       default_sort: name
       row_actions: [save_entry, create_translation, clone_entry, delete_entries]
   - name: faqs
@@ -32,8 +32,8 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [question, answer]
     params:
-      columns: [question, answer, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
-      filter: [question, answer, document_id, locale, created_at, updated_at, is_list_row, search_text]
+      columns: [question, answer, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [question, answer, document_id, locale, created_at, updated_at, is_list_row, search_text, review_stage_id, assignee_id]
       default_sort: question
       row_actions: [save_entry, create_translation, clone_entry, delete_entries]
   - name: logos
@@ -41,8 +41,8 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [company]
     params:
-      columns: [company, document_id, locale, published_at, created_at, updated_at, created_by_id, updated_by_id, created_by.name, updated_by.name]
-      filter: [company, document_id, locale, created_at, updated_at, is_list_row, search_text]
+      columns: [company, document_id, locale, published_at, created_at, updated_at, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [company, document_id, locale, created_at, updated_at, is_list_row, search_text, review_stage_id, assignee_id]
       default_sort: company
       row_actions: [save_entry, clone_entry, delete_entries]
   - name: pages
@@ -50,8 +50,8 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [slug]
     params:
-      columns: [slug, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
-      filter: [slug, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
+      columns: [slug, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [slug, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
       default_sort: slug
       row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
   - name: plans
@@ -59,8 +59,8 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [name, price, sub_text, featured]
     params:
-      columns: [name, price, sub_text, featured, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
-      filter: [name, price, sub_text, featured, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
+      columns: [name, price, sub_text, featured, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [name, price, sub_text, featured, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
       default_sort: name
       row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
   - name: products
@@ -68,8 +68,8 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [name, price, description, slug, featured]
     params:
-      columns: [name, price, description, slug, featured, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
-      filter: [name, price, description, slug, featured, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
+      columns: [name, price, description, slug, featured, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [name, price, description, slug, featured, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
       default_sort: name
       row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
   - name: redirections
@@ -77,8 +77,8 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [source, destination]
     params:
-      columns: [source, destination, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, created_by_id, updated_by_id, created_by.name, updated_by.name]
-      filter: [source, destination, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
+      columns: [source, destination, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [source, destination, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
       default_sort: source
       row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, clone_entry, delete_entries]
   - name: testimonials
@@ -86,8 +86,8 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [text]
     params:
-      columns: [text, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
-      filter: [text, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
+      columns: [text, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [text, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
       default_sort: text
       row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
   - name: blog_page
@@ -95,8 +95,8 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [heading, sub_heading]
     params:
-      columns: [heading, sub_heading, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
-      filter: [heading, sub_heading, document_id, locale, created_at, updated_at, is_list_row, search_text]
+      columns: [heading, sub_heading, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [heading, sub_heading, document_id, locale, created_at, updated_at, is_list_row, search_text, review_stage_id, assignee_id]
       default_sort: heading
       row_actions: [save_entry, create_translation, clone_entry, delete_entries]
   - name: product_page
@@ -104,8 +104,8 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [heading, sub_heading, featured_heading, featured_sub_heading, popular_heading, popular_sub_heading]
     params:
-      columns: [heading, sub_heading, featured_heading, featured_sub_heading, popular_heading, popular_sub_heading, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
-      filter: [heading, sub_heading, featured_heading, featured_sub_heading, popular_heading, popular_sub_heading, document_id, locale, created_at, updated_at, is_list_row, search_text]
+      columns: [heading, sub_heading, featured_heading, featured_sub_heading, popular_heading, popular_sub_heading, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [heading, sub_heading, featured_heading, featured_sub_heading, popular_heading, popular_sub_heading, document_id, locale, created_at, updated_at, is_list_row, search_text, review_stage_id, assignee_id]
       default_sort: heading
       row_actions: [save_entry, create_translation, clone_entry, delete_entries]
   - name: global
@@ -113,8 +113,8 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [admin_title, add_to_cart, your_cart, buy_now]
     params:
-      columns: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
-      filter: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
+      columns: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
       default_sort: admin_title
       row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
   # Components (chunk 04): the edit form saves each changed component row as its own record
@@ -361,7 +361,7 @@ entities:
     observe: waiting_by_type
     deny: { actions: [insert, update, delete] }
     params:
-      columns: [type, locale, created_by_id, waiting]
+      columns: [type, locale, created_by_id, waiting, ready]
   # Chunk 09: the worklists' rows (Home's sections, the To publish queue): one row per entry as
   # the lists show it, with its status and who created and last edited it. Read-only; the
   # editorial rule narrows it for pure authors. `publish_entries` gives each row its Publish in
@@ -370,8 +370,9 @@ entities:
     observe: entry_queue
     deny: { actions: [insert, update, delete] }
     params:
-      columns: [type, row_id, document_id, locale, title, status, has_draft_and_publish, created_by_id, created_by_name, updated_by_id, updated_by_name, content_updated_at]
-      filter: [type, locale, status, created_by_id, updated_by_id, has_draft_and_publish, document_id]
+      columns: [type, row_id, document_id, locale, title, status, has_draft_and_publish, created_by_id, created_by_name, updated_by_id, updated_by_name, content_updated_at,
+                review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name, stage_changed_at, stage_changed_by_name, ready_to_publish]
+      filter: [type, locale, status, created_by_id, updated_by_id, has_draft_and_publish, document_id, review_stage_id, assignee_id, ready_to_publish]
       default_sort: -content_updated_at
       row_actions: [publish_entries]
   # Chunk 07: the configured locales (every picker, the switcher, the default), read-only:
@@ -383,6 +384,26 @@ entities:
     params:
       columns: [code, name, is_default, created_at]
       default_sort: created_at
+    api: { load: instant }
+  # Review workflows (chunk 12), read-only: configured on the desktop. The stages (badges, the
+  # stage filter's options, the queue's chips, the panel's select) and which types use which
+  # workflow (where the stage column, filter and panel show). Stage roles aren't served (people
+  # and roles aren't, 09): the web asks review_options what this person may do.
+  # Spec: agents/chunks/12-review-workflows/notes/workflows-and-stages.md ("Served to the web")
+  - name: review_stages
+    observe: review_stage
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [workflow_id, name, color, position]
+      filter: [workflow_id]
+      default_sort: position
+    api: { load: instant }
+  - name: review_workflow_types
+    observe: review_workflow_type
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [workflow_id, workflow.name, workflow.required_stage_id]
+      default_sort: workflow_id
     api: { load: instant }
   # The translator's worklist (ours): every default-locale entry × other locale, with its state.
   - name: translation_todo
@@ -409,9 +430,13 @@ entities:
 # action files' `when:`) only tell the web, per record, which of them this person may use
 # (`$actions`; save_entry is a marker for "may edit"). check_delete names the other people's
 # versions a Delete in all languages takes (Q9). People and roles are not served at all.
+# Chunk 12: move_stage and assign_entry write an entry's review stage and assignee (entry_review
+# isn't served: clients change it only through them); review_options says what the edit view's
+# panel offers this person; assignee_options lists who may be assigned (names and role labels).
 actions: [sign_in, sign_out, me, record_actions, delete_entries, check_delete, create_entry, clone_entry, generate_uid, check_uid, describe_fields,
           publish_entries, unpublish_entries, discard_draft, check_publish,
-          create_translation, save_filled_translation, mark_translated, translation_diff]
+          create_translation, save_filled_translation, mark_translated, translation_diff,
+          move_stage, assign_entry, review_options, assignee_options]
 
 auth:
   local: session

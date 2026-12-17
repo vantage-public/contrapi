@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Content types in a workflow (chunk 12, "Associated to"): one workflow per type. Moving a type
+# to another workflow is an edit; its entries then read the new workflow's first stage and keep
+# their assignees. Removing it leaves its entries with no stage (their rows stay, unused).
+# Spec: agents/chunks/12-review-workflows/notes/workflows-and-stages.md
+title: Content types in workflows
+body:
+  - kind: binder
+    name: workflow_types
+    observe: review_workflow_type
+    params:
+      columns:
+        type:
+          label: Content type
+          labels: { article: Articles, blog_page: /blog, category: Categories, faq: FAQ, global: Global, logo: Logos, page: Pages, plan: Plans, product_page: /products, product: Products, redirection: Redirection, testimonial: Testimonials }
+        workflow.name: { label: Workflow }
+      default_sort: { column: type, direction: asc }

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: Home, Assigned to you (12)</title>
+<style>
+  /* Wireframe only: layout, no styling work. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #222; background: #fff; }
+  .state-label { background: #ffe; border: 1px dashed #aa8; padding: 6px 10px; margin: 24px 16px 0; font-size: 12px; }
+  .note { font-size: 12px; color: #555; margin: 4px 16px; }
+  .screen { border: 1px solid #999; margin: 8px 16px 24px; display: grid; grid-template-columns: 200px 1fr; min-height: 300px; }
+  .menu { border-right: 1px solid #999; padding: 10px; font-size: 13px; }
+  .menu div { padding: 3px 0; }
+  .menu .on { font-weight: bold; }
+  .main { padding: 12px 16px; }
+  h1 { font-size: 20px; margin: 4px 0; }
+  h3 { font-size: 15px; margin: 18px 0 6px; display: flex; gap: 10px; }
+  table { width: 100%; border-collapse: collapse; }
+  td { border: 1px solid #bbb; padding: 6px 8px; vertical-align: top; }
+  .pill { border: 1px solid #777; border-radius: 10px; padding: 0 8px; font-size: 12px; }
+  .muted { color: #777; font-size: 12px; }
+  .link { text-decoration: underline; font-size: 12px; font-weight: normal; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid #555; margin-right: 6px; vertical-align: middle; }
+  .empty { border: 1px dashed #888; padding: 14px; text-align: center; color: #555; }
+</style>
+</head>
+<body>
+
+<p class="note">Wireframe for approval (12). 09's approved Home gets a first section, <b>Assigned to you</b> (Strapi's
+"Assigned to me" widget, ours placed first: it is someone asking you), shown to everyone; the other sections show a
+stage badge on rows of types with a workflow, and "Waiting to be published" counts only what may be published now
+(the required stage).</p>
+
+<!-- ============================================================ STATE 1 -->
+<div class="state-label">State 1: Rita Reviewer. One entry assigned; one ready to publish.</div>
+<div class="screen">
+  <nav class="menu"><div class="on">Home</div><div>Content Manager</div><div>To publish <span class="pill">1</span></div></nav>
+  <main class="main">
+    <h1>Hello Rita</h1>
+    <div class="muted">Reviewer</div>
+
+    <h3>Assigned to you <span class="link">See all</span></h3>
+    <table>
+      <tr><td>(Draft) 5 Reasons Why Your Content Needs to Go Orbital</td><td>Articles</td><td><span class="pill">en</span></td><td><span class="pill">Draft</span></td>
+        <td><span class="dot" style="background:#9736E8"></span>Ready to review</td><td class="muted">in this stage 2 days · moved by Arthur Author</td><td>✎</td></tr>
+    </table>
+    <p class="muted">Top 5, newest move first; "See all" opens To publish › In review with "Assigned to me" on. Assigned entries stay
+    here in any stage, published too, until someone clears the assignee.</p>
+
+    <h3>Waiting to be published <span class="link">See all</span></h3>
+    <table>
+      <tr class="muted"><td><i>Why Strapi 5 is a game changer</i></td><td>Articles</td><td><span class="pill">en</span></td><td><span class="pill">Modified</span></td>
+        <td><span class="dot" style="background:#328048"></span>Reviewed</td><td>yesterday · Edna Editor</td><td>✎</td></tr>
+    </table>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 2 -->
+<div class="state-label">State 2: Arthur Author. Nothing assigned; his drafts carry their stage.</div>
+<div class="screen" style="min-height:auto">
+  <nav class="menu"><div class="on">Home</div><div>Content Manager</div><div>Review</div></nav>
+  <main class="main">
+    <h1>Hello Arthur</h1>
+    <div class="muted">Author</div>
+    <h3>Assigned to you</h3>
+    <div class="empty">Nothing is assigned to you.</div>
+    <h3>Your drafts</h3>
+    <table>
+      <tr><td>(Draft) 5 Reasons Why Your Content Needs to Go Orbital</td><td>Articles</td><td><span class="pill">en</span></td><td><span class="pill">Draft</span></td>
+        <td><span class="dot" style="background:#9736E8"></span>Ready to review</td><td>17 Feb · Arthur Author</td><td>✎</td></tr>
+    </table>
+    <h3>Recently edited</h3><p class="muted">(09, with the same stage badge)</p>
+  </main>
+</div>
+
+</body>
+</html>

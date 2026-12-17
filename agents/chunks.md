@@ -33,12 +33,12 @@ extracted). Re-check Strapi's own table names against `data.db` once the Docker 
 | 06 | Draft & publish | reviewing (built; desktop bypass to verify after reopen) | 15/19 built, 3 wait for 03 | 02 | 2 / 0 / 3,450 | #12 |
 | 07 | Translations (i18n) | reviewing (built; Q6 Strapi screens open) | built | 06 | 3 / 1 / 6,000 (+800 YAML) | #13 |
 | 08 | Media Library (folders, upload to GCS, metadata, formats, media fields) | not started | 0/15 | 02 | 6 / 4 / 30,000 | |
-| 09 | Editorial roles: creators, reviewers, translators | not started | 0/8 | 06, 07 | 3 / 0 / 1,900 (+7,000 YAML) | |
+| 09 | Editorial roles: creators, reviewers, translators | reviewing (built; access tests await the user) | built | 06, 07 | 3 / 0 / 1,900 (+7,000 YAML) | #14 |
 | 10 | Strapi-compatible REST API | not started (postponed by the user) | 0/9 | 01-08 | 0 / 0 / 9,300 | |
 | 11 | Preview from the edit view | not started (postponed: needs 10) | 0/4 | 10 | 1 / 0 / 3,700 | |
-| 12 | Review workflows (stages, assignees, stage permissions) | not started | 0/? | 06, 09 | 4 / 2 / 7,600 | |
-| 13 | Content history (versions, restore) | not started | 0/? | 06 | 2 / 1 / 3,400 | |
-| 14 | Releases (publish a set together, scheduled) | not started | 0/? | 06 | 4 / 2 / 12,200 | |
+| 12 | Review workflows (stages, assignees, stage permissions) | speccing | 0/? | 06, 09 | 4 / 2 / 7,600 | |
+| 13 | Content history (versions, restore) | specced (wireframe + Q2-Q7 with the user) | 0/21 | 06 | 2 / 1 / 3,400 | |
+| 14 | Releases (publish a set together, scheduled) | specced (4 wireframes + Q1-Q15 with the user) | 0/30 | 06 | 4 / 2 / 12,200 | |
 
 **Agreed order (2026-12-16):** 01, 02, 08, 03, 04, 05, 06, 07, 09, 12, 13, 14; 10 and 11
 postponed. The Media Library comes third so images show in lists and forms early.
@@ -294,6 +294,7 @@ Not in any chunk. Recommendation: leave out unless the user picks one.
 - Strapi's MCP servers (Content Manager 3,672, upload 1,861)
 - Strapi Cloud, Sentry and Documentation plugins
 - The SEO plugin's analysis panel
+- Strapi Releases' `releases.publish` webhook, telemetry, the purchase page, `unstable_addGroupBy`
 - The end-user `User` collection type of users-permissions (listed in Strapi's Content Manager menu)
 
 ## Decided (2026-12-16, with the user)

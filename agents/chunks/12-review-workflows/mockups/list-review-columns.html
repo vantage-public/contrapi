@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: list view, review stage and assignee (12)</title>
+<style>
+  /* Wireframe only: layout, no styling work. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #222; background: #fff; }
+  .state-label { background: #ffe; border: 1px dashed #aa8; padding: 6px 10px; margin: 24px 16px 0; font-size: 12px; }
+  .note { font-size: 12px; color: #555; margin: 4px 16px; }
+  .screen { border: 1px solid #999; margin: 8px 16px 24px; display: grid; grid-template-columns: 200px 1fr; min-height: 320px; }
+  .menu { border-right: 1px solid #999; padding: 10px; font-size: 13px; }
+  .menu h4 { margin: 12px 0 4px; font-size: 11px; text-transform: uppercase; color: #666; }
+  .menu div { padding: 3px 0; }
+  .menu .on { font-weight: bold; }
+  .main { padding: 12px 16px; position: relative; }
+  h1 { font-size: 20px; margin: 4px 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+  .chip { border: 1px solid #888; border-radius: 12px; padding: 2px 10px; font-size: 12px; }
+  .chip.on { background: #ddd; font-weight: bold; }
+  .pill { border: 1px solid #777; border-radius: 10px; padding: 0 8px; font-size: 12px; }
+  .select { border: 1px solid #555; padding: 3px 8px; display: inline-block; }
+  .select::after { content: " ▾"; }
+  .btn { border: 1px solid #555; padding: 2px 8px; background: #f4f4f4; font-size: 12px; }
+  .input { border: 1px solid #888; padding: 3px 8px; display: inline-block; min-width: 160px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #bbb; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #eee; font-size: 12px; }
+  .muted { color: #777; font-size: 12px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid #555; margin-right: 6px; vertical-align: middle; }
+  .pop { border: 2px solid #555; background: #fff; padding: 10px; width: 360px; margin: 8px 0; }
+  .pop .line { display: flex; gap: 6px; margin: 6px 0; }
+  .empty { border: 1px dashed #888; padding: 30px; text-align: center; margin-top: 12px; }
+</style>
+</head>
+<body>
+
+<p class="note">Wireframe for approval (12). 01's list view for a type with a review workflow (Articles, Pages in the seed):
+two columns after Status, "Review stage" (dot in the stage's colour + name) and "Assignee" (name or "–"), a
+quick chip "Assigned to me", and two filters in 01's Filters popover. Types without a workflow are unchanged. The
+"Review stage" header sorts by the stage's place in the workflow (To do first), not alphabetically.</p>
+
+<!-- ============================================================ STATE 1 -->
+<div class="state-label">State 1: Edna Editor, Articles, English, sorted by Review stage.</div>
+<div class="screen">
+  <nav class="menu">
+    <h4>Collection types</h4>
+    <div class="on">Articles</div><div>Categories</div><div>FAQ</div><div>Logos</div><div>Pages</div><div>Plans</div>
+    <div>Products</div><div>Redirection</div><div>Testimonials</div>
+    <div style="margin-top:8px">Translations</div><div>To publish</div>
+  </nav>
+  <main class="main">
+    <div class="row"><h1>Articles</h1><span class="muted">7 entries found</span><span style="flex:1"></span><span class="btn">+ Create new entry</span></div>
+    <div class="row">
+      <span class="input">🔍 Search</span><span class="btn">Filters</span><span class="chip">Assigned to me</span>
+      <span style="flex:1"></span><span class="select">English (en)</span>
+    </div>
+    <table>
+      <tr><th>☐</th><th>title</th><th>Status</th><th>Review stage ▲</th><th>Assignee</th><th>Available in</th><th>Updated</th><th></th></tr>
+      <tr><td>☐</td><td>A Guide to Integrating Strapi with Next.js</td><td><span class="pill">Published</span></td><td><span class="dot" style="background:#4945FF"></span>To do</td><td class="muted">–</td><td>en, fr</td><td>17 Feb</td><td>⋯</td></tr>
+      <tr><td>☐</td><td>Launch</td><td><span class="pill">Modified</span></td><td><span class="dot" style="background:#EE5E52"></span>In progress</td><td>Edna Editor</td><td>en</td><td>2 hours ago</td><td>⋯</td></tr>
+      <tr><td>☐</td><td>(Draft) 5 Reasons Why Your Content Needs to Go Orbital</td><td><span class="pill">Draft</span></td><td><span class="dot" style="background:#9736E8"></span>Ready to review</td><td>Rita Reviewer</td><td>en</td><td>17 Feb</td><td>⋯</td></tr>
+      <tr><td>☐</td><td>Why Strapi 5 is a game changer</td><td><span class="pill">Modified</span></td><td><span class="dot" style="background:#328048"></span>Reviewed</td><td class="muted">–</td><td>en, fr</td><td>yesterday</td><td>⋯</td></tr>
+    </table>
+    <p class="muted">Every entry has a stage: one never moved is in the first stage (To do). Row menu (⋯) unchanged (01, 09); moving a
+    stage happens in the edit view or the To publish page's In review tab.</p>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 2 -->
+<div class="state-label">State 2: the Filters popover with the two new filters (01's popover; the other fields as today).</div>
+<div class="screen" style="min-height:auto">
+  <nav class="menu"><div class="on">Articles</div></nav>
+  <main class="main">
+    <div class="row"><span class="input">🔍 Search</span><span class="btn">Filters (1)</span></div>
+    <div class="pop">
+      <div class="line"><span class="select">Review stage</span><span class="select">is</span><span class="select">Ready to review</span></div>
+      <div class="muted">is · is not; the options are the workflow's stages, in order, with their dots</div>
+      <div class="line" style="margin-top:12px"><span class="select">Assignee</span><span class="select">is empty</span></div>
+      <div class="muted">is · is not · is empty · is not empty; "is" opens a person picker, "Me" first</div>
+      <div class="line" style="margin-top:12px"><span class="btn">Add filter</span></div>
+    </div>
+    <div class="row"><span class="chip on">Review stage is Ready to review ✕</span><span class="chip on">Assignee is empty ✕</span></div>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 3 -->
+<div class="state-label">State 3: "Assigned to me" on, nothing assigned.</div>
+<div class="screen" style="min-height:auto">
+  <nav class="menu"><div class="on">Articles</div></nav>
+  <main class="main">
+    <div class="row"><span class="input">🔍 Search</span><span class="btn">Filters</span><span class="chip on">Assigned to me ✕</span></div>
+    <div class="empty"><strong>No articles are assigned to you</strong><p class="muted">Clear the filter to see every article.</p></div>
+  </main>
+</div>
+
+<!-- ============================================================ STATE 4 -->
+<div class="state-label">State 4: Categories (no workflow): no stage or assignee column, no chip, no filters for them.</div>
+<div class="screen" style="min-height:auto">
+  <nav class="menu"><div class="on">Categories</div></nav>
+  <main class="main">
+    <table><tr><th>☐</th><th>name</th><th>Available in</th><th>Updated</th><th></th></tr>
+      <tr><td>☐</td><td>Rockets</td><td>en, fr</td><td>17 Feb</td><td>⋯</td></tr></table>
+  </main>
+</div>
+
+</body>
+</html>

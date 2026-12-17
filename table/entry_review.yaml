@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# An entry's review stage and assignee (chunk 12), per document x locale: the draft and the
+# published row share it, and publish, unpublish, discard and content saves leave it as it is
+# (Q1). No row means the type's workflow's first stage (lib/content.rhai review_state; the lists
+# read the same rule from the view entry_review_state). Only move_stage and assign_entry write
+# it (delete_entries and delete_locale remove rows); no API entity serves it. The editorial rule
+# narrows it for pure authors by created_by_id (the entry's creator, copied from its draft) and
+# checks writes by language and owner; reviewers move stages under the rule's exceptions.
+# Spec: agents/chunks/12-review-workflows/notes/entry-stage-and-assignee.md
+datasource: contrapi
+title: Entry review
+columns:
+  id: { type: string, flags: [id], label: Key }
+  type: { type: string, flags: [mandatory], label: Content type }
+  document_id: { type: string, flags: [mandatory, searchable], label: Document ID }
+  locale: { type: string, label: Locale }
+  stage_id: { type: int, label: Review stage, references: { table: review_stage, kind: has_one, name: stage } }
+  stage.name: { type: string, label: Review stage name }
+  assignee_id: { type: string, label: Assignee, references: { table: admin_name, kind: has_one, name: assignee } }
+  assignee.name: { type: string, label: Assignee name }
+  created_by_id: { type: string, label: Created by }
+  stage_changed_at: { type: timestamp, label: In stage since }
+  stage_changed_by_id: { type: string, label: Moved by, references: { table: admin_name, kind: has_one, name: stage_changed_by } }
+  stage_changed_by.name: { type: string, label: Moved by name }
+postgres:
+  listen: [entry_review, review_stage, admin_user]
+# The stage history (history-webhook-notifications.md): every move and assignment, with a
+# summary in words. Log scripts can't import lib/: the type names repeat content::type_label.
+log_changes:
+  into: review_log
+  script: |
+    let labels = #{ article: "Articles", blog_page: "/blog", category: "Categories", faq: "FAQ", global: "Global",
+                    logo: "Logos", page: "Pages", plan: "Plans", product_page: "/products", product: "Products",
+                    redirection: "Redirection", testimonial: "Testimonials" };
+    let r = if after != () { after } else { before };
+    let q = table("entry_queue").get(r.id);
+    let title = if q == () || q.title == () { r.document_id } else { q.title };
+    let label = if labels[r.type] == () { r.type } else { labels[r.type] };
+    let what = `${label} "${title}"` + (if r.locale == () { "" } else { ` (${r.locale})` });
+    let stage_name = |id| { if id == () { "the first stage" } else { let s = table("review_stage").get(id); if s == () { "a deleted stage" } else { `"${s.name}"` } } };
+    let person = |id| { if id == () { "nobody" } else { let p = table("admin_name").get(id); if p == () { id } else { p.name } } };
+    if change.action == "delete" {
+      log.summary = `Removed the review state of ${what}`;
+    } else {
+      let parts = [];
+      let old_stage = if before == () { () } else { before.stage_id };
+      let old_assignee = if before == () { () } else { before.assignee_id };
+      if after.stage_id != old_stage { parts.push(`Moved ${what} from ${stage_name.call(old_stage)} to ${stage_name.call(after.stage_id)}`); }
+      if after.assignee_id != old_assignee { parts.push(`Assigned ${what} to ${person.call(after.assignee_id)}`); }
+      log.summary = if parts.len() == 0 { `Changed ${what}` } else { parts[0] + (if parts.len() > 1 { "; " + parts[1] } else { "" }) };
+    }

@@ -1,0 +1,66 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The edit view's Assignee picker and the list's Assignee filter (chunk 12): active people who
+# may open the entry (Q6: any role but a pure author reads every entry; an author only their
+# own), whose name contains `search` (any case), by name, at most 20. Each with role labels and
+# languages as the wireframe shows them ("Author, Translator (fr)"). Without an entry
+# (`document_id` empty: the list's filter) every active person with a role. Returns names and
+# role labels only; people aren't served as an entity (09).
+# Spec: agents/chunks/12-review-workflows/notes/entry-stage-and-assignee.md, lists-home-queue.md
+kind: script
+label: Assignee options
+icon: Users
+params:
+  type: { type: string, required: false, label: Content type }
+  document_id: { type: string, required: false, label: Entry }
+  locale: { type: string, required: false, label: Locale }
+  search: { type: string, required: false, label: Search }
+returns:
+  people: { type: array }
+body: |
+  import "content" as content;
+  let draft = ();
+  if args.document_id != () && args.document_id != "" {
+    let t = args.type;
+    if !content::is_type(t) { fail("Unknown content type"); }
+    let locale = if content::is_localized(t) { args.locale } else { () };
+    draft = content::draft_row(table(t), t, args.document_id, locale);
+    if draft == () { fail("This entry no longer exists"); }
+  }
+  let roles = #{};
+  for r in table("admin_user_role").list() {
+    if roles[r.user_id] == () { roles[r.user_id] = []; }
+    roles[r.user_id].push(r.role);
+  }
+  let locales = #{};
+  for l in table("admin_user_locale").sort("locale_code", "asc").list() {
+    if locales[l.user_id] == () { locales[l.user_id] = []; }
+    locales[l.user_id].push(l.locale_code);
+  }
+  let order =["super_admin", "editor", "author", "reviewer", "translator"];
+  let names = #{ super_admin: "Super Admin", editor: "Editor", author: "Author", reviewer: "Reviewer", translator: "Translator" };
+  let q = if args.search == () { "" } else { args.search.to_string() };
+  q.trim();
+  q.make_lower();
+  let out = [];
+  for p in table("admin_name").sort("name", "asc").list() {
+    if p.active == false { continue; }
+    let mine = if roles[p.id] == () { [] } else { roles[p.id] };
+    if mine.len() == 0 { continue; }
+    if draft != () && !content::may_read_entry_as(mine, p.id, draft) { continue; }
+    let n = p.name.to_string();
+    let low = n;
+    low.make_lower();
+    if q != "" && !low.contains(q) { continue; }
+    // "Author, Translator (fr)": a language-limited role followed by the person's languages
+    // (Home's role line: translators always, editors and reviewers when they have any).
+    let langs = if locales[p.id] == () { [] } else { locales[p.id] };
+    let lang_text = content::join_names(langs);
+    let labels = order.filter(|r| mine.contains(r)).map(|r| {
+      if r == "translator" { names[r] + (if lang_text == "" { " (no languages)" } else { " (" + lang_text + ")" }) }
+      else if (r == "editor" || r == "reviewer") && lang_text != "" { names[r] + " (" + lang_text + ")" }
+      else { names[r] }
+    });
+    out.push(#{ id: p.id, name: n, roles: content::join_names(labels) });
+    if out.len() >= 20 { break; }
+  }
+  #{ people: out }

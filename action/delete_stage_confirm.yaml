@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The question before Delete stage (chunk 12).
+kind: confirm
+table: review_stage
+dialog:
+  title: Delete stage
+  description: "Entries in ${row.name} move to the previous stage."
+  confirm_label: Delete stage

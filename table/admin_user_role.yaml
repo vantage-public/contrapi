@@ -26,3 +26,7 @@ invariants:
     exceptions:
       # sign_in copies the roles of the person whose password it just checked
       - { type: action, name: sign_in }
+      # Chunk 12: the assignee picker and assign_entry check who could open an entry (any role
+      # but a pure author reads every entry); they return names and role labels only.
+      - { type: action, name: assignee_options }
+      - { type: action, name: assign_entry }

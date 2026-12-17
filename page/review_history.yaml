@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Review history (chunk 12): every stage move and assignment, and every change to workflows,
+# stages, stage roles and content types, newest first (log_changes into review_log). Read-only.
+# Spec: agents/chunks/12-review-workflows/notes/history-webhook-notifications.md
+title: Review history
+body:
+  - kind: binder
+    name: review_log
+    observe: review_log
+    params:
+      search: true
+      refresh_interval: 10
+      default_sort: { column: at, direction: desc }
+      filter: [table, action, who, record]
+      columns:
+        at: { label: When, render: relative }
+        who: { label: Who }
+        action:
+          label: Change
+          color: { success: [new], warning: [edit], danger: [delete] }
+          labels: { new: Added, edit: Changed, delete: Removed }
+        table:
+          label: Table
+          labels: { entry_review: Entry stage, review_workflow: Workflow, review_stage: Stage, review_stage_role: Stage role, review_workflow_type: Content type }
+        record: { label: Record }
+        summary: { label: Summary }
+        before: { label: Before }
+        after: { label: After }

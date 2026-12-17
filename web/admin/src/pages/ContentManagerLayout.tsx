@@ -1,4 +1,4 @@
-import { Languages, Search, Send } from "lucide-react";
+import { Languages, ListChecks, Search, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useParams, useSearchParams } from "react-router";
 import { observer, useCollection, useCount } from "@vantage-ui/client/react";
@@ -9,7 +9,7 @@ import { TODO_STATES } from "../translations";
 import { Tip } from "../components/ui";
 import { has, hasKnownRole, mayPublish, mayPublishIn, mayTranslate, publishLocales, translatorLocales, usePerson } from "../person";
 import { NoPermissions } from "../components/NoPermissions";
-import { queueWhere } from "./Home";
+import { useReviewTypes } from "../review";
 
 /** Content Manager: the side panel with the type menu, and the main area. */
 export const ContentManagerLayout = observer(() => {
@@ -102,15 +102,41 @@ const TranslationsLink = observer(() => {
  */
 const ToPublishLink = observer(() => {
   const person = usePerson();
+  const workflows = Object.keys(useReviewTypes()).length > 0;
+  if (!person || !hasKnownRole(person)) return null;
   // Mounted only once the person is known and publishes somewhere: no count before that.
-  return person && mayPublish(person) ? <ToPublishEntry /> : null;
+  if (mayPublish(person)) return <ToPublishEntry />;
+  // Chunk 12 (Q7): with a review workflow, everyone else gets the page as "Review" (its In
+  // review tab only), with no count: the dot means "something for you to do now".
+  return workflows ? <ReviewEntry /> : null;
+});
+
+const ReviewEntry = observer(() => {
+  const { pathname } = useLocation();
+  const active = pathname.startsWith("/content-manager/review");
+  return (
+    <div className="px-3 pt-1">
+      <NavLink to="/content-manager/review" className={`flex items-center gap-2 rounded px-2 py-1.5 ${
+        active ? "bg-primary-100 font-semibold text-primary-700" : "font-semibold text-neutral-800 hover:bg-neutral-100"}`}>
+        <ListChecks size={14} className="shrink-0" />
+        <span className="flex-1">Review</span>
+      </NavLink>
+    </div>
+  );
 });
 
 const ToPublishEntry = observer(() => {
   const db = useDb();
   const person = usePerson();
   const { pathname } = useLocation();
-  const { count } = useCount(db.entry_queue.where(queueWhere(person)));
+  // Chunk 12: only entries that may be published now (the required stage) count. Summed from the
+  // menu dots' live collection (the same description, so no query of its own): a count alone
+  // wasn't re-asked when a stage moved on a page with no queue list open (the edit view).
+  const { items, loadState } = useCollection(db.waiting_by_type.sort("type", "asc"));
+  const langs = publishLocales(person);
+  // queueWhere's `locale in langs` for a person limited to languages (rows without a locale out).
+  const count = loadState === "loading" && items.length === 0 ? null
+    : items.reduce((n, r) => n + (langs === null || (r.locale !== null && langs.includes(r.locale)) ? r.ready ?? 0 : 0), 0);
   const active = pathname.startsWith("/content-manager/review");
   return (
     <div className="px-3 pt-1">
@@ -163,7 +189,9 @@ function useWaiting(locale: string): Record<string, Waiting> {
   for (const r of items) {
     if (!r.type || (r.locale !== null && r.locale !== locale)) continue;
     const w = (out[r.type] ??= { all: 0, mine: 0 });
-    w.all += r.waiting ?? 0;
+    // Chunk 12: a publisher's dot counts what may be published now (`ready`: no workflow, or at
+    // its required stage); an author's still counts their own drafts, whatever their stage.
+    w.all += r.ready ?? 0;
     if (person?.id && r.created_by_id === person.id) w.mine += r.waiting ?? 0;
   }
   return out;

@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Which content types use which review workflow (chunk 12, Strapi's "Associated to"): keyed by
+# the type, so a type belongs to one workflow at most. Moving a type to another workflow is an
+# edit of workflow_id: its entries then read the new workflow's first stage (nothing rewritten).
+# Spec: agents/chunks/12-review-workflows/notes/workflows-and-stages.md
+datasource: contrapi
+title: Content type in a workflow
+id_column: type
+columns:
+  type:
+    type: string
+    flags: [id, title, mandatory]
+    label: Content type
+    enum: [article, blog_page, category, faq, global, logo, page, plan, product_page, product, redirection, testimonial]
+  workflow_id: { type: int, flags: [mandatory], label: Workflow, references: { table: review_workflow, kind: has_one, name: workflow } }
+  workflow.name: { type: string, label: Workflow name }
+  workflow.required_stage_id: { type: int, label: Required stage }
+postgres:
+  listen: [review_workflow_type, review_workflow]
+log_changes: { into: review_log }
+hook:
+  validate: |
+    import "content" as content;
+    if !content::is_type(record.type) { throw "Unknown content type"; }
