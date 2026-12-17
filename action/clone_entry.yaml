@@ -4,9 +4,12 @@
 # after the source's (orbit → orbit-1, orbit-1 → orbit-2; lib/content.rhai first_free_uid).
 # The source draft's components (chunk 04) are copied onto the new row, nested ones included,
 # same order (lib/content.rhai copy_components, which chunk 06's publish reuses); they pass the
-# component hooks because the copy is the caller's draft. Chunks 03 and 05 add relations and
-# dynamic zones here. Atomic: the entry and its components land together or not at all.
-# Spec: agents/chunks/02-edit-view/notes/duplicate.md, agents/chunks/04-components/notes/entries.md
+# component hooks because the copy is the caller's draft. The dynamic zone (chunk 05) comes
+# with it: blocks first (component and position), then each block's content row and its nested
+# rows. Chunk 03 adds relations here. Atomic: the entry and its components land together or not
+# at all.
+# Spec: agents/chunks/02-edit-view/notes/duplicate.md, agents/chunks/04-components/notes/entries.md,
+# agents/chunks/05-dynamic-zones/notes/entries.md
 kind: script
 label: Duplicate
 icon: Copy

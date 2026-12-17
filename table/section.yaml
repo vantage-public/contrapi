@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Section (shared.section), only inside dynamic-zone blocks.
+# A row belongs to exactly one parent: one column per place, exactly one set (hook).
+# Spec: agents/chunks/05-dynamic-zones/notes/storage.md; fields: agents/chunks/04-components/notes/storage.md
+datasource: contrapi
+title: Section
+columns:
+  id: { type: string, flags: [id, auto] }
+  form_section_block_id: { type: string, label: Form next to section block, references: { table: form_section_block, kind: has_one, name: form_section_block } }
+  position: { type: int, label: Position }
+  heading: { type: string, flags: [title, searchable], label: Heading }
+  sub_heading: { type: string, flags: [searchable], label: Sub heading }
+  updated_at: { type: timestamp, label: Updated }
+references:
+  users: { table: person, kind: has_many, foreign_key: section_id }
+# Every writer (web saves, actions, the desktop, scripts) passes these rules, in
+# lib/content.rhai (agents/chunks/05-dynamic-zones/notes/storage.md, "Hooks").
+hook:
+  normalise: |
+    import "content" as content;
+    content::component_normalise("section", record, stored, op, now())
+  before_insert: |
+    import "content" as content;
+    content::with_position("section", table("section"), record)
+  before_patch: |
+    import "content" as content;
+    let refusal = content::component_moved("section", patch, stored);
+    if refusal != () { throw refusal; }
+    patch
+  validate: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_validate("section", h, record, stored, op, session);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_delete_refusal("section", h, id, row, session);
+    if refusal != () { throw refusal; }

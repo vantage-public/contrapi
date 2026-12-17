@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Social icon link (shared.social-media-icon-links), only inside dynamic-zone blocks.
+# A row belongs to exactly one parent: one column per place, exactly one set (hook).
+# Spec: agents/chunks/05-dynamic-zones/notes/storage.md; fields: agents/chunks/04-components/notes/storage.md
+datasource: contrapi
+title: Social icon link
+columns:
+  id: { type: string, flags: [id, auto] }
+  form_section_block_id: { type: string, label: Form next to section block, references: { table: form_section_block, kind: has_one, name: form_section_block } }
+  position: { type: int, label: Position }
+  updated_at: { type: timestamp, label: Updated }
+references:
+  link: { table: link, kind: has_many, foreign_key: social_icon_link_id }
+# Every writer (web saves, actions, the desktop, scripts) passes these rules, in
+# lib/content.rhai (agents/chunks/05-dynamic-zones/notes/storage.md, "Hooks").
+hook:
+  normalise: |
+    import "content" as content;
+    content::component_normalise("social_icon_link", record, stored, op, now())
+  before_insert: |
+    import "content" as content;
+    content::with_position("social_icon_link", table("social_icon_link"), record)
+  before_patch: |
+    import "content" as content;
+    let refusal = content::component_moved("social_icon_link", patch, stored);
+    if refusal != () { throw refusal; }
+    patch
+  validate: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_validate("social_icon_link", h, record, stored, op, session);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_delete_refusal("social_icon_link", h, id, row, session);
+    if refusal != () { throw refusal; }

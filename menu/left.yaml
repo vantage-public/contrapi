@@ -22,6 +22,9 @@ items:
   - section: Components
     icon: Puzzle
     children:
+      # Dynamic zones (chunk 05): the blocks of every zone, then each block component and the
+      # components nested in blocks.
+      - { page: blocks, label: Blocks, icon: Blocks }
       - { page: seo_components, label: SEO, icon: Search }
       - { page: navbar_components, label: Navbars, icon: Navigation }
       - { page: footer_components, label: Footers, icon: PanelBottom }
@@ -29,6 +32,30 @@ items:
       - { page: button_components, label: Buttons, icon: Sparkles }
       - { page: perk_components, label: Perks, icon: CircleCheck }
       - { page: person_components, label: People, icon: User }
+      - { page: hero_block_components, label: Hero blocks, icon: LayoutDashboard }
+      - { page: cta_block_components, label: CTA blocks, icon: Star }
+      - { page: features_block_components, label: Features blocks, icon: List }
+      - { page: faq_block_components, label: FAQ blocks, icon: CircleQuestionMark }
+      - { page: brands_block_components, label: Brands blocks, icon: List }
+      - { page: pricing_block_components, label: Pricing blocks, icon: ShoppingCart }
+      - { page: launches_block_components, label: Launches blocks, icon: Rocket }
+      - { page: how_it_works_block_components, label: How it works blocks, icon: CircleQuestionMark }
+      - { page: testimonials_block_components, label: Testimonials blocks, icon: Heart }
+      - { page: related_articles_block_components, label: Related articles blocks, icon: List }
+      - { page: related_products_block_components, label: Related products blocks, icon: Layers }
+      - { page: form_section_block_components, label: Form next to section blocks, icon: BookOpen }
+      - { page: globe_card_components, label: Globe cards, icon: Globe }
+      - { page: ray_card_components, label: Ray cards, icon: Sun }
+      - { page: graph_card_components, label: Graph cards, icon: ChartLine }
+      - { page: social_media_card_components, label: Social media cards, icon: Share2 }
+      - { page: step_components, label: Steps, icon: ListOrdered }
+      - { page: launch_components, label: Launches, icon: Rocket }
+      - { page: form_components, label: Forms, icon: ClipboardList }
+      - { page: section_components, label: Sections, icon: LayoutList }
+      - { page: social_icon_link_components, label: Social icon links, icon: AtSign }
+      - { page: form_input_components, label: Inputs, icon: FileText }
+      - { page: graph_top_item_components, label: Top items, icon: TrendingUp }
+      - { page: ray_items_components, label: Ray items, icon: ListChecks }
   - section: Settings
     icon: Settings
     children:

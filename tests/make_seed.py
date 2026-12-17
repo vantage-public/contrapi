@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Write tests/seed.sql (Postgres) from the chunk seed JSON: content rows from
-agents/chunks/01-content-lists/seed/*.json, component rows from agents/chunks/04-components/seed/.
+agents/chunks/01-content-lists/seed/*.json, component rows from agents/chunks/04-components/seed/,
+dynamic zones (blocks and their contents) from agents/chunks/05-dynamic-zones/seed/.
 
 Run from anywhere: python3 -I tests/make_seed.py
 The seed replaces every row (admin people included, so their passwords must be set again).
@@ -11,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SEED = ROOT / "agents" / "chunks" / "01-content-lists" / "seed"
 SEED_04 = ROOT / "agents" / "chunks" / "04-components" / "seed"
+SEED_05 = ROOT / "agents" / "chunks" / "05-dynamic-zones" / "seed"
 OUT = ROOT / "tests" / "seed.sql"
 
 ORDER = [
@@ -35,6 +37,34 @@ COMPONENTS = {
 }
 
 
+# Chunk 05: the dynamic zones, parents before children: (table, seed folder, parent columns,
+# fields). `block` and the 12 block tables come from 05's seed (block_id filled); the nested
+# tables from 04's, which already has their parent columns.
+BLOCKS = ["hero_block", "cta_block", "features_block", "faq_block", "brands_block", "pricing_block",
+          "launches_block", "how_it_works_block", "testimonials_block", "related_articles_block",
+          "related_products_block", "form_section_block"]
+ZONES = [
+    ("block", SEED_05, ["page_id", "article_id", "product_id", "blog_page_id", "product_page_id"], ["component"]),
+    *[(k, SEED_05, ["block_id"], ["heading", "sub_heading"]) for k in BLOCKS],
+    *[(k, SEED_04, ["features_block_id"], ["title", "description", "span"])
+      for k in ["globe_card", "ray_card", "social_media_card"]],
+    ("graph_card", SEED_04, ["features_block_id"], ["title", "description", "highlighted_text", "span"]),
+    ("form", SEED_04, ["form_section_block_id"], []),
+    ("section", SEED_04, ["form_section_block_id"], ["heading", "sub_heading"]),
+    ("social_icon_link", SEED_04, ["form_section_block_id"], []),
+    ("step", SEED_04, ["how_it_works_block_id"], ["title", "description"]),
+    ("launch", SEED_04, ["launches_block_id"], ["mission_number", "title", "description"]),
+    ("form_input", SEED_04, ["form_id"], ["type", "name", "placeholder"]),
+    ("graph_top_item", SEED_04, ["graph_card_id"], ["number", "text"]),
+    ("ray_items", SEED_04, ["ray_card_before_ray_items_id", "ray_card_after_ray_items_id"], ["item_1", "item_2", "item_3"]),
+    # 05's places on 04's tables: only the rows that live inside blocks.
+    ("button", SEED_04, ["hero_block_id", "cta_block_id"], ["text", "url", "target", "variant"]),
+    ("person", SEED_04, ["section_id"], ["firstname", "lastname", "job"]),
+    ("link", SEED_04, ["social_icon_link_id"], ["text", "url", "target"]),
+]
+ZONE_TABLES = list(dict.fromkeys(t for t, *_ in ZONES if t not in COMPONENTS))
+
+
 def lit(v):
     if v is None:
         return "NULL"
@@ -51,6 +81,7 @@ lines = [
     "BEGIN;",
     "DELETE FROM admin_session;",
     *[f"DELETE FROM {t};" for t in reversed(list(COMPONENTS))],
+    *[f"DELETE FROM {t};" for t in reversed(ZONE_TABLES)],
     *[f"DELETE FROM {t};" for t in ORDER],
     "DELETE FROM admin_user;",
     "-- Admin people. Passwords are set from the desktop (Admin users > Set password).",
@@ -71,6 +102,14 @@ for table, (parents, fields) in COMPONENTS.items():
             if any(r.get(c) is not None for c in parents)]
     cols = ["id", *parents, "position", *fields]
     lines.append(f"-- {table}: {len(rows)} rows (chunk 04 places)")
+    for r in rows:
+        vals = ", ".join(lit(r.get(c)) for c in cols)
+        lines.append(f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({vals});")
+for table, folder, parents, fields in ZONES:
+    rows = [r for r in json.loads((folder / f"{table}.json").read_text())
+            if any(r.get(c) is not None for c in parents)]
+    cols = ["id", *parents, "position", *fields]
+    lines.append(f"-- {table}: {len(rows)} rows (chunk 05, dynamic zones)")
     for r in rows:
         vals = ", ".join(lit(r.get(c)) for c in cols)
         lines.append(f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({vals});")

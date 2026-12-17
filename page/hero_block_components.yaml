@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every `hero_block` row (chunk 05), whichever entry it belongs to. The parent column is
+# a dropdown in Details; the hooks refuse a row that moves, has no parent or breaks a rule.
+title: Hero blocks
+body:
+  - kind: binder
+    name: hero_block
+    observe: hero_block
+    params:
+      search: true
+      columns: [heading, sub_heading, block_id, updated_at]
+      default_sort: { column: heading, direction: asc }

@@ -1,0 +1,452 @@
+# Dynamic zones (chunk 05): blocks added, reordered and removed as record writes; the allowed
+# components of each type's zone; one component row per block, of the block's own type; the owner
+# rule and the published row; and what deleting and duplicating an entry do to its zone.
+# Spec: agents/chunks/05-dynamic-zones/notes/ (storage.md, web-zone.md, entries.md).
+#
+# Storage (storage.md): `block` holds a zone's order: one row per block, with one nullable owner
+# column per zone (page_id, article_id, product_id, blog_page_id, product_page_id), `position`
+# (1..n per zone, across component types) and `component` (the component table's key). The
+# block's content is one row in that component's table (hero_block, cta_block, ...), whose
+# `block_id` points at the block; nested components hang under it as in chunk 04
+# (button.hero_block_id, graph_card.features_block_id, link.social_icon_link_id, ...).
+# Inserts carry the parent column (as the web's create() does), for the reason given at the top
+# of components.yaml.
+#
+# Fixtures: two-articles (Ann the author, Ed the editor; article 1 = Ann's Orbit draft, en),
+# admin-users, dynamic-zones:
+# - page Home (D&P, Ann's): en draft 1 with blocks Hero (blk_t_01, 1; hero_t_01 with buttons
+#   btn_dz_01, btn_dz_02), Features (blk_t_02, 2; feat_t_01 with graph card gc_t_01 → top item
+#   gti_t_01, and ray card rc_t_01 → before ray items ri_t_01), CTA (blk_t_03, 3; cta_t_01 with
+#   button btn_dz_03); en published 2 with Hero (blk_t_04; hero_t_02);
+# - article 1 (Ann's draft): Related articles (blk_t_05; ra_t_01);
+# - product Rocket 1 (D&P, Ed's draft): CTA (blk_t_06; cta_t_02);
+# - blog_page 1 (no D&P, Ed's): Form next to section (blk_t_07; fs_t_01 with form form_t_01 →
+#   input in_t_01, section sec_t_01 → person person_dz_01, social icon link sil_t_01 → link
+#   link_dz_01).
+# Rows were last updated 2026-01-02 09:00; the scenarios run on 2026-02-01.
+# Nothing here reads chunk 03's relation fields (logos, faqs, plans, articles, products,
+# testimonials inside blocks).
+fixtures: [two-articles, admin-users, dynamic-zones]
+vars:
+  home_zone:      { vista: block, where: { page_id: 1 } }
+  home_pub_zone:  { vista: block, where: { page_id: 2 } }
+  home_rows:      { vista: page, where: { document_id: doc0pagehome000000000000 } }
+  rocket_zone:    { vista: block, where: { product_id: 1 } }
+  hero_blk:       { record: block, id: blk_t_01 }
+  features_blk:   { record: block, id: blk_t_02 }
+  cta_blk:        { record: block, id: blk_t_03 }
+  home_draft:     { record: page, id: 1 }
+  hero:           { record: hero_block, id: hero_t_01 }
+
+scenarios:
+  # ---------------------------------------------------------------- add a block
+  add-blocks:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ann adds an FAQ block to her Home draft; it goes last in the zone, after blocks of other types
+        do: |
+          table("block").insert(#{ page_id: 1, component: "faq_block" })
+        vars:
+          faq_blk: { record: block, from: result }
+        assert:
+          - home_zone.count() == 4
+          - faq_blk.position == 4
+          - faq_blk.component == "faq_block"
+          - faq_blk.updated_at == date("2026-02-01T10:00:00Z")
+          # a block is written on its own: the page row doesn't change
+          - home_draft.updated_at == date("2026-01-02T09:00:00Z")
+          # the published row keeps its own zone
+          - home_pub_zone.count() == 1
+        what_if:
+          - block-not-allowed-on-page
+          - block-unknown-component
+          - block-without-component
+          - block-in-two-zones
+          - block-under-published-row
+          - block-under-missing-entry
+      - step: Ann fills the new block; its FAQ row hangs under the block
+        do: |
+          let b = table("block").where("page_id", 1).where("component", "faq_block").first();
+          table("faq_block").insert(#{ block_id: b.id, heading: "Questions" })
+        assert:
+          - table("faq_block").where("block_id", faq_blk.id).count() == 1
+          - table("faq_block").get(result).position == 1
+        what_if:
+          - component-of-another-type
+          - component-twice-in-block
+          - component-without-block
+      - step: Ann adds a Launches block above Features (Strapi's "Add component above"); the blocks below move down
+        do: |
+          let id = table("block").insert(#{ page_id: 1, component: "launches_block", position: 2 });
+          table("block").patch("blk_t_02", #{ position: 3 });
+          table("block").patch("blk_t_03", #{ position: 4 });
+          let f = table("block").where("page_id", 1).where("component", "faq_block").first();
+          table("block").patch(f.id, #{ position: 5 });
+          id
+        assert:
+          - table("block").get(result).position == 2
+          - hero_blk.position == 1
+          - features_blk.position == 3
+          - cta_blk.position == 4
+          - faq_blk.position == 5
+          - home_zone.count() == 5
+
+  block-not-allowed-on-page:
+    steps:
+      - step: A Related articles block isn't one of a page's ten components
+        do: |
+          table("block").insert(#{ page_id: 1, component: "related_articles_block" })
+        fails: "Related articles isn't one of this dynamic zone's components"
+
+  block-unknown-component:
+    steps:
+      - step: A component that is no block (a perk) can't go in a zone
+        do: |
+          table("block").insert(#{ page_id: 1, component: "perk" })
+        fails: "Perk isn't one of this dynamic zone's components"
+
+  block-without-component:
+    steps:
+      - step: A block must name its component
+        do: |
+          table("block").insert(#{ page_id: 1 })
+        fails: "Pick one component"
+
+  block-in-two-zones:
+    steps:
+      - step: A block naming two owners is refused
+        do: |
+          table("block").insert(#{ page_id: 1, article_id: 1, component: "cta_block" })
+        fails: "must belong to exactly one entry or component"
+
+  block-under-published-row:
+    steps:
+      - step: Adding a block to the published Home is refused
+        do: |
+          table("block").insert(#{ page_id: 2, component: "faq_block" })
+        fails: "The published version can't be edited; edit the draft and publish it"
+
+  block-under-missing-entry:
+    steps:
+      - step: A block for a page row that doesn't exist is refused
+        do: |
+          table("block").insert(#{ page_id: 99, component: "faq_block" })
+        fails: "The entry this belongs to no longer exists"
+
+  component-of-another-type:
+    steps:
+      - step: A Hero row can't fill the FAQ block
+        do: |
+          let b = table("block").where("page_id", 1).where("component", "faq_block").first();
+          table("hero_block").insert(#{ block_id: b.id, heading: "Wrong" })
+        fails: "This block holds a FAQ, not a Hero"
+
+  component-twice-in-block:
+    steps:
+      - step: The Hero block already has its Hero; a second one is refused
+        do: |
+          table("hero_block").insert(#{ block_id: "blk_t_01", heading: "Again" })
+        fails: "Hero is already there; edit it instead"
+
+  component-without-block:
+    steps:
+      - step: An FAQ row outside any block is refused
+        do: |
+          table("faq_block").insert(#{ heading: "Loose" })
+        fails: "A FAQ must belong to exactly one entry or component"
+
+  # ---------------------------------------------------------------- each type's allowed list
+  allowed-lists:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: An article's zone takes a CTA
+        do: |
+          table("block").insert(#{ article_id: 1, component: "cta_block" })
+        assert:
+          - table("block").where("article_id", 1).count() == 2
+          - table("block").get(result).position == 2
+        what_if: [hero-not-allowed-on-article]
+      - step: A product's zone takes Related products
+        do: |
+          table("block").insert(#{ product_id: 1, component: "related_products_block" })
+        assert:
+          - rocket_zone.count() == 2
+        what_if: [related-articles-not-allowed-on-product]
+      - step: The blog page's zone takes all twelve, Related articles included
+        do: |
+          table("block").insert(#{ blog_page_id: 1, component: "related_articles_block" })
+        assert:
+          - table("block").where("blog_page_id", 1).count() == 2
+      - step: The editor renames a link four levels down (blog page, block, form next to section, social icon link, link)
+        do: |
+          table("link").patch("link_dz_01", #{ text: "X (Twitter)" })
+        assert:
+          - table("link").get("link_dz_01").text == "X (Twitter)"
+
+  hero-not-allowed-on-article:
+    steps:
+      - step: An article's zone takes only Related articles and CTA
+        do: |
+          table("block").insert(#{ article_id: 1, component: "hero_block" })
+        fails: "Hero isn't one of this dynamic zone's components"
+
+  related-articles-not-allowed-on-product:
+    steps:
+      - step: A product's zone takes only Related products and CTA
+        do: |
+          table("block").insert(#{ product_id: 1, component: "related_articles_block" })
+        fails: "Related articles isn't one of this dynamic zone's components"
+
+  # ---------------------------------------------------------------- reorder across types
+  reorder:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor drags the CTA to the top of Home's zone; only the block rows change
+        do: |
+          table("block").patch("blk_t_03", #{ position: 1 });
+          table("block").patch("blk_t_01", #{ position: 2 });
+          table("block").patch("blk_t_02", #{ position: 3 });
+        assert:
+          - cta_blk.position == 1
+          - hero_blk.position == 2
+          - features_blk.position == 3
+          - home_zone.sort("position").first().component == "cta_block"
+          - cta_blk.updated_at == date("2026-02-01T10:00:00Z")
+          # the blocks' contents aren't rewritten
+          - hero.updated_at == date("2026-01-02T09:00:00Z")
+          - home_pub_zone.sort("position").first().component == "hero_block"
+        what_if:
+          - change-block-component
+          - move-block-to-another-entry
+          - reorder-published-zone
+
+  change-block-component:
+    steps:
+      - step: A block's component can't change; remove the block and add another
+        do: |
+          table("block").patch("blk_t_01", #{ component: "cta_block" })
+        fails: "A block's component can't change; remove it and add another"
+
+  move-block-to-another-entry:
+    steps:
+      - step: A block can't move to another entry's zone
+        do: |
+          table("block").patch("blk_t_03", #{ page_id: (), product_id: 1 })
+        fails: "A component can't move; remove it and add a new one"
+
+  reorder-published-zone:
+    steps:
+      - step: The published Home's blocks can't be reordered
+        do: |
+          table("block").patch("blk_t_04", #{ position: 2 })
+        fails: "The published version can't be edited; edit the draft and publish it"
+
+  # ---------------------------------------------------------------- delete a block with its tree
+  delete-block:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ann removes the Features block with everything in it, children first (as the web's Save does)
+        do: |
+          table("ray_items").delete("ri_t_01");
+          table("ray_card").delete("rc_t_01");
+          table("graph_top_item").delete("gti_t_01");
+          table("graph_card").delete("gc_t_01");
+          table("features_block").delete("feat_t_01");
+          table("block").delete("blk_t_02")
+        assert:
+          - home_zone.count() == 2
+          - features_blk == ()
+          - table("features_block").count() == 0
+          - table("graph_card").count() == 0
+          - table("graph_top_item").count() == 0
+          - table("ray_card").count() == 0
+          - table("ray_items").count() == 0
+          # the others keep their numbers until the next save renumbers
+          - hero_blk.position == 1
+          - cta_blk.position == 3
+        what_if:
+          - delete-block-before-its-component
+          - delete-features-before-its-cards
+      - step: The same save renumbers the CTA
+        do: |
+          table("block").patch("blk_t_03", #{ position: 2 })
+        assert:
+          - cta_blk.position == 2
+
+  delete-block-before-its-component:
+    steps:
+      - step: The block row can't go while its Features row is there
+        do: |
+          table("block").delete("blk_t_02")
+        fails: "Remove its features first"
+
+  delete-features-before-its-cards:
+    steps:
+      - step: The Features row can't go while it has cards
+        do: |
+          table("features_block").delete("feat_t_01")
+        fails: "Remove its ray card first"
+
+  # ---------------------------------------------------------------- the published row
+  published-zone:
+    session: desktop
+    steps:
+      - step: A heading inside a block of the published Home is refused, for the desktop too
+        do: |
+          table("hero_block").patch("hero_t_02", #{ heading: "Changed" })
+        fails: "The published version can't be edited; edit the draft and publish it"
+      - step: Removing a block's content from the published Home is refused
+        do: |
+          table("hero_block").delete("hero_t_02")
+        fails: "The published version can't be edited; edit the draft and publish it"
+
+  # ---------------------------------------------------------------- who may change
+  # Ann (author) owns Home and article 1; Ed owns Rocket and the blog page.
+  author-own-blocks:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ann changes a button inside the Hero of her Home draft
+        do: |
+          table("button").patch("btn_dz_01", #{ text: "Start now" })
+        assert:
+          - table("button").get("btn_dz_01").text == "Start now"
+        what_if:
+          - author-edits-others-block
+          - author-adds-block-to-others-product
+          - author-removes-others-block
+          - author-edits-link-deep-in-others-blog-page
+
+  author-edits-others-block:
+    steps:
+      - step: Ann can't change the CTA of Ed's Rocket
+        do: |
+          table("cta_block").patch("cta_t_02", #{ heading: "Ann's rocket" })
+        fails: "You may only change your own entries"
+
+  author-adds-block-to-others-product:
+    steps:
+      - step: Ann can't add a block to Ed's Rocket
+        do: |
+          table("block").insert(#{ product_id: 1, component: "related_products_block" })
+        fails: "You may only change your own entries"
+
+  author-removes-others-block:
+    steps:
+      - step: Ann can't remove the content of Ed's Rocket CTA block
+        do: |
+          table("cta_block").delete("cta_t_02")
+        fails: "You may only change your own entries"
+
+  author-edits-link-deep-in-others-blog-page:
+    steps:
+      - step: Ann can't change a link four levels under Ed's blog page
+        do: |
+          table("link").patch("link_dz_01", #{ text: "Ann's link" })
+        fails: "You may only change your own entries"
+
+  # ---------------------------------------------------------------- delete and duplicate (entries.md)
+  delete-entry-carries-zone:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    steps:
+      - step: The editor deletes Home; both rows' blocks and everything in them go with it
+        do:
+          action: delete_entries
+          args: { type: page, document_ids: [doc0pagehome000000000000], all_locales: true }
+        assert:
+          - result.deleted == 2
+          # draft: 3 blocks, hero + 2 buttons, features + graph card + top item + ray card +
+          # ray items, cta + 1 button = 13; published: 1 block + hero = 2
+          - result.components == 15
+          - home_rows.count() == 0
+          - home_zone.count() == 0
+          - home_pub_zone.count() == 0
+          - table("hero_block").count() == 0
+          - table("features_block").count() == 0
+          - table("graph_top_item").count() == 0
+          - table("ray_items").count() == 0
+          - table("button").count() == 0
+          # other entries' zones stay
+          - table("block").count() == 3
+          - table("cta_block").count() == 1
+          - table("link").count() == 1
+
+  author-deletes-others-product:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    steps:
+      - step: Ann can't delete Ed's Rocket; its zone stays
+        do:
+          action: delete_entries
+          args: { type: product, document_ids: [doc0prodrocket0000000000], all_locales: true }
+        fails: "You may only delete your own entries"
+      - step: Nothing was deleted
+        assert:
+          - rocket_zone.count() == 1
+          - table("cta_block").get("cta_t_02") != ()
+
+  clone-carries-zone:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor duplicates Home; the copy gets copies of the draft's blocks, same order, nested components included
+        do:
+          action: clone_entry
+          args: { type: page, document_id: doc0pagehome000000000000, locale: en, values: { slug: home-copy } }
+        assert:
+          - result.components == 13
+          - table("block").where("page_id", result.id).count() == 3
+          - table("block").where("page_id", result.id).where("position", 1).first().component == "hero_block"
+          - table("block").where("page_id", result.id).where("position", 2).first().component == "features_block"
+          - table("block").where("page_id", result.id).where("position", 3).first().component == "cta_block"
+          # the copied hero hangs under the copied block, with copies of both buttons in order
+          - table("hero_block").where("block_id", table("block").where("page_id", result.id).where("position", 1).first().id).count() == 1
+          - table("button").where("hero_block_id", table("hero_block").where("block_id", table("block").where("page_id", result.id).where("position", 1).first().id).first().id).where("position", 2).first().text == "Know more"
+          - table("graph_top_item").where("number", "99%").count() == 2
+          - table("ray_items").where("item_1", "Build").count() == 2
+          # copies are new rows; the source keeps its own
+          - table("block").where("page_id", result.id).where("position", 1).first().id != "blk_t_01"
+          - home_zone.count() == 3
+          - table("hero_block").count() == 3
+
+  author-clones-others-product:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ann duplicates Ed's Rocket; the copy's zone is Ann's to change
+        do:
+          action: clone_entry
+          args: { type: product, document_id: doc0prodrocket0000000000, locale: en }
+        vars:
+          ann_rocket: { record: product, from: result.id }
+        assert:
+          - ann_rocket.created_by_id == "usr_author0001"
+          - table("block").where("product_id", result.id).count() == 1
+      - step: Ann renames the CTA of her copy
+        do: |
+          let b = table("block").where("product_id", ann_rocket.id).first();
+          let c = table("cta_block").where("block_id", b.id).first();
+          table("cta_block").patch(c.id, #{ heading: "Ann's Rocket" })
+        assert:
+          - table("cta_block").where("heading", "Ann's Rocket").count() == 1
+          # Ed's stays
+          - table("cta_block").get("cta_t_02").heading == "Buy a Rocket"
+
+  # ---------------------------------------------------------------- publish (chunk 06)
+  publish-carries-zone:
+    skip: "chunk 06 builds publish_entry; remove this skip there (entries.md, 'Publish')"
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Publishing Home replaces the published row's zone with copies of the draft's, same order
+        do:
+          action: publish_entry
+          args: { type: page, document_id: doc0pagehome000000000000, locale: en }
+        assert:
+          - home_pub_zone.count() == 3
+          - home_pub_zone.sort("position").first().component == "hero_block"
+          - table("hero_block").where("heading", "Launch your content into orbit").count() == 2
+          - home_zone.count() == 3

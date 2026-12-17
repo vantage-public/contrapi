@@ -1,0 +1,30 @@
+[
+ {
+  "id": "faq_block:0000000000000001",
+  "block_id": "block:0000000000000013",
+  "position": 1,
+  "heading": "Frequently Asked Questions",
+  "sub_heading": null
+ },
+ {
+  "id": "faq_block:0000000000000002",
+  "block_id": "block:0000000000000015",
+  "position": 1,
+  "heading": "Questions fréquemment posées",
+  "sub_heading": null
+ },
+ {
+  "id": "faq_block:0000000000000003",
+  "block_id": "block:0000000000000036",
+  "position": 1,
+  "heading": "Frequently Asked Questions",
+  "sub_heading": null
+ },
+ {
+  "id": "faq_block:0000000000000004",
+  "block_id": "block:0000000000000038",
+  "position": 1,
+  "heading": "Questions fréquemment posées",
+  "sub_heading": null
+ }
+]

@@ -1,0 +1,30 @@
+[
+ {
+  "id": "form_section_block:0000000000000001",
+  "block_id": "block:0000000000000012",
+  "position": 1,
+  "heading": "Contact Us",
+  "sub_heading": "Please reach out to us and we will get back to you at the speed of light."
+ },
+ {
+  "id": "form_section_block:0000000000000002",
+  "block_id": "block:0000000000000017",
+  "position": 1,
+  "heading": "Contactez-nous",
+  "sub_heading": "N'hésitez pas à nous contacter et nous vous répondrons à la vitesse de la lumière."
+ },
+ {
+  "id": "form_section_block:0000000000000003",
+  "block_id": "block:0000000000000034",
+  "position": 1,
+  "heading": "Contactez-nous",
+  "sub_heading": "N'hésitez pas à nous contacter et nous vous répondrons à la vitesse de la lumière."
+ },
+ {
+  "id": "form_section_block:0000000000000004",
+  "block_id": "block:0000000000000035",
+  "position": 1,
+  "heading": "Contact Us",
+  "sub_heading": "Please reach out to us and we will get back to you at the speed of light."
+ }
+]

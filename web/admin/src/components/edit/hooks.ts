@@ -10,6 +10,17 @@ export const cachedRules = (type: string): FieldRule[] | null => rulesCache.get(
 /** Sets a type's rules without asking the server (the gallery's sample components). */
 export const primeRules = (type: string, rules: FieldRule[]) => { rulesCache.set(type, rules); };
 
+/** A type's rules outside React (Save, for a collapsed block's content): cached, else asked once. */
+export async function loadRules(db: ReturnType<typeof useDb>, type: string): Promise<FieldRule[] | null> {
+  const cached = rulesCache.get(type);
+  if (cached) return cached;
+  const outcome = await db.run.describe_fields.start({ type }).done;
+  if (!outcome.ok) return null;
+  const fields = ((outcome.value as { fields?: FieldRule[] } | undefined)?.fields ?? []);
+  rulesCache.set(type, fields);
+  return fields;
+}
+
 /** The type's editable fields and their rules, from the server (`describe_fields`), once per type. */
 export function useFieldRules(type: string): { rules: FieldRule[] | null; error: string | null } {
   const db = useDb();
@@ -18,6 +29,7 @@ export function useFieldRules(type: string): { rules: FieldRule[] | null; error:
   useEffect(() => {
     const cached = rulesCache.get(type);
     if (cached) { setRules(cached); return; }
+    if (!type) return;
     let live = true;
     void db.run.describe_fields.start({ type }).done.then((outcome) => {
       if (!live) return;

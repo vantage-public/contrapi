@@ -6,7 +6,7 @@ import { SimpleSelect } from "../ui";
 /** A field's rules as the server describes them (`describe_fields`, lib/content.rhai). */
 export type FieldRule = {
   name: string;
-  kind: "string" | "text" | "uid" | "int" | "bool" | "blocks" | "enum" | "json" | "component";
+  kind: "string" | "text" | "uid" | "int" | "bool" | "blocks" | "enum" | "json" | "component" | "dynamic_zone";
   label: string;
   required: boolean;
   max_length: number | null;
@@ -22,6 +22,18 @@ export type FieldRule = {
   entity?: string;
   column?: string;
   main_field?: string | null;
+  /** a dynamic zone (chunk 05): its allowed components, in the picker's order. */
+  components?: ZoneComponent[];
+};
+
+/** One component a dynamic zone allows, as describe_fields sends it. */
+export type ZoneComponent = {
+  key: string;
+  label: string;
+  icon: string;
+  category: string;
+  entity: string;
+  main_field: string | null;
 };
 
 /** The hint under a field: its own, else "At least N characters" for a minimum length. */

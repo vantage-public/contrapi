@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=./table-schema-1.json
-# The person quoted by a testimonial (Strapi shared.user); section users in chunk 05. Image waits for chunk 08.
+# The person quoted by a testimonial (Strapi shared.user), or a user of a form section (chunk 05). Image waits for chunk 08.
 # A row belongs to exactly one parent: one column per place, exactly one set (hook).
 # Spec: agents/chunks/04-components/notes/storage.md
 datasource: contrapi
@@ -7,6 +7,7 @@ title: Person
 columns:
   id: { type: string, flags: [id, auto] }
   testimonial_id: { type: int, label: Testimonial, references: { table: testimonial, kind: has_one, name: testimonial } }
+  section_id: { type: string, label: Section (users), references: { table: section, kind: has_one, name: section } }
   position: { type: int, label: Position }
   firstname: { type: string, flags: [title, searchable], label: First name }
   lastname: { type: string, flags: [searchable], label: Last name }

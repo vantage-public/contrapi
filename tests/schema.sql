@@ -401,3 +401,346 @@ CREATE UNIQUE INDEX IF NOT EXISTS person_testimonial_one ON person (testimonial_
 DROP TRIGGER IF EXISTS app_notify ON person;
 CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON person
   FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+-- ---------------------------------------------------------------- dynamic zones (chunk 05)
+-- `block`: one row per block of a dynamic zone, with one nullable owner column per zone (exactly
+-- one set: the hooks), `position` 1..n per zone across component types (no UNIQUE: a reorder
+-- passes through duplicates) and `component`, the table holding its content. Each `*_block` table
+-- holds one row per block (`block_id` NOT NULL UNIQUE); nested components hang under it as in 04.
+-- Spec: agents/chunks/05-dynamic-zones/notes/storage.md
+
+CREATE TABLE IF NOT EXISTS block (
+  id text PRIMARY KEY DEFAULT 'block:' || substr(md5(random()::text), 1, 16),
+  page_id integer REFERENCES page(id) ON DELETE CASCADE,
+  article_id integer REFERENCES article(id) ON DELETE CASCADE,
+  product_id integer REFERENCES product(id) ON DELETE CASCADE,
+  blog_page_id integer REFERENCES blog_page(id) ON DELETE CASCADE,
+  product_page_id integer REFERENCES product_page(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  component text NOT NULL,
+  updated_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS block_page_zone ON block (page_id, position);
+CREATE INDEX IF NOT EXISTS block_article_zone ON block (article_id, position);
+CREATE INDEX IF NOT EXISTS block_product_zone ON block (product_id, position);
+CREATE INDEX IF NOT EXISTS block_blog_page_zone ON block (blog_page_id, position);
+CREATE INDEX IF NOT EXISTS block_product_page_zone ON block (product_page_id, position);
+DROP TRIGGER IF EXISTS app_notify ON block;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON block
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS hero_block (
+  id text PRIMARY KEY DEFAULT 'hero_block:' || substr(md5(random()::text), 1, 16),
+  block_id text NOT NULL UNIQUE REFERENCES block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  heading text,
+  sub_heading text
+);
+DROP TRIGGER IF EXISTS app_notify ON hero_block;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON hero_block
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS cta_block (
+  id text PRIMARY KEY DEFAULT 'cta_block:' || substr(md5(random()::text), 1, 16),
+  block_id text NOT NULL UNIQUE REFERENCES block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  heading text,
+  sub_heading text
+);
+DROP TRIGGER IF EXISTS app_notify ON cta_block;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON cta_block
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS features_block (
+  id text PRIMARY KEY DEFAULT 'features_block:' || substr(md5(random()::text), 1, 16),
+  block_id text NOT NULL UNIQUE REFERENCES block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  heading text,
+  sub_heading text
+);
+DROP TRIGGER IF EXISTS app_notify ON features_block;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON features_block
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS faq_block (
+  id text PRIMARY KEY DEFAULT 'faq_block:' || substr(md5(random()::text), 1, 16),
+  block_id text NOT NULL UNIQUE REFERENCES block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  heading text,
+  sub_heading text
+);
+DROP TRIGGER IF EXISTS app_notify ON faq_block;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON faq_block
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS brands_block (
+  id text PRIMARY KEY DEFAULT 'brands_block:' || substr(md5(random()::text), 1, 16),
+  block_id text NOT NULL UNIQUE REFERENCES block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  heading text,
+  sub_heading text
+);
+DROP TRIGGER IF EXISTS app_notify ON brands_block;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON brands_block
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS pricing_block (
+  id text PRIMARY KEY DEFAULT 'pricing_block:' || substr(md5(random()::text), 1, 16),
+  block_id text NOT NULL UNIQUE REFERENCES block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  heading text,
+  sub_heading text
+);
+DROP TRIGGER IF EXISTS app_notify ON pricing_block;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON pricing_block
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS launches_block (
+  id text PRIMARY KEY DEFAULT 'launches_block:' || substr(md5(random()::text), 1, 16),
+  block_id text NOT NULL UNIQUE REFERENCES block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  heading text,
+  sub_heading text
+);
+DROP TRIGGER IF EXISTS app_notify ON launches_block;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON launches_block
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS how_it_works_block (
+  id text PRIMARY KEY DEFAULT 'how_it_works_block:' || substr(md5(random()::text), 1, 16),
+  block_id text NOT NULL UNIQUE REFERENCES block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  heading text,
+  sub_heading text
+);
+DROP TRIGGER IF EXISTS app_notify ON how_it_works_block;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON how_it_works_block
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS testimonials_block (
+  id text PRIMARY KEY DEFAULT 'testimonials_block:' || substr(md5(random()::text), 1, 16),
+  block_id text NOT NULL UNIQUE REFERENCES block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  heading text,
+  sub_heading text
+);
+DROP TRIGGER IF EXISTS app_notify ON testimonials_block;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON testimonials_block
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS related_articles_block (
+  id text PRIMARY KEY DEFAULT 'related_articles_block:' || substr(md5(random()::text), 1, 16),
+  block_id text NOT NULL UNIQUE REFERENCES block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  heading text,
+  sub_heading text
+);
+DROP TRIGGER IF EXISTS app_notify ON related_articles_block;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON related_articles_block
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS related_products_block (
+  id text PRIMARY KEY DEFAULT 'related_products_block:' || substr(md5(random()::text), 1, 16),
+  block_id text NOT NULL UNIQUE REFERENCES block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  heading text,
+  sub_heading text
+);
+DROP TRIGGER IF EXISTS app_notify ON related_products_block;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON related_products_block
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS form_section_block (
+  id text PRIMARY KEY DEFAULT 'form_section_block:' || substr(md5(random()::text), 1, 16),
+  block_id text NOT NULL UNIQUE REFERENCES block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  heading text,
+  sub_heading text
+);
+DROP TRIGGER IF EXISTS app_notify ON form_section_block;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON form_section_block
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS globe_card (
+  id text PRIMARY KEY DEFAULT 'globe_card:' || substr(md5(random()::text), 1, 16),
+  features_block_id text REFERENCES features_block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  title text,
+  description text,
+  span text
+);
+CREATE UNIQUE INDEX IF NOT EXISTS globe_card_features_block_one ON globe_card (features_block_id) WHERE features_block_id IS NOT NULL;
+DROP TRIGGER IF EXISTS app_notify ON globe_card;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON globe_card
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS ray_card (
+  id text PRIMARY KEY DEFAULT 'ray_card:' || substr(md5(random()::text), 1, 16),
+  features_block_id text REFERENCES features_block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  title text,
+  description text,
+  span text
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ray_card_features_block_one ON ray_card (features_block_id) WHERE features_block_id IS NOT NULL;
+DROP TRIGGER IF EXISTS app_notify ON ray_card;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON ray_card
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS graph_card (
+  id text PRIMARY KEY DEFAULT 'graph_card:' || substr(md5(random()::text), 1, 16),
+  features_block_id text REFERENCES features_block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  title text,
+  description text,
+  highlighted_text text,
+  span text
+);
+CREATE UNIQUE INDEX IF NOT EXISTS graph_card_features_block_one ON graph_card (features_block_id) WHERE features_block_id IS NOT NULL;
+DROP TRIGGER IF EXISTS app_notify ON graph_card;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON graph_card
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS social_media_card (
+  id text PRIMARY KEY DEFAULT 'social_media_card:' || substr(md5(random()::text), 1, 16),
+  features_block_id text REFERENCES features_block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  title text,
+  description text,
+  span text
+);
+CREATE UNIQUE INDEX IF NOT EXISTS social_media_card_features_block_one ON social_media_card (features_block_id) WHERE features_block_id IS NOT NULL;
+DROP TRIGGER IF EXISTS app_notify ON social_media_card;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON social_media_card
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS step (
+  id text PRIMARY KEY DEFAULT 'step:' || substr(md5(random()::text), 1, 16),
+  how_it_works_block_id text REFERENCES how_it_works_block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  title text,
+  description text
+);
+CREATE INDEX IF NOT EXISTS step_how_it_works_block_list ON step (how_it_works_block_id, position);
+DROP TRIGGER IF EXISTS app_notify ON step;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON step
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS launch (
+  id text PRIMARY KEY DEFAULT 'launch:' || substr(md5(random()::text), 1, 16),
+  launches_block_id text REFERENCES launches_block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  mission_number text,
+  title text,
+  description text
+);
+CREATE INDEX IF NOT EXISTS launch_launches_block_list ON launch (launches_block_id, position);
+DROP TRIGGER IF EXISTS app_notify ON launch;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON launch
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS form (
+  id text PRIMARY KEY DEFAULT 'form:' || substr(md5(random()::text), 1, 16),
+  form_section_block_id text REFERENCES form_section_block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz
+);
+CREATE UNIQUE INDEX IF NOT EXISTS form_form_section_block_one ON form (form_section_block_id) WHERE form_section_block_id IS NOT NULL;
+DROP TRIGGER IF EXISTS app_notify ON form;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON form
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS section (
+  id text PRIMARY KEY DEFAULT 'section:' || substr(md5(random()::text), 1, 16),
+  form_section_block_id text REFERENCES form_section_block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  heading text,
+  sub_heading text
+);
+CREATE UNIQUE INDEX IF NOT EXISTS section_form_section_block_one ON section (form_section_block_id) WHERE form_section_block_id IS NOT NULL;
+DROP TRIGGER IF EXISTS app_notify ON section;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON section
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS social_icon_link (
+  id text PRIMARY KEY DEFAULT 'social_icon_link:' || substr(md5(random()::text), 1, 16),
+  form_section_block_id text REFERENCES form_section_block(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS social_icon_link_form_section_block_list ON social_icon_link (form_section_block_id, position);
+DROP TRIGGER IF EXISTS app_notify ON social_icon_link;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON social_icon_link
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS form_input (
+  id text PRIMARY KEY DEFAULT 'form_input:' || substr(md5(random()::text), 1, 16),
+  form_id text REFERENCES form(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  type text,
+  name text,
+  placeholder text
+);
+CREATE INDEX IF NOT EXISTS form_input_form_list ON form_input (form_id, position);
+DROP TRIGGER IF EXISTS app_notify ON form_input;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON form_input
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS graph_top_item (
+  id text PRIMARY KEY DEFAULT 'graph_top_item:' || substr(md5(random()::text), 1, 16),
+  graph_card_id text REFERENCES graph_card(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  number text,
+  text text
+);
+CREATE INDEX IF NOT EXISTS graph_top_item_graph_card_list ON graph_top_item (graph_card_id, position);
+DROP TRIGGER IF EXISTS app_notify ON graph_top_item;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON graph_top_item
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+CREATE TABLE IF NOT EXISTS ray_items (
+  id text PRIMARY KEY DEFAULT 'ray_items:' || substr(md5(random()::text), 1, 16),
+  ray_card_before_ray_items_id text REFERENCES ray_card(id) ON DELETE CASCADE,
+  ray_card_after_ray_items_id text REFERENCES ray_card(id) ON DELETE CASCADE,
+  position integer NOT NULL,
+  updated_at timestamptz,
+  item_1 text,
+  item_2 text,
+  item_3 text
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ray_items_ray_card_before_ray_items_one ON ray_items (ray_card_before_ray_items_id) WHERE ray_card_before_ray_items_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS ray_items_ray_card_after_ray_items_one ON ray_items (ray_card_after_ray_items_id) WHERE ray_card_after_ray_items_id IS NOT NULL;
+DROP TRIGGER IF EXISTS app_notify ON ray_items;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON ray_items
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
+-- 05's places on 04's tables (repeatable lists).
+ALTER TABLE button ADD COLUMN IF NOT EXISTS hero_block_id text REFERENCES hero_block(id) ON DELETE CASCADE;
+ALTER TABLE button ADD COLUMN IF NOT EXISTS cta_block_id text REFERENCES cta_block(id) ON DELETE CASCADE;
+ALTER TABLE person ADD COLUMN IF NOT EXISTS section_id text REFERENCES section(id) ON DELETE CASCADE;
+ALTER TABLE link ADD COLUMN IF NOT EXISTS social_icon_link_id text REFERENCES social_icon_link(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS button_hero_block_list ON button (hero_block_id, position);
+CREATE INDEX IF NOT EXISTS button_cta_block_list ON button (cta_block_id, position);
+CREATE INDEX IF NOT EXISTS person_section_list ON person (section_id, position);
+CREATE INDEX IF NOT EXISTS link_social_icon_link_list ON link (social_icon_link_id, position);

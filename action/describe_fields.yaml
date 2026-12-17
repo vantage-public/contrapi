@@ -5,6 +5,10 @@
 # component table, single or repeatable, its API entity, parent column and main field), and a
 # component table's key gives that component's own fields (enums with `values`), nested
 # component fields last (lib/content.rhai form_fields).
+# Chunk 05: a type with a dynamic zone gets a field of kind `dynamic_zone` (entity `blocks`, its
+# owner column, and its allowed components with label, icon, category, entity and main field);
+# a block component's key gives its fields (hero and form next to section list their nested
+# components first, as their edit layout does).
 kind: script
 label: Describe fields
 icon: ListChecks

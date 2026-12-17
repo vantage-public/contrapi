@@ -1,7 +1,8 @@
 // tests/admin_probe.mjs <api-url> [--signed-out-only]
 // The `admin` API as the web admin uses it, against tests/seed.sql: refusals before sign-in, a
 // refused wrong password, a real sign-in, the seeded list counts, the edit view's writes and
-// refusals (chunk 02), component writes and refusals (chunk 04), sign-out ending the token.
+// refusals (chunk 02), component writes and refusals (chunk 04), dynamic-zone writes and
+// refusals (chunk 05), sign-out ending the token.
 // The admin to sign in as comes from the environment (CI_ADMIN_EMAIL, CI_ADMIN_PASSWORD), never
 // from the command line. --signed-out-only runs the checks that need no password (a local run
 // against the desktop's API); without it a missing password fails the probe.
@@ -38,9 +39,14 @@ const schema = await schemaRes.text();
 check("GET /v1/schema answers", schemaRes.ok, `HTTP ${schemaRes.status}`);
 // (Only sign_in's own `password` param may mention one; no table may.)
 const tables = (() => { try { return JSON.parse(schema).tables ?? []; } catch { return []; } })();
-// Chunk 04's component tables, one entity each.
-const COMPONENTS = ["seos", "navbars", "footers", "links", "buttons", "perks", "people"];
-equal("the schema lists the 12 content entities, the 7 component tables and the menu's waiting counts",
+// Chunk 04's component tables, one entity each; chunk 05's blocks and the 24 tables inside them.
+const BLOCKS = ["hero_blocks", "cta_blocks", "features_blocks", "faq_blocks", "brands_blocks", "pricing_blocks",
+  "launches_blocks", "how_it_works_blocks", "testimonials_blocks", "related_articles_blocks", "related_products_blocks",
+  "form_section_blocks"];
+const COMPONENTS = ["seos", "navbars", "footers", "links", "buttons", "perks", "people", "blocks", ...BLOCKS,
+  "globe_cards", "ray_cards", "graph_cards", "social_media_cards", "steps", "launches", "forms", "sections",
+  "social_icon_links", "form_inputs", "graph_top_items", "ray_items"];
+equal("the schema lists the 12 content entities, the 32 component tables and the menu's waiting counts",
   tables.map((t) => t.name).sort(),
   [...LISTS.map(([t]) => t).filter((t, i, a) => a.indexOf(t) === i), ...COMPONENTS, "waiting_by_type"].sort());
 const actionNames = (() => { try { return (JSON.parse(schema).actions ?? []).map((a) => a.name).sort(); } catch { return []; } })();
@@ -56,7 +62,9 @@ equal("perks: the writable columns are its field, its parent columns and its pos
 equal("plans: the component fields are has_many relations",
   (tables.find((t) => t.name === "plans")?.has_many ?? []).map((h) => [h.name, h.table, h.foreign_key]),
   [["translations", "plans", null], ["cta", "buttons", "plan_id"], ["perks", "perks", "plan_perks_id"], ["additional_perks", "perks", "plan_additional_perks_id"]]);
-check("no table in the schema has a password column", !/password/i.test(JSON.stringify(tables)) && !schema.includes("password_hash"), "a password column is exposed");
+// Column names only: an input's `type` enum (chunk 05's form_inputs) lists "password" as a value.
+const columnNames = tables.flatMap((t) => (t.columns ?? []).map((c) => c.name));
+check("no table in the schema has a password column", !columnNames.some((n) => /password/i.test(n)) && !schema.includes("password_hash"), "a password column is exposed");
 
 // Signed out.
 const anon = await connect(api);
@@ -141,7 +149,8 @@ if (signedOutOnly) {
   ok("describe_fields article", fieldsRun);
   equal("article fields and which are required",
     (fieldsRun.result?.fields ?? []).map((f) => [f.name, f.kind, f.required]),
-    [["title", "string", false], ["description", "text", true], ["slug", "uid", false], ["content", "blocks", false], ["seo", "component", false]]);
+    [["title", "string", false], ["description", "text", true], ["slug", "uid", false], ["content", "blocks", false],
+      ["dynamic_zone", "dynamic_zone", false], ["seo", "component", false]]);
   const gen = await s.invoke("generate_uid", { type: "article", field: "slug", locale: "en", values: { title: "Case Study: How AstroContent Launched" } });
   equal("generate_uid slugifies a title", gen.result?.value, "case-study-how-astro-content-launched");
   const taken = await s.invoke("check_uid", { type: "article", field: "slug", locale: "en", value: draft.slug });
@@ -235,6 +244,101 @@ if (signedOutOnly) {
   equal("both plans and their 6 component rows are gone", [planGone.result?.documents, planGone.result?.components], [2, 6]);
   equal("no perk or CTA is left behind",
     [(await list("perks", [["plan_perks_id", "in", [pid, Number(planCopy.result?.id)]]])).length, (await list("buttons", [["plan_id", "in", [pid, Number(planCopy.result?.id)]]])).length], [0, 0]);
+
+  // Chunk 05: dynamic zones. A zone is its owner's blocks (one record each, ordered by
+  // position across component types); a block's content is one row of its component's entity.
+  // First the refusals, each changing no data, against the seed's English homepage draft.
+  const pagesEn = await list("pages", [["locale", "eq", "en"], ["is_list_row", "eq", true]]);
+  const home = pagesEn.find((r) => r.slug === "homepage");
+  check("the seed's English homepage draft", Boolean(home), JSON.stringify(pagesEn.map((r) => r.slug)));
+  const hid = Number(home?.id);
+  const homePub = (await list("pages", [["document_id", "eq", home?.document_id ?? "zz"], ["locale", "eq", "en"], ["is_list_row", "eq", false]]))[0];
+  const zoneBefore = byPos(await list("blocks", [["page_id", "eq", hid]]));
+  equal("the homepage's zone, in order", zoneBefore.map((r) => [r.position, r.component]), [
+    [1, "hero_block"], [2, "features_block"], [3, "testimonials_block"], [4, "how_it_works_block"],
+    [5, "brands_block"], [6, "pricing_block"], [7, "launches_block"], [8, "cta_block"],
+  ]);
+  const heroBlock = zoneBefore[0];
+  const heroRows = await list("hero_blocks", [["block_id", "in", zoneBefore.map((b) => b.id)]]);
+  equal("one batch read finds the hero's content row", heroRows.map((r) => r.block_id), [heroBlock?.id]);
+  const article = rows(articles).find((r) => r.status === "draft");
+  refused("a Hero in an article's zone (must be refused by the hook)",
+    await s.send({ t: "flash", table: "blocks", patch: { article_id: Number(article?.id), component: "hero_block" } }), /Hero isn't one of this dynamic zone's components/);
+  refused("a block without a component (must be refused by the hook)",
+    await s.send({ t: "flash", table: "blocks", patch: { page_id: hid } }), /Pick one component/);
+  refused("a block added to the published homepage (must be refused by the hook)",
+    await s.send({ t: "flash", table: "blocks", patch: { page_id: Number(homePub?.id), component: "faq_block" } }), /published version can't be edited/);
+  refused("a block's component changed (must be refused by the hook)",
+    await s.send({ t: "flash", table: "blocks", rid: String(heroBlock?.id), patch: { component: "cta_block" } }), /component can't change/);
+  refused("a block moved to another entry (must be refused by the hook)",
+    await s.send({ t: "flash", table: "blocks", rid: String(heroBlock?.id), patch: { page_id: null, article_id: Number(article?.id) } }), /can't move/);
+  refused("a CTA row inside the Hero block (must be refused by the hook)",
+    await s.send({ t: "flash", table: "cta_blocks", patch: { block_id: heroBlock?.id, heading: "zz-check" } }), /This block holds a Hero, not a CTA/);
+  refused("a second Hero row in the Hero block (must be refused by the hook)",
+    await s.send({ t: "flash", table: "hero_blocks", patch: { block_id: heroBlock?.id, heading: "zz-check" } }), /Hero is already there/);
+  refused("the Hero block deleted before its content (must be refused by the hook)",
+    await s.send({ t: "delete", table: "blocks", rid: String(heroBlock?.id) }), /Remove its hero first/);
+  equal("the refused zone writes changed nothing",
+    byPos(await list("blocks", [["page_id", "eq", hid]])).map((r) => [r.id, r.position, r.component, r.updated_at]),
+    zoneBefore.map((r) => [r.id, r.position, r.component, r.updated_at]));
+  equal("…nor the hero's content", (await list("hero_blocks", [["block_id", "eq", heroBlock?.id]])).map((r) => [r.id, r.heading, r.updated_at]),
+    heroRows.map((r) => [r.id, r.heading, r.updated_at]));
+  const zoneOf = async (type) => (await s.invoke("describe_fields", { type })).result?.fields?.find((f) => f.kind === "dynamic_zone");
+  const pageZone = await zoneOf("page");
+  equal("describe_fields page: the zone and its ten components, in Strapi's order",
+    [pageZone?.entity, pageZone?.column, (pageZone?.components ?? []).map((c) => c.key)],
+    ["blocks", "page_id", ["hero_block", "features_block", "testimonials_block", "how_it_works_block", "brands_block",
+      "pricing_block", "launches_block", "cta_block", "form_section_block", "faq_block"]]);
+  equal("describe_fields article: two components, with readable names",
+    ((await zoneOf("article"))?.components ?? []).map((c) => [c.key, c.label, c.entity]),
+    [["related_articles_block", "Related articles", "related_articles_blocks"], ["cta_block", "CTA", "cta_blocks"]]);
+
+  // A throwaway page: blocks added, filled, reordered across types, one deleted with its tree,
+  // the page duplicated, then both deleted with their zones.
+  const pageStamp = `zz-probe-${Date.now().toString(36)}`;
+  const page = await s.invoke("create_entry", { type: "page", locale: "fr", values: { slug: pageStamp } });
+  ok("create_entry a throwaway French page", page);
+  const tid = Number(page.result?.id);
+  const addBlock = async (component, position) => {
+    const r = await s.send({ t: "flash", table: "blocks", patch: { page_id: tid, component, position } });
+    ok(`add a ${component} block`, r);
+    return r;
+  };
+  await addBlock("hero_block", 1);
+  await addBlock("faq_block", 2);
+  await addBlock("cta_block", 3);
+  let zone = byPos(await list("blocks", [["page_id", "eq", tid]]));
+  equal("the new zone", zone.map((r) => [r.position, r.component]), [[1, "hero_block"], [2, "faq_block"], [3, "cta_block"]]);
+  check("a new block's id is server-minted text", zone.every((r) => /^block:[0-9a-f-]+$/.test(String(r.id))), JSON.stringify(zone.map((r) => r.id)));
+  const [zHero, zFaq, zCta] = zone;
+  ok("fill the hero", await s.send({ t: "flash", table: "hero_blocks", patch: { block_id: zHero.id, heading: `${pageStamp} hero` } }));
+  ok("fill the FAQ", await s.send({ t: "flash", table: "faq_blocks", patch: { block_id: zFaq.id, heading: `${pageStamp} faq` } }));
+  ok("fill the CTA", await s.send({ t: "flash", table: "cta_blocks", patch: { block_id: zCta.id, heading: `${pageStamp} cta` } }));
+  const heroRow = (await list("hero_blocks", [["block_id", "eq", zHero.id]]))[0];
+  ok("a button inside the hero", await s.send({ t: "flash", table: "buttons", patch: { hero_block_id: heroRow?.id, text: `${pageStamp} go`, url: "/go" } }));
+  ok("reorder: the CTA to the top", await s.send({ t: "flash", table: "blocks", rid: String(zCta.id), patch: { position: 1 } }));
+  ok("reorder: the hero second", await s.send({ t: "flash", table: "blocks", rid: String(zHero.id), patch: { position: 2 } }));
+  ok("reorder: the FAQ third", await s.send({ t: "flash", table: "blocks", rid: String(zFaq.id), patch: { position: 3 } }));
+  // Each reread uses a filter of its own (eq, then in, then two values): a filter the connection
+  // has already opened answers from that open list, which may not have the write yet.
+  zone = byPos(await list("blocks", [["page_id", "in", [tid]]]));
+  equal("the new order, across types", zone.map((r) => r.component), ["cta_block", "hero_block", "faq_block"]);
+  const faqRow = (await list("faq_blocks", [["block_id", "eq", zFaq.id]]))[0];
+  ok("delete the FAQ's content first", await s.send({ t: "delete", table: "faq_blocks", rid: String(faqRow?.id) }));
+  ok("then its block", await s.send({ t: "delete", table: "blocks", rid: String(zFaq.id) }));
+  equal("two blocks left", byPos(await list("blocks", [["page_id", "in", [tid, -1]]])).map((r) => r.component), ["cta_block", "hero_block"]);
+  const pageCopy = await s.invoke("clone_entry", { type: "page", document_id: page.result?.document_id ?? "zz", locale: "fr" });
+  ok("duplicate the throwaway page", pageCopy);
+  equal("the copy carries 2 blocks, their 2 contents and the hero's button", pageCopy.result?.components, 5);
+  equal("the copy's zone keeps the order",
+    byPos(await list("blocks", [["page_id", "eq", Number(pageCopy.result?.id)]])).map((r) => r.component), ["cta_block", "hero_block"]);
+  const pageGone = await s.invoke("delete_entries", { type: "page", document_ids: [page.result?.document_id, pageCopy.result?.document_id].filter(Boolean), all_locales: true });
+  ok("delete the throwaway page and its copy", pageGone);
+  equal("both pages and their 10 zone rows are gone", [pageGone.result?.documents, pageGone.result?.components], [2, 10]);
+  equal("no block is left behind",
+    (await list("blocks", [["page_id", "in", [tid, Number(pageCopy.result?.id)]]])).length, 0);
+  equal("no block content or button is left behind",
+    [(await list("hero_blocks", [["block_id", "in", [zHero.id]]])).length, (await list("buttons", [["hero_block_id", "in", [heroRow?.id ?? "zz"]]])).length], [0, 0]);
 
   // The menu's dots: one row per type and locale (en, fr; none for logo and redirection);
   // the seed has one draft article, in English.
