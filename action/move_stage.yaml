@@ -5,7 +5,9 @@
 # then, except on the desktop, the language, "may move out of the current stage" and "may move
 # into the target" (review_stage_role; Super Admin always). Writes entry_review only (the
 # content rows aren't touched, so the entry's status can't change). Moving to the current stage
-# writes nothing. Reviewers run it under the editorial rule's exception; the checks here hold.
+# writes nothing. Reviewers run it under the editorial rule's exception, so the body is the
+# boundary: the language check is per held role and an author's right covers only their own
+# entry (content::may_review_locale), all before any write.
 # Spec: agents/chunks/12-review-workflows/notes/entry-stage-and-assignee.md, stage-permissions.md
 kind: script
 label: Move to stage
@@ -39,9 +41,9 @@ body: |
     return #{ stage_id: target.id, stage_name: target.name };
   }
   if !desktop {
-    let refusal = content::review_refusal(h, session, st, locale, "move");
+    let refusal = content::review_refusal(h, session, st, draft, locale, "move");
     if refusal != () { fail(refusal); }
-    if !content::may_enter_stage(st, session, target.id) { fail(`You may not move entries to "${target.name}"`); }
+    if !content::may_enter_stage(st, content::review_session(session, draft, locale), target.id) { fail(`You may not move entries to "${target.name}"`); }
   }
   let key = content::review_key(t, args.document_id, locale);
   let rec = #{ stage_id: target.id, stage_changed_at: now(), stage_changed_by_id: if desktop { () } else { session.user_id } };

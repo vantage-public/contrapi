@@ -40,7 +40,8 @@ body: |
   if st.workflow == () {
     return #{ has_workflow: false, allowed_stage_ids: [], ready_to_publish: true, may_assign: false };
   }
-  if content::draft_row(table(t), t, args.document_id, locale) == () { fail("This entry no longer exists"); }
+  let draft = content::draft_row(table(t), t, args.document_id, locale);
+  if draft == () { fail("This entry no longer exists"); }
   let allowed = [];
   let hint = ();
   if st.stages.len() < 2 {
@@ -48,14 +49,15 @@ body: |
   } else if desktop {
     for s in st.stages { if !content::same_id(s.id, st.stage.id) { allowed.push(s.id); } }
   } else {
-    hint = content::review_refusal(h, session, st, locale, "move");
+    hint = content::review_refusal(h, session, st, draft, locale, "move");
     if hint == () {
+      let as_entry = content::review_session(session, draft, locale);
       for s in st.stages {
-        if !content::same_id(s.id, st.stage.id) && content::may_enter_stage(st, session, s.id) { allowed.push(s.id); }
+        if !content::same_id(s.id, st.stage.id) && content::may_enter_stage(st, as_entry, s.id) { allowed.push(s.id); }
       }
     }
   }
-  let may_assign = desktop || content::review_refusal(h, session, st, locale, "assign") == ();
+  let may_assign = desktop || content::review_refusal(h, session, st, draft, locale, "assign") == ();
   let row = st.row;
   let assignee_name = ();
   let moved_by = ();

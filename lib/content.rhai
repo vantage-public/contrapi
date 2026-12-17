@@ -1733,21 +1733,45 @@ fn may_enter_stage(state, session, stage_id) {
 fn may_leave_stage(state, session, stage_id) {
     has(session, "super_admin") || any_role(session, stage_roles(state, stage_id, "from"))
 }
-// Languages, as for publishing (Q5): translators only theirs; editors and reviewers within theirs
-// when they have any; authors any (ownership is the rule's); Super Admin any.
-fn may_review_locale(session, locale) {
-    has(session, "super_admin") || has(session, "author")
-      || ((has(session, "editor") || has(session, "reviewer")) && lang_ok(session, locale))
-      || translator_lang(session, locale)
+// Whose entry this is: an author's right covers only the drafts they created.
+fn own_entry(session, draft) {
+    has(session, "author") && draft != () && same_id(draft.created_by_id, session.user_id)
 }
+// The roles of `session` that apply to this entry, each with its own check (Q5, as for
+// publishing): Super Admin always; author only on their own entry, in any language; editor and
+// reviewer within their languages when they have any; translator only in theirs. One role's
+// right never stands in for another's: an author who is also a French reviewer has only
+// "reviewer" on French entries of others and nothing on English ones. `draft`: the live draft
+// row; none means no role applies (fail closed).
+fn review_roles(session, draft, locale) {
+    if draft == () { return []; }
+    let out = [];
+    if has(session, "super_admin") { out.push("super_admin"); }
+    if own_entry(session, draft) { out.push("author"); }
+    if has(session, "editor") && lang_ok(session, locale) { out.push("editor"); }
+    if has(session, "reviewer") && lang_ok(session, locale) { out.push("reviewer"); }
+    if translator_lang(session, locale) { out.push("translator"); }
+    out
+}
+// The session as the stage checks see it on this entry: only the roles that apply. Stage rights
+// add up over those roles (may_enter_stage / may_leave_stage take it in place of `session`).
+fn review_session(session, draft, locale) {
+    #{ roles: review_roles(session, draft, locale), locales: locales_of(session), user_id: session.user_id }
+}
+fn may_review_locale(session, draft, locale) { review_roles(session, draft, locale).len() > 0 }
 
-// Why `session` may not move this entry at all (the language, then leaving the current stage),
-// or (). `verb` "move" words the stage refusal for move_stage, "assign" for assign_entry.
-fn review_refusal(h, session, state, locale, verb) {
-    if !may_review_locale(session, locale) {
+// Why `session` may not move this entry at all (no role applies: the language or ownership, then
+// leaving the current stage with the roles that apply), or (). `draft`: the entry's draft row
+// (read by the caller; the body is the boundary, as move_stage and assign_entry run under the
+// editorial rule's reviewer exception). `verb` "move" words the stage refusal for move_stage,
+// "assign" for assign_entry.
+fn review_refusal(h, session, state, draft, locale, verb) {
+    let as_entry = review_session(session, draft, locale);
+    if as_entry.roles.len() == 0 {
+        if locale == () { return "You may only change the review stage of your own entries"; }
         return `You may not change the review stage of entries in ${locale_name(h, locale)}`;
     }
-    if state.stage != () && !may_leave_stage(state, session, state.stage.id) {
+    if state.stage != () && !may_leave_stage(state, as_entry, state.stage.id) {
         if verb == "assign" { return `You may not change the assignee while the entry is in "${state.stage.name}"`; }
         return `You may not move entries out of "${state.stage.name}"`;
     }

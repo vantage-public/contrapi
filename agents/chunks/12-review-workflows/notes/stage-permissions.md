@@ -66,6 +66,17 @@ editors and reviewers in) is judged per check, not per role: Theo may move his o
 out of To do (author), and nobody's entry into Reviewed. Accepted: the same as Strapi's abilities,
 which add up per permission.
 
+**Fixed 2026-12-17 (security, branch `fix-review-rights`):** the sketch above let the author
+right short-circuit the language check, and since `move_stage` / `assign_entry` lift the
+editorial rule for reviewers, an author who also reviews French could move someone else's
+English entry. Now (lib/content.rhai): `review_roles(session, draft, locale)` keeps only the
+roles that apply to this entry, each with its own check (author only on the caller's own draft,
+`created_by_id`; editor / reviewer `lang_ok`; translator `translator_lang`; Super Admin always);
+`may_review_locale(session, draft, locale)` is "some role applies", and the stage checks
+(`may_leave_stage` / `may_enter_stage`) add up over those roles only (`review_session`).
+`review_refusal(h, session, state, draft, locale, verb)` takes the draft. Theo's example above
+still holds. Scenarios: `author-reviewer-fr-on-others-english`, `author-reviewer-fr-on-own-english`.
+
 ### Checks in `move_stage` (order and messages binding)
 
 1. `!may_review_locale(session, locale)` →

@@ -125,7 +125,10 @@ invariants:
       - { type: action, name: check_delete, when: 'session.roles.contains("author")' }
       # Chunk 12: reviewers change no content but move review stages and assignees; these two
       # actions write only entry_review, after their bodies check the stage roles and the
-      # language (lib/content.rhai may_review_locale, may_leave_stage, may_enter_stage).
+      # language (lib/content.rhai may_review_locale, may_leave_stage, may_enter_stage). The
+      # lifted rule makes the body the boundary: may_review_locale checks each held role's own
+      # language and gives the author right only on the caller's own entry (draft.created_by_id),
+      # so an author who is also a French reviewer can't move someone else's English entry.
       # Spec: agents/chunks/12-review-workflows/notes/entry-stage-and-assignee.md
       - { type: action, name: move_stage, when: 'session.roles.contains("reviewer")' }
       - { type: action, name: assign_entry, when: 'session.roles.contains("reviewer")' }
