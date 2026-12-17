@@ -5,14 +5,17 @@ datasource: contrapi
 title: Page
 columns:
   id: { type: int, flags: [id, auto] }
-  document_id: { type: string, flags: [mandatory], label: Document ID }
+  document_id: { type: string, label: Document ID }
   locale: { type: string }
   slug: { type: string, flags: [title, searchable] }
   published_at: { type: timestamp, label: Published }
   created_at: { type: timestamp, label: Created }
   updated_at: { type: timestamp, label: Updated }
-  created_by_id: { type: string, references: { table: admin_user, kind: has_one, name: created_by }, label: Created by }
-  updated_by_id: { type: string, references: { table: admin_user, kind: has_one, name: updated_by }, label: Updated by }
+  created_by_id: { type: string, references: { table: admin_name, kind: has_one, name: created_by }, label: Created by }
+  updated_by_id: { type: string, references: { table: admin_name, kind: has_one, name: updated_by }, label: Updated by }
+  # Who created and last changed the row, for the edit view's Information box.
+  created_by.name: { type: string, label: Created by name }
+  updated_by.name: { type: string, label: Updated by name }
   # Draft: no published row; Modified: the draft is newer than the published row.
   status:
     type: string
@@ -22,6 +25,12 @@ columns:
     type: string
     label: Available in
     expr: 'table.ref("translations").where(sql::expr("published_at IS NULL")).order_by("locale").join_concat("locale", ",")'
+  # When this entry's published row (same locale) was published, read with the draft row so
+  # the edit view's Information box needs no second query.
+  published_version_at:
+    type: timestamp
+    label: Published version
+    expr: 'table.ref("translations").where(sql::expr("published_at IS NOT NULL AND locale IS NOT DISTINCT FROM \"page\".\"locale\"")).max("published_at")'
   # The row a list shows: the draft row on draft & publish types, every row otherwise.
   is_list_row: { type: bool, label: List row, expr: 'sql::expr("published_at IS NULL")' }
   # Strapi-style search: one `like` over every text column and the document id.
@@ -31,3 +40,13 @@ columns:
     expr: 'sql::concat_ws(" ", [sql::ident("slug"), sql::ident("document_id")])'
 references:
   translations: { table: page, kind: has_many, keys: { document_id: document_id } }
+# Every writer (web saves, actions, the desktop, scripts): ids, stamps and the field rules,
+# in lib/content.rhai (agents/chunks/02-edit-view/notes/save-and-create.md, validation.md).
+hook:
+  normalise: |
+    import "content" as content;
+    content::normalise("page", record, stored, op, session, now())
+  validate: |
+    import "content" as content;
+    let refusal = content::validate("page", table("page"), record, stored, op, session);
+    if refusal != () { throw refusal; }

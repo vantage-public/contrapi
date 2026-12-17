@@ -98,6 +98,24 @@ export function applyFilters(where: Record<string, unknown>, filters: Filter[], 
   return where;
 }
 
+/**
+ * The list's query from its URL parameters (locale, sort, q, filters): the `where` and sort the
+ * server applies. The list and the edit view's next/previous read the same collection.
+ */
+export function listQuery(t: ContentType, params: URLSearchParams) {
+  const locale = params.get("locale") ?? "en";
+  const [sortCol, sortDirRaw] = (params.get("sort") ?? `${t.defaultSort.column}:${t.defaultSort.direction}`).split(":");
+  const sortDir: "asc" | "desc" = sortDirRaw === "desc" ? "desc" : "asc";
+  const q = params.get("q") ?? "";
+  const fields = filterFields(t);
+  const filters = parseFilters(params.get("filters"), fields);
+  const where: Record<string, unknown> = { is_list_row: true };
+  if (t.localized) where.locale = locale;
+  if (q) where.search_text = { like: q };
+  applyFilters(where, filters, fields);
+  return { locale, sortCol, sortDir, q, fields, filters, where };
+}
+
 export function chipText(f: Filter, fields: FilterField[]): string {
   const def = fields.find((x) => x.name === f.field);
   if (!def) return "";

@@ -26,7 +26,7 @@ extracted). Re-check Strapi's own table names against `data.db` once the Docker 
 | # | chunk | status | features | depends on | size (screens / tables / lines) | PR |
 |---|---|---|---|---|---|---|
 | 01 | Content lists (with the content model's 12 types, seed and sign-in) | building | 0/21 | | 2 / 13 / 6,650 | |
-| 02 | Edit view: fields, validation, save | not started | 0/11 | 01 | 2 / 0 / 10,400 | |
+| 02 | Edit view: fields, validation, save | building | 0/20 | 01 | 2 / 0 / 10,400 | |
 | 03 | Relations | not started | 0/7 | 02 | 1 / 8 / 3,000 | |
 | 04 | Components (single, repeatable, nested) | not started | 0/7 | 02 | 0 / 32 / 4,400 | |
 | 05 | Dynamic zones | not started | 0/6 | 04 | 1 / 1 / 1,400 | |

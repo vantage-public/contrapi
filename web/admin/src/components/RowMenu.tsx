@@ -3,13 +3,28 @@ import { Portal } from "@ark-ui/react/portal";
 import { Copy, Ellipsis, ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { localeName, type ContentType } from "../contentTypes";
 
-/** A row's ⋯ menu, Strapi's entries. Edit, Open in new tab and Duplicate arrive with chunk 02. */
+/** A row's ⋯ menu, Strapi's entries: Edit, Open in new tab, Duplicate, Delete. */
 export function RowMenu({
-  t, locale, onDelete,
-}: { t: ContentType; locale: string; onDelete: (allLocales: boolean) => void }) {
+  t, locale, editHref, onEdit, onDuplicate, onDelete,
+}: {
+  t: ContentType;
+  locale: string;
+  editHref: string;
+  onEdit: () => void;
+  onDuplicate: () => void;
+  onDelete: (allLocales: boolean) => void;
+}) {
   const item = "flex cursor-pointer items-center gap-2 px-3 py-1.5 data-[highlighted]:bg-primary-100 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40";
   return (
-    <Menu.Root onSelect={(d) => d.value === "delete-locale" ? onDelete(false) : d.value === "delete-all" && onDelete(true)}>
+    <Menu.Root
+      onSelect={(d) => {
+        if (d.value === "edit") onEdit();
+        else if (d.value === "open") window.open(editHref, "_blank", "noopener");
+        else if (d.value === "duplicate") onDuplicate();
+        else if (d.value === "delete-locale") onDelete(false);
+        else if (d.value === "delete-all") onDelete(true);
+      }}
+    >
       <Menu.Trigger
         aria-label="Row actions"
         onClick={(e) => e.stopPropagation()}
@@ -23,9 +38,9 @@ export function RowMenu({
             onClick={(e) => e.stopPropagation()}
             className="z-50 min-w-56 rounded border border-neutral-150 bg-neutral-0 py-1 shadow-lg outline-none"
           >
-            <Menu.Item value="edit" disabled className={item}><Pencil size={14} /> Edit</Menu.Item>
-            <Menu.Item value="open" disabled className={item}><ExternalLink size={14} /> Open in new tab</Menu.Item>
-            <Menu.Item value="duplicate" disabled className={item}><Copy size={14} /> Duplicate</Menu.Item>
+            <Menu.Item value="edit" className={item}><Pencil size={14} /> Edit</Menu.Item>
+            <Menu.Item value="open" className={item}><ExternalLink size={14} /> Open in new tab</Menu.Item>
+            <Menu.Item value="duplicate" className={item}><Copy size={14} /> Duplicate</Menu.Item>
             <Menu.Separator className="my-1 border-neutral-150" />
             {t.localized ? (
               <>
