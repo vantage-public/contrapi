@@ -1,0 +1,449 @@
+# Relations (chunk 03): connect, disconnect and reorder as record writes, the targets each
+# relation accepts, both sides of a two-sided relation, and what deleting, duplicating and
+# (chunk 06) publishing do to relations.
+# Spec: agents/chunks/03-relations/notes/ (storage.md, relation-field.md, consistency.md).
+#
+# How relations are stored (storage.md):
+# - Every content row has `entry_key` = "<document_id>:<locale or ''>:<draft|published>" and
+#   `draft_key` = "<document_id>:<locale>:draft" (the same on both versions), set by the hooks.
+# - article.categories / category.articles: link table `article_category` (article row id,
+#   category_document_id, category_position, article_position; `category_key` and
+#   `category_list_key` set by its hook).
+# - plan.product and category.product: columns `product_document_id`, `product_position` and the
+#   hook-set `product_key` on plan / category; product.plans and product.categories are their
+#   has_many relations.
+# Saving is a record write (the web's client draft and `$flash()`, or a link row's create /
+# patch / delete); here the same table writes, under a session, so the hooks run as they do live.
+#
+# Fixtures: two-articles (Orbit doc0aaaa… en draft 1 / published 2 / fr draft 3 / published 4,
+# Ann's; Launch doc0bbbb… en 5 / fr 6, drafts, Ed's), admin-users, relations:
+# - categories (no draft & publish): Rockets en 1 / fr 2 (Ed's, product Booster), Tools en 3 /
+#   fr 4 (Ann's), Moon en 5 only (Ed's);
+# - products: Booster en draft 1, en published 2, fr draft 3 (Ann's); Lander en draft 4 (Ed's);
+# - plans: Starter en draft 1 and published 2 (Booster, position 1), Pro en draft 3 (Booster,
+#   position 2), both Ed's; Solo en 4 and fr 5 (Ann's, no product);
+# - links: Orbit en draft → Rockets (1), Tools (2); Orbit en published → Rockets;
+#   Launch en draft → Rockets. Rockets' English article list: Orbit 1, Launch 2.
+fixtures: [two-articles, admin-users, relations]
+vars:
+  orbit_links:     { vista: article_category, where: { article_id: 1 } }
+  launch_links:    { vista: article_category, where: { article_id: 5 } }
+  rockets_en_list: { vista: article_category, where: { category_list_key: "doc0catrockets0000000000:en:draft" } }
+  tools_en_list:   { vista: article_category, where: { category_list_key: "doc0cattools000000000000:en:draft" } }
+  booster_en_plans: { vista: plan, where: { product_key: "doc0prodbooster000000000:en:draft" } }
+  lander_en_plans:  { vista: plan, where: { product_key: "doc0prodlander0000000000:en:draft" } }
+  booster_en_categories: { vista: category, where: { product_key: "doc0prodbooster000000000:en:draft" } }
+  starter_draft: { record: plan, id: 1 }
+  starter_pub:   { record: plan, id: 2 }
+  pro:           { record: plan, id: 3 }
+  solo_en:       { record: plan, id: 4 }
+  rockets_en:    { record: category, id: 1 }
+  tools_en:      { record: category, id: 3 }
+
+scenarios:
+  # ---------------------------------------------------------------- to-many, owning side
+  article-categories:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor adds Tools to Launch's categories; it goes last in both lists
+        do: |
+          table("article").where("id", 5).ref("categories").insert(#{ category_document_id: "doc0cattools000000000000" })
+        vars:
+          launch_tools: { record: article_category, from: result }
+        assert:
+          - launch_links.count() == 2
+          - launch_tools.category_position == 2
+          - launch_tools.article_position == 2
+          - launch_tools.category_key == "doc0cattools000000000000:en:published"
+          - launch_tools.category_list_key == "doc0cattools000000000000:en:draft"
+          - tools_en_list.count() == 2
+          # connecting writes the link only: neither entry's row changes
+          - tools_en.updated_at == date("2026-01-02T09:00:00Z")
+          - table("article").get(5).updated_at == date("2026-01-03T09:00:00Z")
+        what_if:
+          - connect-not-a-category
+          - connect-no-locale-version
+          - connect-twice
+          - connect-published-version
+          - connect-unknown-article
+          - connect-change-ends
+      - step: The editor drags Tools above Rockets in Launch's list; the moved items get new positions
+        do: |
+          table("article_category").patch(launch_tools.id, #{ category_position: 1 });
+          table("article_category").patch("lnk_t_04", #{ category_position: 2 });
+        assert:
+          - launch_tools.category_position == 1
+          - table("article_category").get("lnk_t_04").category_position == 2
+          # Rockets' own article order is a separate list and stays as it was
+          - table("article_category").get("lnk_t_04").article_position == 2
+      - step: The editor removes Rockets from Launch; Rockets stays, and Orbit keeps it
+        do: |
+          table("article_category").delete("lnk_t_04")
+        assert:
+          - launch_links.count() == 1
+          - rockets_en_list.count() == 1
+          - table("category").where("document_id", "doc0catrockets0000000000").count() == 2
+        what_if: [disconnect-published-version]
+
+  connect-not-a-category:
+    steps:
+      - step: A product's document id is refused where a category is expected
+        do: |
+          table("article").where("id", 5).ref("categories").insert(#{ category_document_id: "doc0prodbooster000000000" })
+        fails: "The chosen entry isn't a category"
+
+  connect-no-locale-version:
+    steps:
+      - step: The French Launch can't take Moon, which exists only in English
+        do: |
+          table("article").where("id", 6).ref("categories").insert(#{ category_document_id: "doc0catmoon0000000000000" })
+        fails: "The chosen category has no French version"
+
+  connect-twice:
+    steps:
+      - step: Adding Rockets to Launch again is refused (one link per pair)
+        do: |
+          table("article").where("id", 5).ref("categories").insert(#{ category_document_id: "doc0catrockets0000000000" })
+        fails: "This category is already connected"
+
+  connect-published-version:
+    steps:
+      - step: The published Orbit's categories can't be changed; only publishing changes them
+        do: |
+          table("article").where("id", 2).ref("categories").insert(#{ category_document_id: "doc0cattools000000000000" })
+        fails: "The published version can't be edited"
+
+  connect-unknown-article:
+    steps:
+      - step: A link to an article row that no longer exists is refused
+        do: |
+          table("article_category").insert(#{ article_id: 99, category_document_id: "doc0cattools000000000000" })
+        fails: "The entry no longer exists"
+
+  connect-change-ends:
+    steps:
+      - step: A link can't be pointed at another category; remove it and add another
+        do: |
+          table("article_category").patch("lnk_t_04", #{ category_document_id: "doc0cattools000000000000" })
+        fails: "A connection's entries can't change"
+
+  disconnect-published-version:
+    steps:
+      - step: Removing Rockets from the published Orbit is refused
+        do: |
+          table("article_category").delete("lnk_t_03")
+        fails: "The published version can't be edited"
+
+  # ---------------------------------------------------------------- to-many, the other side
+  category-articles:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: From Tools' edit view the editor adds Launch to Tools' articles (the same link row, written from the other side)
+        do: |
+          table("article_category").insert(#{ article_id: 5, category_document_id: "doc0cattools000000000000" })
+        vars:
+          tools_launch: { record: article_category, from: result }
+        assert:
+          - tools_en_list.count() == 2
+          - tools_launch.article_position == 2
+          - tools_launch.category_position == 2
+          - launch_links.count() == 2
+      - step: The editor moves Launch above Orbit in Tools' list; Launch's own category order is untouched
+        do: |
+          table("article_category").patch(tools_launch.id, #{ article_position: 1 });
+          table("article_category").patch("lnk_t_02", #{ article_position: 2 });
+        assert:
+          - tools_launch.article_position == 1
+          - table("article_category").get("lnk_t_02").article_position == 2
+          - tools_launch.category_position == 2
+
+  # Authors change only their own entries. A link belongs to both of its entries: the owner of
+  # either side may connect, disconnect and reorder it (Q1 in questions.md).
+  author-links:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ann adds Moon to her own Orbit
+        do: |
+          table("article").where("id", 1).ref("categories").insert(#{ category_document_id: "doc0catmoon0000000000000" })
+        assert:
+          - orbit_links.count() == 3
+        what_if: [author-links-neither]
+      - step: Ann, who owns Tools, adds Ed's Launch to Tools from Tools' side
+        do: |
+          table("article_category").insert(#{ article_id: 5, category_document_id: "doc0cattools000000000000" })
+        assert:
+          - tools_en_list.count() == 2
+      - step: Ann can't remove Rockets (Ed's) from Launch (Ed's)
+        do: |
+          table("article_category").delete("lnk_t_04")
+        fails: "You may only change your own entries"
+
+  author-links-neither:
+    steps:
+      - step: Ann can't add Moon (Ed's) to Launch (Ed's)
+        do: |
+          table("article").where("id", 5).ref("categories").insert(#{ category_document_id: "doc0catmoon0000000000000" })
+        fails: "You may only change your own entries"
+
+  # ---------------------------------------------------------------- to-one
+  plan-product:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ann sets her Solo plan's product to Booster; Solo joins the end of Booster's plans
+        do: |
+          table("plan").patch(4, #{ product_document_id: "doc0prodbooster000000000" })
+        assert:
+          - solo_en.product_key == "doc0prodbooster000000000:en:draft"
+          - solo_en.product_position == 3
+          - booster_en_plans.count() == 3
+          # the plan's own relation is part of the plan: it is a change of the plan
+          - solo_en.updated_at == date("2026-02-01T10:00:00Z")
+          - solo_en.updated_by_id == "usr_author0001"
+        what_if:
+          - plan-product-not-a-product
+          - plan-product-no-locale-version
+          - plan-product-others-plan
+      - step: Ann moves Solo to Ed's Lander (her plan, his product; the product isn't written)
+        clock: +1m
+        do: |
+          table("plan").patch(4, #{ product_document_id: "doc0prodlander0000000000" })
+        assert:
+          - booster_en_plans.count() == 2
+          - lander_en_plans.count() == 1
+          - solo_en.product_position == 1
+          - table("product").get(4).updated_at == date("2026-01-02T09:00:00Z")
+      - step: Ann clears Solo's product
+        clock: +1m
+        do: |
+          table("plan").patch(4, #{ product_document_id: () })
+        assert:
+          - solo_en.product_key == ()
+          - solo_en.product_position == ()
+          - lander_en_plans.count() == 0
+
+  plan-product-not-a-product:
+    steps:
+      - step: A category's document id is refused where a product is expected
+        do: |
+          table("plan").patch(4, #{ product_document_id: "doc0catrockets0000000000" })
+        fails: "The chosen entry isn't a product"
+
+  plan-product-no-locale-version:
+    steps:
+      - step: The French Solo can't point at Lander, which exists only in English
+        do: |
+          table("plan").patch(5, #{ product_document_id: "doc0prodlander0000000000" })
+        fails: "The chosen product has no French version"
+
+  plan-product-others-plan:
+    steps:
+      - step: Ann can't move Ed's Pro plan to another product
+        do: |
+          table("plan").patch(3, #{ product_document_id: "doc0prodlander0000000000" })
+        fails: "You may only change your own entries"
+
+  # product.plans seen from the product: the order is the product's, the plans are their owners'.
+  product-plans:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ann, who owns Booster, drags Pro above Starter; only positions change and the plans aren't marked as edited
+        do: |
+          table("plan").patch(3, #{ product_position: 1 });
+          table("plan").patch(1, #{ product_position: 2 });
+        assert:
+          - pro.product_position == 1
+          - starter_draft.product_position == 2
+          - pro.updated_at == date("2026-01-02T09:00:00Z")
+          - starter_draft.updated_at == date("2026-01-02T09:00:00Z")
+          - starter_pub.product_position == 1
+        what_if: [reorder-not-list-owner]
+      - step: Ann can't take Ed's Pro off Booster (the plan is Ed's; Q1)
+        do: |
+          table("plan").patch(3, #{ product_document_id: () })
+        fails: "You may only change your own entries"
+
+  reorder-not-list-owner:
+    steps:
+      - step: Another author, who owns neither Booster nor its plans, can't reorder Booster's plans
+        as: { app: admin, user_id: usr_author0002, user_name: Al Author, role: author }
+        do: |
+          table("plan").patch(3, #{ product_position: 1 })
+        fails: "You may only change your own entries"
+
+  # ---------------------------------------------------------------- both sides agree
+  two-sided:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor gives Tools the product Booster; each side reads the other in the same locale and version
+        do: |
+          table("category").patch(3, #{ product_document_id: "doc0prodbooster000000000" })
+        assert:
+          - tools_en.product_key == "doc0prodbooster000000000:en:draft"
+          - tools_en.product_position == 2
+          - booster_en_categories.count() == 2
+          # the category points at Booster's draft (a category has no versions of its own)
+          - table("category").where("id", 3).ref("product").list()[0].id == 1
+          # both versions of Booster list the same categories, as Strapi links both
+          - table("product").where("id", 1).ref("categories").count() == 2
+          - table("product").where("id", 2).ref("categories").count() == 2
+          # the French Tools keeps no product: relations are per locale
+          - table("category").get(4).product_document_id == ()
+          # plans: each version of Booster lists the plans of the same version
+          - table("product").where("id", 1).ref("plans").count() == 2
+          - table("product").where("id", 2).ref("plans").count() == 1
+          - table("plan").where("id", 2).ref("product").list()[0].id == 2
+          # articles: Rockets lists the article drafts that link to it; Orbit's published link isn't counted
+          - table("category").where("id", 1).ref("articles").count() == 2
+          - table("article").where("id", 1).ref("categories").count() == 2
+
+  # ---------------------------------------------------------------- delete keeps both sides clean
+  delete-cleans-relations:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor deletes Tools in English; Orbit loses the link, the French Tools stays
+        do:
+          action: delete_entries
+          args: { type: category, document_ids: [doc0cattools000000000000], locale: en }
+        assert:
+          - orbit_links.count() == 1
+          - tools_en_list.count() == 0
+          - table("category").where("document_id", "doc0cattools000000000000").count() == 1
+      - step: The editor deletes Booster in English; the drafts and categories pointing at it lose their product
+        do:
+          action: delete_entries
+          args: { type: product, document_ids: [doc0prodbooster000000000], locale: en }
+        assert:
+          - starter_draft.product_document_id == ()
+          - pro.product_document_id == ()
+          - rockets_en.product_document_id == ()
+          # the published Starter can't be edited; its pointer reads nothing until it is published again
+          - table("plan").where("id", 2).ref("product").count() == 0
+          # the French Booster is untouched
+          - table("product").where("document_id", "doc0prodbooster000000000").count() == 1
+        what_if: [author-deletes-own-product]
+      - step: The editor deletes Launch in English; its links go with it
+        do:
+          action: delete_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], locale: en }
+        assert:
+          - launch_links.count() == 0
+          - rockets_en_list.count() == 1
+
+  author-deletes-own-product:
+    steps:
+      - step: Ann deletes her Booster in English; Ed's plans that pointed at it are cleared too
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, role: author }
+        do:
+          action: delete_entries
+          args: { type: product, document_ids: [doc0prodbooster000000000], locale: en }
+        assert:
+          - starter_draft.product_document_id == ()
+          - pro.product_document_id == ()
+
+  # ---------------------------------------------------------------- duplicate
+  clone-relations:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Duplicating Launch copies its categories, in order; the copy goes last in each category's list
+        do:
+          action: clone_entry
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en }
+        assert:
+          - table("article_category").where("article_id", result.id).count() == 1
+          - table("article_category").where("article_id", result.id).list()[0].category_document_id == "doc0catrockets0000000000"
+          - table("article_category").where("article_id", result.id).list()[0].category_position == 1
+          - table("article_category").where("article_id", result.id).list()[0].article_position == 3
+          - rockets_en_list.count() == 3
+      - step: Duplicating the plan Pro keeps its product; the copy goes last in Booster's plans
+        do:
+          action: clone_entry
+          args: { type: plan, document_id: doc0planpro0000000000000, locale: en }
+        assert:
+          - table("plan").get(result.id).product_document_id == "doc0prodbooster000000000"
+          - table("plan").get(result.id).product_position == 3
+          - booster_en_plans.count() == 3
+      - step: Duplicating Booster takes neither its plans nor its categories (they would leave Booster)
+        do:
+          action: clone_entry
+          args: { type: product, document_id: doc0prodbooster000000000, locale: en }
+        assert:
+          - booster_en_plans.count() == 3
+          - booster_en_categories.count() == 1
+          - table("plan").where("product_document_id", result.document_id).count() == 0
+          - table("category").where("product_document_id", result.document_id).count() == 0
+      - step: Duplicating Rockets copies its product and its articles; the copy goes last in each article's list
+        do:
+          action: clone_entry
+          args: { type: category, document_id: doc0catrockets0000000000, locale: en }
+        assert:
+          - table("category").get(result.id).product_document_id == "doc0prodbooster000000000"
+          - table("category").get(result.id).product_position == 2
+          # the drafts that list Rockets: Orbit, Launch and Launch's copy (the published Orbit's link isn't copied)
+          - table("article_category").where("category_document_id", result.document_id).count() == 3
+          - orbit_links.count() == 3
+          - table("article_category").where("article_id", 1).where("category_document_id", result.document_id).list()[0].category_position == 3
+
+  # ---------------------------------------------------------------- what publishing must carry (chunk 06)
+  publish-carries-relations:
+    skip: "chunk 06 builds publish_entry; remove this skip there"
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, role: editor }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Publishing Launch in English gives its published version the draft's categories, in order
+        do:
+          action: publish_entry
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en }
+        assert:
+          - table("article").where("document_id", "doc0bbbbbbbbbbbbbbbbbbbbb").where("locale", "en").count() == 2
+          - table("article_category").where("category_list_key", "doc0catrockets0000000000:en:published").count() == 2
+          # the drafts' lists are unchanged
+          - rockets_en_list.count() == 2
+        what_if: [modified-by-relations, publish-warns-draft-relations]
+      - step: After removing Tools from Orbit's draft, republishing Orbit drops Tools from its published version
+        do: |
+          table("article_category").delete("lnk_t_02");
+          actions.publish_entry(#{ type: "article", document_id: "doc0aaaaaaaaaaaaaaaaaaaaa", locale: "en" })
+        assert:
+          - table("article_category").where("article_id", 2).count() == 1
+          # the published row keeps its id: nothing else had to be re-linked
+          - table("article").get(2).published_at == date("2026-02-01T10:00:00Z")
+      - step: Starter, moved to Lander and published, shows no product until Lander is published
+        do: |
+          table("plan").patch(1, #{ product_document_id: "doc0prodlander0000000000" });
+          actions.publish_entry(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        assert:
+          - starter_pub.product_key == "doc0prodlander0000000000:en:published"
+          - table("plan").where("id", 2).ref("product").count() == 0
+      - step: Publishing Lander makes it the published Starter's product, without publishing Starter again
+        do:
+          action: publish_entry
+          args: { type: product, document_id: doc0prodlander0000000000, locale: en }
+        assert:
+          - table("plan").where("id", 2).ref("product").list()[0].document_id == "doc0prodlander0000000000"
+
+  modified-by-relations:
+    skip: "chunk 06: the Draft / Modified / Published status is an expr column, not computed in scenario tests; check it live"
+    steps:
+      - step: Adding Moon to the published Orbit's draft makes Orbit Modified, though no field changed
+        do: |
+          table("article").where("id", 1).ref("categories").insert(#{ category_document_id: "doc0catmoon0000000000000" })
+        assert:
+          - table("article").get(1).status == "modified"
+
+  publish-warns-draft-relations:
+    skip: "chunk 06 decides the warning's shape"
+    steps:
+      - step: Publishing Pro while its product Booster has changes not yet published answers with a warning to confirm
+        do:
+          action: publish_entry
+          args: { type: plan, document_id: doc0planpro0000000000000, locale: en }
+        assert:
+          - result.warnings.len() == 1

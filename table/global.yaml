@@ -43,6 +43,10 @@ columns:
     expr: 'sql::concat_ws(" ", [sql::ident("admin_title"), sql::ident("add_to_cart"), sql::ident("your_cart"), sql::ident("buy_now"), sql::ident("document_id")])'
 references:
   translations: { table: global, kind: has_many, keys: { document_id: document_id } }
+  # Component fields (chunk 04): the component rows whose parent column is this row's id.
+  navbar: { table: navbar, kind: has_many, foreign_key: global_id }
+  footer: { table: footer, kind: has_many, foreign_key: global_id }
+  seo: { table: seo, kind: has_many, foreign_key: global_id }
 # Every writer (web saves, actions, the desktop, scripts): ids, stamps and the field rules,
 # in lib/content.rhai (agents/chunks/02-edit-view/notes/save-and-create.md, validation.md).
 hook:

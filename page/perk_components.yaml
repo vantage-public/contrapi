@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every `perk` component row, whichever entry it belongs to (chunk 04). The
+# parent column is a dropdown in Details; the hooks refuse a row that moves or has no parent.
+title: Perks
+body:
+  - kind: binder
+    name: perks
+    observe: perk
+    params:
+      search: true
+      columns: [text, position, plan_perks_id, plan_additional_perks_id, product_id, updated_at]
+      default_sort: { column: text, direction: asc }

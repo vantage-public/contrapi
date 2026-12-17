@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A call-to-action button (Strapi shared.button): a plan's CTA here; hero and CTA blocks in chunk 05.
+# A row belongs to exactly one parent: one column per place, exactly one set (hook).
+# Spec: agents/chunks/04-components/notes/storage.md
+datasource: contrapi
+title: Button
+columns:
+  id: { type: string, flags: [id, auto] }
+  plan_id: { type: int, label: Plan (CTA), references: { table: plan, kind: has_one, name: plan } }
+  position: { type: int, label: Position }
+  text: { type: string, flags: [title, searchable], label: Text }
+  url: { type: string, flags: [searchable], label: URL }
+  target: { type: string, enum: [_blank, _self, _parent, _top], label: Target }
+  variant: { type: string, enum: [simple, outline, primary, muted], label: Variant }
+  updated_at: { type: timestamp, label: Updated }
+# Every writer (web saves, actions, the desktop, scripts) passes these rules, in
+# lib/content.rhai (agents/chunks/04-components/notes/storage.md, "Hooks").
+hook:
+  normalise: |
+    import "content" as content;
+    content::component_normalise("button", record, stored, op, now())
+  before_insert: |
+    import "content" as content;
+    content::with_position("button", table("button"), record)
+  before_patch: |
+    import "content" as content;
+    let refusal = content::component_moved("button", patch, stored);
+    if refusal != () { throw refusal; }
+    patch
+  validate: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_validate("button", h, record, stored, op, session);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_delete_refusal("button", h, id, row, session);
+    if refusal != () { throw refusal; }

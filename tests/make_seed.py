@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Write tests/seed.sql (Postgres) from agents/chunks/01-content-lists/seed/*.json.
+"""Write tests/seed.sql (Postgres) from the chunk seed JSON: content rows from
+agents/chunks/01-content-lists/seed/*.json, component rows from agents/chunks/04-components/seed/.
 
 Run from anywhere: python3 -I tests/make_seed.py
 The seed replaces every row (admin people included, so their passwords must be set again).
@@ -9,12 +10,29 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SEED = ROOT / "agents" / "chunks" / "01-content-lists" / "seed"
+SEED_04 = ROOT / "agents" / "chunks" / "04-components" / "seed"
 OUT = ROOT / "tests" / "seed.sql"
 
 ORDER = [
     "article", "blog_page", "category", "faq", "global", "logo",
     "page", "plan", "product_page", "product", "redirection", "testimonial",
 ]
+
+# Chunk 04's component tables, parents before children, with the parent columns 04 builds.
+# Only rows with one of these set are loaded (the dynamic-zone places are chunk 05's), and only
+# the columns 04 declares.
+COMPONENTS = {
+    "seo": (["article_id", "blog_page_id", "global_id", "page_id", "product_page_id"],
+            ["meta_title", "meta_description", "keywords", "meta_robots", "structured_data",
+             "meta_viewport", "canonical_url"]),
+    "navbar": (["global_id"], []),
+    "footer": (["global_id"], ["description", "copyright", "designed_developed_by", "built_with"]),
+    "link": (["navbar_left_navbar_items_id", "navbar_right_navbar_items_id", "footer_internal_links_id",
+              "footer_policy_links_id", "footer_social_media_links_id"], ["text", "url", "target"]),
+    "button": (["plan_id"], ["text", "url", "target", "variant"]),
+    "perk": (["plan_perks_id", "plan_additional_perks_id", "product_id"], ["text"]),
+    "person": (["testimonial_id"], ["firstname", "lastname", "job"]),
+}
 
 
 def lit(v):
@@ -32,6 +50,7 @@ lines = [
     "-- Replaces every row. Never load it over real data.",
     "BEGIN;",
     "DELETE FROM admin_session;",
+    *[f"DELETE FROM {t};" for t in reversed(list(COMPONENTS))],
     *[f"DELETE FROM {t};" for t in ORDER],
     "DELETE FROM admin_user;",
     "-- Admin people. Passwords are set from the desktop (Admin users > Set password).",
@@ -44,6 +63,14 @@ for table in ORDER:
     rows = json.loads((SEED / f"{table}.json").read_text())
     cols = list(rows[0].keys())
     lines.append(f"-- {table}: {len(rows)} rows")
+    for r in rows:
+        vals = ", ".join(lit(r.get(c)) for c in cols)
+        lines.append(f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({vals});")
+for table, (parents, fields) in COMPONENTS.items():
+    rows = [r for r in json.loads((SEED_04 / f"{table}.json").read_text())
+            if any(r.get(c) is not None for c in parents)]
+    cols = ["id", *parents, "position", *fields]
+    lines.append(f"-- {table}: {len(rows)} rows (chunk 04 places)")
     for r in rows:
         vals = ", ".join(lit(r.get(c)) for c in cols)
         lines.append(f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({vals});")

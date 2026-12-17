@@ -11,7 +11,9 @@ import { DeleteDialog, type DeleteRequest } from "../components/DeleteDialog";
 import { showToast } from "../components/Toaster";
 import { LocalePicker, StatusBadge } from "../components/ui";
 import { FieldFor, FormGrid, VALIDATION_TOAST, fieldErrorsOf, refusalText } from "../components/edit/form";
-import { useEditShortcuts, useFieldRules, useUnsavedGuard } from "../components/edit/hooks";
+import { cachedRules, useEditShortcuts, useFieldRules, useUnsavedGuard } from "../components/edit/hooks";
+import { ComponentDraft, ROOT, isComponentRule, type RowModel, type Writer } from "../components/edit/componentDraft";
+import { ComponentArea, ComponentsProvider, useDraftVersion } from "../components/edit/components";
 import {
   ChangedElsewhereBanner, ClashNotice, EntryNavigator, EntryPanel, InformationPanel, ShortcutsSheet, UnsavedDialog,
   type ElsewhereState,
@@ -28,6 +30,25 @@ type NavState = { renamed?: Record<string, string>; from?: Record<string, string
 
 const editableNames = (t: ContentType) => t.edit.flat().filter((c) => !("placeholder" in c)).map((c) => c.name);
 const same = (a: unknown, b: unknown) => (a ?? null) === (b ?? null);
+
+/** Component rows are saved as record writes through the API (chunk 04, web-form.md "Save"). */
+function apiWriter(db: ReturnType<typeof useDb>): Writer {
+  return {
+    create: (entity, values) => entityOf(db, entity).create(values),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    patch: (model, fields) => (model as any).patch(fields),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    remove: (model) => (model as any).delete(),
+    children: async (entity, column, parentId) => {
+      const c = await entityOf(db, entity).where({ [column]: parentId }).load();
+      return [...c.elements] as RowModel[];
+    },
+  };
+}
+
+/** The toast for a save whose component writes were partly refused. */
+const componentToast = (out: { fieldErrors: boolean; message: string | null }) =>
+  out.fieldErrors ? VALIDATION_TOAST : refusalText(out.message ?? "Some components weren't saved");
 
 /** `/content-manager/collection-types/:type/:documentId` and `/single-types/:type`. */
 export function EditView() {
@@ -117,6 +138,9 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
   const { rules, error: rulesError } = useFieldRules(t.key);
   const names = editableNames(t);
   const documentId = String(model.document_id ?? "");
+  // The component rows' form state (chunk 04): edited beside the entry's draft, saved after it.
+  const draft = useMemo(() => new ComponentDraft(cachedRules), []);
+  useDraftVersion(draft);
   const nav = (location.state ?? null) as NavState;
 
   const snap = () => ({ updated_at: model.updated_at, values: Object.fromEntries(names.map((n) => [n, model[n] ?? null])) });
@@ -143,7 +167,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
   const val = (n: string) => (deleted ? frozen.current[n] : servo[n]);
   const row = (n: string) => (deleted ? frozen.current[n] : model[n]);
 
-  const dirty = Boolean(servo.$isDirty) && !deleted;
+  const dirty = (Boolean(servo.$isDirty) || draft.isDirty) && !deleted;
   const { blocker, allowNext } = useUnsavedGuard(dirty);
   const who = String(model["updated_by.name"] ?? "") || "Someone";
 
@@ -169,21 +193,36 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
   else if (external && dirty) banner = { kind: "merged", who, clashes: clashes.map((n) => rules?.find((r) => r.name === n)?.label ?? n) };
   else if (quiet) banner = { kind: "quiet", who: quiet };
 
+  // Save: the entry's own fields (one write of its changed fields), then the component rows
+  // (inserts, patches, deletes; componentDraft.ts). What the hooks would refuse inside a
+  // component is checked first, so nothing is written while one is invalid.
   async function save() {
-    if (deleted || saving.current || !servo.$isDirty) return;
+    const entryDirty = Boolean(servo.$isDirty);
+    const compDirty = draft.isDirty;
+    if (deleted || saving.current || (!entryDirty && !compDirty)) return;
+    if (compDirty && draft.check(t.draftAndPublish) > 0) { showToast(VALIDATION_TOAST, "error"); return; }
     saving.current = true;
     setBusy(true);
-    const res = await servo.$flash();
-    saving.current = false;
-    setBusy(false);
-    if (res.ok) {
-      setBase(snap());
-      setErrors({});
+    try {
+      if (entryDirty) {
+        const res = await servo.$flash();
+        if (!res.ok) {
+          const fe = fieldErrorsOf(res.error, rules);
+          setErrors(fe);
+          showToast(Object.keys(fe).length ? VALIDATION_TOAST : refusalText(res.error.message), "error");
+          return;
+        }
+        setBase(snap());
+        setErrors({});
+      }
+      if (compDirty) {
+        const out = await draft.save(String(model.id), apiWriter(db));
+        if (!out.ok) { showToast(componentToast(out), "error"); return; }
+      }
       showToast("Saved document");
-    } else {
-      const fe = fieldErrorsOf(res.error, rules);
-      setErrors(fe);
-      showToast(Object.keys(fe).length ? VALIDATION_TOAST : refusalText(res.error.message), "error");
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
   }
 
@@ -217,6 +256,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
   const publishedAt = (row(t.draftAndPublish ? "published_version_at" : "published_at") as string | null) ?? null;
 
   const renderField = (rule: FieldRule) => {
+    if (isComponentRule(rule)) return <ComponentArea rule={rule} parentKey={ROOT} parentId={String(model.id)} />;
     const theirs = theirFields.includes(rule.name) && clashes.includes(rule.name);
     const renamedTo = nav?.renamed?.[rule.name];
     const notice = (
@@ -314,7 +354,11 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
           />
         </div>
         <div className="min-w-0 rounded-md bg-neutral-0 p-6 shadow-sm">
-          {rules ? <FormGrid t={t} rules={rules} render={renderField} /> : <EditSkeleton />}
+          {rules ? (
+            <ComponentsProvider draft={draft} readOnly={deleted}>
+              <FormGrid t={t} rules={rules} render={renderField} />
+            </ComponentsProvider>
+          ) : <EditSkeleton />}
         </div>
       </div>
 
@@ -323,6 +367,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale }: { t: ContentType
         onCancel={() => { if (blocker.state === "blocked") blocker.reset(); setConfirmLeave(null); }}
         onConfirm={() => {
           servo.$revert();
+          draft.revert();
           if (blocker.state === "blocked") blocker.proceed();
           const go = confirmLeave;
           setConfirmLeave(null);
@@ -438,6 +483,9 @@ const CreateScreen = observer(({ t, locale }: { t: ContentType; locale: string }
   const [busy, setBusy] = useState(false);
   const [help, setHelp] = useState(false);
   const done = useRef(false);
+  // Components added before the first save are written once the entry exists (its id).
+  const draft = useMemo(() => new ComponentDraft(cachedRules), []);
+  useDraftVersion(draft);
 
   const generate = async (rule: FieldRule, from: Record<string, unknown>) => {
     const o = await db.run.generate_uid.start({
@@ -487,25 +535,29 @@ const CreateScreen = observer(({ t, locale }: { t: ContentType; locale: string }
   unlinkedRef.current = unlinked;
 
   const dirty = !done.current && initial !== null &&
-    Object.keys({ ...initial, ...values }).some((k) => !same(values[k], initial[k]));
+    (draft.isDirty || Object.keys({ ...initial, ...values }).some((k) => !same(values[k], initial[k])));
   const { blocker, allowNext } = useUnsavedGuard(dirty);
 
   async function save() {
     if (busy || !rules) return;
+    if (draft.isDirty && draft.check(t.draftAndPublish) > 0) { showToast(VALIDATION_TOAST, "error"); return; }
     setBusy(true);
     const send = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null && v !== undefined && v !== ""));
     const outcome = await db.run.create_entry.start({ type: t.key, values: send, ...(t.localized ? { locale } : {}) }).done;
-    setBusy(false);
     if (!outcome.ok) {
+      setBusy(false);
       const fe = fieldErrorsOf(outcome.error, rules);
       setErrors(fe);
       showToast(Object.keys(fe).length ? VALIDATION_TOAST : refusalText(outcome.error.message), "error");
       return;
     }
+    const r = outcome.value as { document_id: string; id: number };
+    const comps = draft.isDirty ? await draft.save(String(r.id), apiWriter(db)) : null;
+    setBusy(false);
     done.current = true;
     allowNext();
-    showToast("Created document");
-    const r = outcome.value as { document_id: string };
+    if (comps && !comps.ok) showToast(`Created document; a component wasn't saved: ${componentToast(comps)}`, "error");
+    else showToast("Created document");
     // A single type's screen turns into the edit form by itself once the row arrives.
     if (t.kind === "collection") navigate(editPath(t, r.document_id, locale, list ?? undefined), { replace: true });
   }
@@ -517,7 +569,9 @@ const CreateScreen = observer(({ t, locale }: { t: ContentType; locale: string }
     if (errors[name]) setErrors((e) => { const { [name]: _, ...rest } = e; return rest; });
   };
 
-  const renderField = (rule: FieldRule) => (
+  const renderField = (rule: FieldRule) => isComponentRule(rule) ? (
+    <ComponentArea rule={rule} parentKey={ROOT} parentId={null} />
+  ) : (
     <FieldFor
       rule={rule}
       value={values[rule.name] ?? null}
@@ -569,7 +623,11 @@ const CreateScreen = observer(({ t, locale }: { t: ContentType; locale: string }
           <EntryPanel draftAndPublish={t.draftAndPublish} canSave={initial !== null} saving={busy} onSave={save} />
         </div>
         <div className="min-w-0 rounded-md bg-neutral-0 p-6 shadow-sm">
-          {rules ? <FormGrid t={t} rules={rules} render={renderField} /> : <EditSkeleton />}
+          {rules ? (
+            <ComponentsProvider draft={draft}>
+              <FormGrid t={t} rules={rules} render={renderField} />
+            </ComponentsProvider>
+          ) : <EditSkeleton />}
         </div>
       </div>
       <UnsavedDialog

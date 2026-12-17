@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A link in a navbar or footer list (Strapi shared.link).
+# A row belongs to exactly one parent: one column per place, exactly one set (hook).
+# Spec: agents/chunks/04-components/notes/storage.md
+datasource: contrapi
+title: Link
+columns:
+  id: { type: string, flags: [id, auto] }
+  navbar_left_navbar_items_id: { type: string, label: Navbar (left items), references: { table: navbar, kind: has_one, name: navbar_left_navbar_items } }
+  navbar_right_navbar_items_id: { type: string, label: Navbar (right items), references: { table: navbar, kind: has_one, name: navbar_right_navbar_items } }
+  footer_internal_links_id: { type: string, label: Footer (internal links), references: { table: footer, kind: has_one, name: footer_internal_links } }
+  footer_policy_links_id: { type: string, label: Footer (policy links), references: { table: footer, kind: has_one, name: footer_policy_links } }
+  footer_social_media_links_id: { type: string, label: Footer (social media links), references: { table: footer, kind: has_one, name: footer_social_media_links } }
+  position: { type: int, label: Position }
+  text: { type: string, flags: [title, searchable], label: Text }
+  url: { type: string, flags: [searchable], label: URL }
+  target: { type: string, enum: [_blank, _self, _parent, _top], label: Target }
+  updated_at: { type: timestamp, label: Updated }
+# Every writer (web saves, actions, the desktop, scripts) passes these rules, in
+# lib/content.rhai (agents/chunks/04-components/notes/storage.md, "Hooks").
+hook:
+  normalise: |
+    import "content" as content;
+    content::component_normalise("link", record, stored, op, now())
+  before_insert: |
+    import "content" as content;
+    content::with_position("link", table("link"), record)
+  before_patch: |
+    import "content" as content;
+    let refusal = content::component_moved("link", patch, stored);
+    if refusal != () { throw refusal; }
+    patch
+  validate: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_validate("link", h, record, stored, op, session);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_delete_refusal("link", h, id, row, session);
+    if refusal != () { throw refusal; }

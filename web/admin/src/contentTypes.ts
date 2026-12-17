@@ -54,7 +54,7 @@ const EDIT: Record<string, LayoutCell[][]> = {
   logo: [[media("image", "Image"), f("company")]],
   page: [[f("slug")], [zone], [comp("seo", "SEO")]],
   plan: [[f("name"), f("price", 4)], [comp("perks", "Perks")], [rel("product", "Product"), f("sub_text")],
-    [f("featured", 4)], [comp("CTA", "CTA")], [comp("additional_perks", "Additional perks")]],
+    [f("featured", 4)], [comp("cta", "CTA")], [comp("additional_perks", "Additional perks")]],
   product_page: [[f("heading"), f("sub_heading")], [zone], [f("featured_heading"), f("featured_sub_heading")],
     [f("popular_heading"), f("popular_sub_heading")], [comp("seo", "SEO")]],
   product: [[f("name"), f("slug")], [f("description"), f("price", 4)], [comp("perks", "Perks")],

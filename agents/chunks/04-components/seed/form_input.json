@@ -1,0 +1,162 @@
+[
+ {
+  "id": "form_input:0000000000000001",
+  "type": "text",
+  "name": "Full Name",
+  "placeholder": "Manu Arora",
+  "form_id": "form:0000000000000001",
+  "position": 1
+ },
+ {
+  "id": "form_input:0000000000000002",
+  "type": "email",
+  "name": "Email address",
+  "placeholder": "hello@strapi.io",
+  "form_id": "form:0000000000000001",
+  "position": 2
+ },
+ {
+  "id": "form_input:0000000000000003",
+  "type": "text",
+  "name": "Company",
+  "placeholder": "Strapi",
+  "form_id": "form:0000000000000001",
+  "position": 3
+ },
+ {
+  "id": "form_input:0000000000000004",
+  "type": "textarea",
+  "name": "Message",
+  "placeholder": "Enter your message here",
+  "form_id": "form:0000000000000001",
+  "position": 4
+ },
+ {
+  "id": "form_input:0000000000000005",
+  "type": "submit",
+  "name": "Submit",
+  "placeholder": "",
+  "form_id": "form:0000000000000001",
+  "position": 5
+ },
+ {
+  "id": "form_input:0000000000000006",
+  "type": "text",
+  "name": "Nom & Prénom",
+  "placeholder": "Manu Arora",
+  "form_id": "form:0000000000000002",
+  "position": 1
+ },
+ {
+  "id": "form_input:0000000000000007",
+  "type": "email",
+  "name": "Adresse email",
+  "placeholder": "hello@strapi.io",
+  "form_id": "form:0000000000000002",
+  "position": 2
+ },
+ {
+  "id": "form_input:0000000000000008",
+  "type": "text",
+  "name": "Entreprise",
+  "placeholder": "Strapi",
+  "form_id": "form:0000000000000002",
+  "position": 3
+ },
+ {
+  "id": "form_input:0000000000000009",
+  "type": "textarea",
+  "name": "Message",
+  "placeholder": "Enter your message here",
+  "form_id": "form:0000000000000002",
+  "position": 4
+ },
+ {
+  "id": "form_input:0000000000000010",
+  "type": "submit",
+  "name": "Envoyer",
+  "placeholder": "",
+  "form_id": "form:0000000000000002",
+  "position": 5
+ },
+ {
+  "id": "form_input:0000000000000011",
+  "type": "text",
+  "name": "Nom & Prénom",
+  "placeholder": "Manu Arora",
+  "form_id": "form:0000000000000003",
+  "position": 1
+ },
+ {
+  "id": "form_input:0000000000000012",
+  "type": "email",
+  "name": "Adresse email",
+  "placeholder": "hello@strapi.io",
+  "form_id": "form:0000000000000003",
+  "position": 2
+ },
+ {
+  "id": "form_input:0000000000000013",
+  "type": "text",
+  "name": "Entreprise",
+  "placeholder": "Strapi",
+  "form_id": "form:0000000000000003",
+  "position": 3
+ },
+ {
+  "id": "form_input:0000000000000014",
+  "type": "textarea",
+  "name": "Message",
+  "placeholder": "Enter your message here",
+  "form_id": "form:0000000000000003",
+  "position": 4
+ },
+ {
+  "id": "form_input:0000000000000015",
+  "type": "submit",
+  "name": "Envoyer",
+  "placeholder": "",
+  "form_id": "form:0000000000000003",
+  "position": 5
+ },
+ {
+  "id": "form_input:0000000000000016",
+  "type": "text",
+  "name": "Full Name",
+  "placeholder": "Manu Arora",
+  "form_id": "form:0000000000000004",
+  "position": 1
+ },
+ {
+  "id": "form_input:0000000000000017",
+  "type": "email",
+  "name": "Email address",
+  "placeholder": "hello@strapi.io",
+  "form_id": "form:0000000000000004",
+  "position": 2
+ },
+ {
+  "id": "form_input:0000000000000018",
+  "type": "text",
+  "name": "Company",
+  "placeholder": "Strapi",
+  "form_id": "form:0000000000000004",
+  "position": 3
+ },
+ {
+  "id": "form_input:0000000000000019",
+  "type": "textarea",
+  "name": "Message",
+  "placeholder": "Enter your message here",
+  "form_id": "form:0000000000000004",
+  "position": 4
+ },
+ {
+  "id": "form_input:0000000000000020",
+  "type": "submit",
+  "name": "Submit",
+  "placeholder": "",
+  "form_id": "form:0000000000000004",
+  "position": 5
+ }
+]

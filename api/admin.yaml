@@ -104,6 +104,61 @@ entities:
       columns: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, published_at, published_version_at, created_at, updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
       filter: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
       default_sort: admin_title
+  # Components (chunk 04): the edit form saves each changed component row as its own record
+  # write (create / $flash() / delete), parents before children on insert, children first on
+  # delete; the tables' hooks judge every write (one parent, no move, a single place taken, the
+  # published row, the owner, the field rules). A parent column may be set on insert only (the
+  # hook refuses a move). `filter` holds the parent columns so `plans.perks` etc. open through
+  # the parents' has_many. Spec: agents/chunks/04-components/notes/storage.md, "API".
+  - name: seos
+    observe: seo
+    writable: [meta_title, meta_description, keywords, meta_robots, structured_data, meta_viewport, canonical_url, article_id, blog_page_id, global_id, page_id, product_page_id, position]
+    params:
+      columns: [meta_title, meta_description, keywords, meta_robots, structured_data, meta_viewport, canonical_url, article_id, blog_page_id, global_id, page_id, product_page_id, position, updated_at]
+      filter: [article_id, blog_page_id, global_id, page_id, product_page_id]
+      default_sort: position
+  - name: navbars
+    observe: navbar
+    writable: [global_id, position]
+    params:
+      columns: [global_id, position, updated_at]
+      filter: [global_id]
+      default_sort: position
+  - name: footers
+    observe: footer
+    writable: [description, copyright, designed_developed_by, built_with, global_id, position]
+    params:
+      columns: [description, copyright, designed_developed_by, built_with, global_id, position, updated_at]
+      filter: [global_id]
+      default_sort: position
+  - name: links
+    observe: link
+    writable: [text, url, target, navbar_left_navbar_items_id, navbar_right_navbar_items_id, footer_internal_links_id, footer_policy_links_id, footer_social_media_links_id, position]
+    params:
+      columns: [text, url, target, navbar_left_navbar_items_id, navbar_right_navbar_items_id, footer_internal_links_id, footer_policy_links_id, footer_social_media_links_id, position, updated_at]
+      filter: [navbar_left_navbar_items_id, navbar_right_navbar_items_id, footer_internal_links_id, footer_policy_links_id, footer_social_media_links_id]
+      default_sort: position
+  - name: buttons
+    observe: button
+    writable: [text, url, target, variant, plan_id, position]
+    params:
+      columns: [text, url, target, variant, plan_id, position, updated_at]
+      filter: [plan_id]
+      default_sort: position
+  - name: perks
+    observe: perk
+    writable: [text, plan_perks_id, plan_additional_perks_id, product_id, position]
+    params:
+      columns: [text, plan_perks_id, plan_additional_perks_id, product_id, position, updated_at]
+      filter: [plan_perks_id, plan_additional_perks_id, product_id]
+      default_sort: position
+  - name: people
+    observe: person
+    writable: [firstname, lastname, job, testimonial_id, position]
+    params:
+      columns: [firstname, lastname, job, testimonial_id, position, updated_at]
+      filter: [testimonial_id]
+      default_sort: position
   # The menu's dots: entries waiting to be published, per type and locale (one query, live).
   - name: waiting_by_type
     observe: waiting_by_type

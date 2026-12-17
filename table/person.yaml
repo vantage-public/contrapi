@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The person quoted by a testimonial (Strapi shared.user); section users in chunk 05. Image waits for chunk 08.
+# A row belongs to exactly one parent: one column per place, exactly one set (hook).
+# Spec: agents/chunks/04-components/notes/storage.md
+datasource: contrapi
+title: Person
+columns:
+  id: { type: string, flags: [id, auto] }
+  testimonial_id: { type: int, label: Testimonial, references: { table: testimonial, kind: has_one, name: testimonial } }
+  position: { type: int, label: Position }
+  firstname: { type: string, flags: [title, searchable], label: First name }
+  lastname: { type: string, flags: [searchable], label: Last name }
+  job: { type: string, flags: [searchable], label: Job }
+  updated_at: { type: timestamp, label: Updated }
+# Every writer (web saves, actions, the desktop, scripts) passes these rules, in
+# lib/content.rhai (agents/chunks/04-components/notes/storage.md, "Hooks").
+hook:
+  normalise: |
+    import "content" as content;
+    content::component_normalise("person", record, stored, op, now())
+  before_insert: |
+    import "content" as content;
+    content::with_position("person", table("person"), record)
+  before_patch: |
+    import "content" as content;
+    let refusal = content::component_moved("person", patch, stored);
+    if refusal != () { throw refusal; }
+    patch
+  validate: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_validate("person", h, record, stored, op, session);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_delete_refusal("person", h, id, row, session);
+    if refusal != () { throw refusal; }

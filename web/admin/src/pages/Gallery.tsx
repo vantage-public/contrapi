@@ -11,6 +11,7 @@ import {
 } from "../components/edit/panels";
 import { UidInput } from "../components/edit/UidInput";
 import { EditSkeleton } from "./EditView";
+import { ComponentSections } from "./ComponentGallery";
 
 /*
  * /gallery: the edit view's components on sample data, in every state (empty, filled, error,
@@ -94,6 +95,8 @@ export function Gallery() {
           <Demo label="json, valid"><Live init={'{\n  "@type": "Article"\n}'}>{(v, s) => <JsonEditor rule={rule("structuredData", "json", "Structured data")} value={v as string} onChange={s} />}</Live></Demo>
           <Demo label="json, broken"><Live init={'{ "@type": '}>{(v, s) => <JsonEditor rule={rule("structuredData", "json", "Structured data")} value={v as string} onChange={s} />}</Live></Demo>
         </Section>
+
+        <ComponentSections Section={Section} Demo={Demo} />
 
         <Section title="Slug (uid)">
           <Demo label="follows the title (new entry)"><UidDemo init="hello-mars" linked available /></Demo>
