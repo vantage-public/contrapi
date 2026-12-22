@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/plans?locale=en&fields[0]=name&filters[$and][0][price][$gt]=0&filters[$and][1][featured][$eq]=true"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 6,
+        "documentId": "rdvhrmnjyh1phnxur3yw9wk2",
+        "name": "Team Explorer"
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 25,
+        "pageCount": 1,
+        "total": 1
+      }
+    }
+  }
+}

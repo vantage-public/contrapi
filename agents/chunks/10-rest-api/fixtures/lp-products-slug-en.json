@@ -1,0 +1,682 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/products?filters[slug][$eq]=content-rocket-booster&locale=en&status=published"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 6,
+        "documentId": "ivpx8l7v0rxegp4qs74xatkx",
+        "name": "Content Rocket Booster",
+        "price": 1500,
+        "description": "Enhance the speed and performance of your content delivery with our Rocket Booster. Perfect for high-traffic websites needing rapid deployment.",
+        "slug": "content-rocket-booster",
+        "featured": true,
+        "createdAt": "2024-08-07T14:31:08.963Z",
+        "updatedAt": "2024-09-10T07:41:18.551Z",
+        "publishedAt": "2024-09-10T07:41:18.575Z",
+        "locale": "en",
+        "perks": [
+          {
+            "id": 124,
+            "text": "Increases delivery speed by 50%"
+          },
+          {
+            "id": 125,
+            "text": "Optimized for heavy content loads"
+          },
+          {
+            "id": 126,
+            "text": "Easy integration with existing payloads"
+          }
+        ],
+        "images": [
+          {
+            "id": 19,
+            "documentId": "dgvxwxtr5pxwozkguevv50e3",
+            "name": "rocket-1.png",
+            "alternativeText": null,
+            "caption": null,
+            "focalPoint": null,
+            "width": 1024,
+            "height": 1024,
+            "formats": {
+              "large": {
+                "ext": ".png",
+                "url": "/uploads/large_rocket_1_f4ba43fca0.png",
+                "hash": "large_rocket_1_f4ba43fca0",
+                "mime": "image/png",
+                "name": "large_rocket-1.png",
+                "path": null,
+                "size": 2238.12,
+                "width": 1000,
+                "height": 1000,
+                "sizeInBytes": 2238124
+              },
+              "small": {
+                "ext": ".png",
+                "url": "/uploads/small_rocket_1_f4ba43fca0.png",
+                "hash": "small_rocket_1_f4ba43fca0",
+                "mime": "image/png",
+                "name": "small_rocket-1.png",
+                "path": null,
+                "size": 594.69,
+                "width": 500,
+                "height": 500,
+                "sizeInBytes": 594692
+              },
+              "medium": {
+                "ext": ".png",
+                "url": "/uploads/medium_rocket_1_f4ba43fca0.png",
+                "hash": "medium_rocket_1_f4ba43fca0",
+                "mime": "image/png",
+                "name": "medium_rocket-1.png",
+                "path": null,
+                "size": 1319.64,
+                "width": 750,
+                "height": 750,
+                "sizeInBytes": 1319639
+              },
+              "thumbnail": {
+                "ext": ".png",
+                "url": "/uploads/thumbnail_rocket_1_f4ba43fca0.png",
+                "hash": "thumbnail_rocket_1_f4ba43fca0",
+                "mime": "image/png",
+                "name": "thumbnail_rocket-1.png",
+                "path": null,
+                "size": 62.44,
+                "width": 156,
+                "height": 156,
+                "sizeInBytes": 62436
+              }
+            },
+            "hash": "rocket_1_f4ba43fca0",
+            "ext": ".png",
+            "mime": "image/png",
+            "size": 575.75,
+            "url": "/uploads/rocket_1_f4ba43fca0.png",
+            "previewUrl": null,
+            "provider": "local",
+            "provider_metadata": null,
+            "createdAt": "2024-08-07T14:30:24.890Z",
+            "updatedAt": "2025-04-07T15:22:11.484Z",
+            "publishedAt": "2024-08-07T14:30:24.890Z"
+          },
+          {
+            "id": 17,
+            "documentId": "mrdyqmal0qn2bz20jv2hsv8y",
+            "name": "rocket-2.png",
+            "alternativeText": null,
+            "caption": null,
+            "focalPoint": null,
+            "width": 1024,
+            "height": 1024,
+            "formats": {
+              "large": {
+                "ext": ".png",
+                "url": "/uploads/large_rocket_2_26370b67c0.png",
+                "hash": "large_rocket_2_26370b67c0",
+                "mime": "image/png",
+                "name": "large_rocket-2.png",
+                "path": null,
+                "size": 1712.34,
+                "width": 1000,
+                "height": 1000,
+                "sizeInBytes": 1712339
+              },
+              "small": {
+                "ext": ".png",
+                "url": "/uploads/small_rocket_2_26370b67c0.png",
+                "hash": "small_rocket_2_26370b67c0",
+                "mime": "image/png",
+                "name": "small_rocket-2.png",
+                "path": null,
+                "size": 485.71,
+                "width": 500,
+                "height": 500,
+                "sizeInBytes": 485709
+              },
+              "medium": {
+                "ext": ".png",
+                "url": "/uploads/medium_rocket_2_26370b67c0.png",
+                "hash": "medium_rocket_2_26370b67c0",
+                "mime": "image/png",
+                "name": "medium_rocket-2.png",
+                "path": null,
+                "size": 1041.1,
+                "width": 750,
+                "height": 750,
+                "sizeInBytes": 1041099
+              },
+              "thumbnail": {
+                "ext": ".png",
+                "url": "/uploads/thumbnail_rocket_2_26370b67c0.png",
+                "hash": "thumbnail_rocket_2_26370b67c0",
+                "mime": "image/png",
+                "name": "thumbnail_rocket-2.png",
+                "path": null,
+                "size": 54.78,
+                "width": 156,
+                "height": 156,
+                "sizeInBytes": 54777
+              }
+            },
+            "hash": "rocket_2_26370b67c0",
+            "ext": ".png",
+            "mime": "image/png",
+            "size": 495.87,
+            "url": "/uploads/rocket_2_26370b67c0.png",
+            "previewUrl": null,
+            "provider": "local",
+            "provider_metadata": null,
+            "createdAt": "2024-08-07T14:30:24.285Z",
+            "updatedAt": "2025-04-07T15:22:11.278Z",
+            "publishedAt": "2024-08-07T14:30:24.286Z"
+          }
+        ],
+        "localizations": [
+          {
+            "id": 18,
+            "documentId": "ivpx8l7v0rxegp4qs74xatkx",
+            "name": "Content Rocket Booster",
+            "price": 1300,
+            "description": "Améliorez la vitesse et les performances de diffusion de votre contenu grâce à notre Rocket Booster. Idéal pour les sites à fort trafic nécessitant un déploiement rapide.",
+            "slug": "content-rocket-booster",
+            "featured": true,
+            "createdAt": "2026-02-17T22:58:05.332Z",
+            "updatedAt": "2026-02-19T22:11:59.171Z",
+            "publishedAt": "2026-02-19T22:11:59.183Z",
+            "locale": "fr"
+          }
+        ],
+        "plans": [],
+        "categories": [
+          {
+            "id": 2,
+            "documentId": "vbjx3uaqr5u28n1tlcnl5a2w",
+            "name": "booster",
+            "createdAt": "2024-08-07T14:32:01.984Z",
+            "updatedAt": "2024-08-07T14:32:03.643Z",
+            "publishedAt": "2024-08-07T14:32:03.646Z",
+            "locale": "en",
+            "product": {
+              "id": 6,
+              "documentId": "ivpx8l7v0rxegp4qs74xatkx",
+              "name": "Content Rocket Booster",
+              "price": 1500,
+              "description": "Enhance the speed and performance of your content delivery with our Rocket Booster. Perfect for high-traffic websites needing rapid deployment.",
+              "slug": "content-rocket-booster",
+              "featured": true,
+              "createdAt": "2024-08-07T14:31:08.963Z",
+              "updatedAt": "2024-09-10T07:41:18.551Z",
+              "publishedAt": "2024-09-10T07:41:18.575Z",
+              "locale": "en"
+            },
+            "articles": []
+          },
+          {
+            "id": 1,
+            "documentId": "qwsvenbtmt0l7qkzuyiw56uo",
+            "name": "rocket",
+            "createdAt": "2024-08-07T14:31:49.803Z",
+            "updatedAt": "2024-08-07T14:31:54.599Z",
+            "publishedAt": "2024-08-07T14:31:54.604Z",
+            "locale": "en",
+            "product": {
+              "id": 6,
+              "documentId": "ivpx8l7v0rxegp4qs74xatkx",
+              "name": "Content Rocket Booster",
+              "price": 1500,
+              "description": "Enhance the speed and performance of your content delivery with our Rocket Booster. Perfect for high-traffic websites needing rapid deployment.",
+              "slug": "content-rocket-booster",
+              "featured": true,
+              "createdAt": "2024-08-07T14:31:08.963Z",
+              "updatedAt": "2024-09-10T07:41:18.551Z",
+              "publishedAt": "2024-09-10T07:41:18.575Z",
+              "locale": "en"
+            },
+            "articles": []
+          }
+        ],
+        "dynamic_zone": [
+          {
+            "id": 6,
+            "heading": "Related Products",
+            "sub_heading": "You might be interested by these products",
+            "products": [
+              {
+                "id": 7,
+                "documentId": "okwmgmnt070hwh9t4496sxb5",
+                "name": "Analytics Insight Pack",
+                "price": 750,
+                "description": "Gain deeper insights into your content performance with the Analytics Insight Pack. Provides comprehensive analytics and reporting features.",
+                "slug": "analytics-insight-pack",
+                "featured": true,
+                "createdAt": "2024-08-07T14:36:10.854Z",
+                "updatedAt": "2024-09-12T09:06:26.365Z",
+                "publishedAt": "2024-09-12T09:06:26.394Z",
+                "locale": "en",
+                "images": [
+                  {
+                    "id": 16,
+                    "documentId": "t84m2suuxcig1dh9hxxab2t6",
+                    "name": "dashboard.png",
+                    "alternativeText": null,
+                    "caption": null,
+                    "focalPoint": null,
+                    "width": 1024,
+                    "height": 1024,
+                    "formats": {
+                      "large": {
+                        "ext": ".png",
+                        "url": "/uploads/large_dashboard_106c0d6b4b.png",
+                        "hash": "large_dashboard_106c0d6b4b",
+                        "mime": "image/png",
+                        "name": "large_dashboard.png",
+                        "path": null,
+                        "size": 1230.03,
+                        "width": 1000,
+                        "height": 1000,
+                        "sizeInBytes": 1230028
+                      },
+                      "small": {
+                        "ext": ".png",
+                        "url": "/uploads/small_dashboard_106c0d6b4b.png",
+                        "hash": "small_dashboard_106c0d6b4b",
+                        "mime": "image/png",
+                        "name": "small_dashboard.png",
+                        "path": null,
+                        "size": 357.2,
+                        "width": 500,
+                        "height": 500,
+                        "sizeInBytes": 357198
+                      },
+                      "medium": {
+                        "ext": ".png",
+                        "url": "/uploads/medium_dashboard_106c0d6b4b.png",
+                        "hash": "medium_dashboard_106c0d6b4b",
+                        "mime": "image/png",
+                        "name": "medium_dashboard.png",
+                        "path": null,
+                        "size": 756.1,
+                        "width": 750,
+                        "height": 750,
+                        "sizeInBytes": 756097
+                      },
+                      "thumbnail": {
+                        "ext": ".png",
+                        "url": "/uploads/thumbnail_dashboard_106c0d6b4b.png",
+                        "hash": "thumbnail_dashboard_106c0d6b4b",
+                        "mime": "image/png",
+                        "name": "thumbnail_dashboard.png",
+                        "path": null,
+                        "size": 44.97,
+                        "width": 156,
+                        "height": 156,
+                        "sizeInBytes": 44969
+                      }
+                    },
+                    "hash": "dashboard_106c0d6b4b",
+                    "ext": ".png",
+                    "mime": "image/png",
+                    "size": 364.41,
+                    "url": "/uploads/dashboard_106c0d6b4b.png",
+                    "previewUrl": null,
+                    "provider": "local",
+                    "provider_metadata": null,
+                    "createdAt": "2024-08-07T14:30:24.247Z",
+                    "updatedAt": "2025-04-07T15:22:11.171Z",
+                    "publishedAt": "2024-08-07T14:30:24.247Z"
+                  }
+                ]
+              },
+              {
+                "id": 14,
+                "documentId": "gqw7wwpeuf4lisyaubf4dtxm",
+                "name": "Mission Control Plus",
+                "price": 3000,
+                "description": "Upgrade your control center with Mission Control Plus. Offers enhanced monitoring and management features for your content launches.",
+                "slug": "mission-control-plus",
+                "featured": false,
+                "createdAt": "2024-08-07T14:37:26.800Z",
+                "updatedAt": "2026-02-17T23:05:59.806Z",
+                "publishedAt": "2026-02-17T23:05:59.816Z",
+                "locale": "en",
+                "images": [
+                  {
+                    "id": 19,
+                    "documentId": "dgvxwxtr5pxwozkguevv50e3",
+                    "name": "rocket-1.png",
+                    "alternativeText": null,
+                    "caption": null,
+                    "focalPoint": null,
+                    "width": 1024,
+                    "height": 1024,
+                    "formats": {
+                      "large": {
+                        "ext": ".png",
+                        "url": "/uploads/large_rocket_1_f4ba43fca0.png",
+                        "hash": "large_rocket_1_f4ba43fca0",
+                        "mime": "image/png",
+                        "name": "large_rocket-1.png",
+                        "path": null,
+                        "size": 2238.12,
+                        "width": 1000,
+                        "height": 1000,
+                        "sizeInBytes": 2238124
+                      },
+                      "small": {
+                        "ext": ".png",
+                        "url": "/uploads/small_rocket_1_f4ba43fca0.png",
+                        "hash": "small_rocket_1_f4ba43fca0",
+                        "mime": "image/png",
+                        "name": "small_rocket-1.png",
+                        "path": null,
+                        "size": 594.69,
+                        "width": 500,
+                        "height": 500,
+                        "sizeInBytes": 594692
+                      },
+                      "medium": {
+                        "ext": ".png",
+                        "url": "/uploads/medium_rocket_1_f4ba43fca0.png",
+                        "hash": "medium_rocket_1_f4ba43fca0",
+                        "mime": "image/png",
+                        "name": "medium_rocket-1.png",
+                        "path": null,
+                        "size": 1319.64,
+                        "width": 750,
+                        "height": 750,
+                        "sizeInBytes": 1319639
+                      },
+                      "thumbnail": {
+                        "ext": ".png",
+                        "url": "/uploads/thumbnail_rocket_1_f4ba43fca0.png",
+                        "hash": "thumbnail_rocket_1_f4ba43fca0",
+                        "mime": "image/png",
+                        "name": "thumbnail_rocket-1.png",
+                        "path": null,
+                        "size": 62.44,
+                        "width": 156,
+                        "height": 156,
+                        "sizeInBytes": 62436
+                      }
+                    },
+                    "hash": "rocket_1_f4ba43fca0",
+                    "ext": ".png",
+                    "mime": "image/png",
+                    "size": 575.75,
+                    "url": "/uploads/rocket_1_f4ba43fca0.png",
+                    "previewUrl": null,
+                    "provider": "local",
+                    "provider_metadata": null,
+                    "createdAt": "2024-08-07T14:30:24.890Z",
+                    "updatedAt": "2025-04-07T15:22:11.484Z",
+                    "publishedAt": "2024-08-07T14:30:24.890Z"
+                  }
+                ]
+              },
+              {
+                "id": 12,
+                "documentId": "hptfn0nu6p5tgrbprrd83x45",
+                "name": "Enterprise Integration Kit",
+                "price": 8000,
+                "description": "Seamlessly integrate LaunchPad with your existing enterprise systems using the Enterprise Integration Kit. Designed for large organizations with complex needs.",
+                "slug": "enterprise-integration-kit",
+                "featured": false,
+                "createdAt": "2024-08-07T14:38:25.387Z",
+                "updatedAt": "2026-02-17T23:02:53.308Z",
+                "publishedAt": "2026-02-17T23:02:53.320Z",
+                "locale": "en",
+                "images": [
+                  {
+                    "id": 18,
+                    "documentId": "herx65mzfrvsztiql417lqsf",
+                    "name": "rocket-3.png",
+                    "alternativeText": null,
+                    "caption": null,
+                    "focalPoint": null,
+                    "width": 1024,
+                    "height": 1024,
+                    "formats": {
+                      "large": {
+                        "ext": ".png",
+                        "url": "/uploads/large_rocket_3_9a94bfe837.png",
+                        "hash": "large_rocket_3_9a94bfe837",
+                        "mime": "image/png",
+                        "name": "large_rocket-3.png",
+                        "path": null,
+                        "size": 2150.01,
+                        "width": 1000,
+                        "height": 1000,
+                        "sizeInBytes": 2150013
+                      },
+                      "small": {
+                        "ext": ".png",
+                        "url": "/uploads/small_rocket_3_9a94bfe837.png",
+                        "hash": "small_rocket_3_9a94bfe837",
+                        "mime": "image/png",
+                        "name": "small_rocket-3.png",
+                        "path": null,
+                        "size": 583.53,
+                        "width": 500,
+                        "height": 500,
+                        "sizeInBytes": 583530
+                      },
+                      "medium": {
+                        "ext": ".png",
+                        "url": "/uploads/medium_rocket_3_9a94bfe837.png",
+                        "hash": "medium_rocket_3_9a94bfe837",
+                        "mime": "image/png",
+                        "name": "medium_rocket-3.png",
+                        "path": null,
+                        "size": 1276.25,
+                        "width": 750,
+                        "height": 750,
+                        "sizeInBytes": 1276250
+                      },
+                      "thumbnail": {
+                        "ext": ".png",
+                        "url": "/uploads/thumbnail_rocket_3_9a94bfe837.png",
+                        "hash": "thumbnail_rocket_3_9a94bfe837",
+                        "mime": "image/png",
+                        "name": "thumbnail_rocket-3.png",
+                        "path": null,
+                        "size": 62.33,
+                        "width": 156,
+                        "height": 156,
+                        "sizeInBytes": 62327
+                      }
+                    },
+                    "hash": "rocket_3_9a94bfe837",
+                    "ext": ".png",
+                    "mime": "image/png",
+                    "size": 552.52,
+                    "url": "/uploads/rocket_3_9a94bfe837.png",
+                    "previewUrl": null,
+                    "provider": "local",
+                    "provider_metadata": null,
+                    "createdAt": "2024-08-07T14:30:24.578Z",
+                    "updatedAt": "2025-04-07T15:22:11.369Z",
+                    "publishedAt": "2024-08-07T14:30:24.578Z"
+                  }
+                ]
+              },
+              {
+                "id": 8,
+                "documentId": "qa8nr6db29sixxeh0c9vwmyl",
+                "name": "Payload Manager Pro",
+                "price": 2000,
+                "description": "Streamline your content organization and management with the Payload Manager Pro. Ideal for teams handling large volumes of content.",
+                "slug": "payload-manager-pro",
+                "featured": true,
+                "createdAt": "2024-08-07T14:33:49.508Z",
+                "updatedAt": "2024-09-12T10:40:52.601Z",
+                "publishedAt": "2024-09-12T10:40:52.666Z",
+                "locale": "en",
+                "images": [
+                  {
+                    "id": 18,
+                    "documentId": "herx65mzfrvsztiql417lqsf",
+                    "name": "rocket-3.png",
+                    "alternativeText": null,
+                    "caption": null,
+                    "focalPoint": null,
+                    "width": 1024,
+                    "height": 1024,
+                    "formats": {
+                      "large": {
+                        "ext": ".png",
+                        "url": "/uploads/large_rocket_3_9a94bfe837.png",
+                        "hash": "large_rocket_3_9a94bfe837",
+                        "mime": "image/png",
+                        "name": "large_rocket-3.png",
+                        "path": null,
+                        "size": 2150.01,
+                        "width": 1000,
+                        "height": 1000,
+                        "sizeInBytes": 2150013
+                      },
+                      "small": {
+                        "ext": ".png",
+                        "url": "/uploads/small_rocket_3_9a94bfe837.png",
+                        "hash": "small_rocket_3_9a94bfe837",
+                        "mime": "image/png",
+                        "name": "small_rocket-3.png",
+                        "path": null,
+                        "size": 583.53,
+                        "width": 500,
+                        "height": 500,
+                        "sizeInBytes": 583530
+                      },
+                      "medium": {
+                        "ext": ".png",
+                        "url": "/uploads/medium_rocket_3_9a94bfe837.png",
+                        "hash": "medium_rocket_3_9a94bfe837",
+                        "mime": "image/png",
+                        "name": "medium_rocket-3.png",
+                        "path": null,
+                        "size": 1276.25,
+                        "width": 750,
+                        "height": 750,
+                        "sizeInBytes": 1276250
+                      },
+                      "thumbnail": {
+                        "ext": ".png",
+                        "url": "/uploads/thumbnail_rocket_3_9a94bfe837.png",
+                        "hash": "thumbnail_rocket_3_9a94bfe837",
+                        "mime": "image/png",
+                        "name": "thumbnail_rocket-3.png",
+                        "path": null,
+                        "size": 62.33,
+                        "width": 156,
+                        "height": 156,
+                        "sizeInBytes": 62327
+                      }
+                    },
+                    "hash": "rocket_3_9a94bfe837",
+                    "ext": ".png",
+                    "mime": "image/png",
+                    "size": 552.52,
+                    "url": "/uploads/rocket_3_9a94bfe837.png",
+                    "previewUrl": null,
+                    "provider": "local",
+                    "provider_metadata": null,
+                    "createdAt": "2024-08-07T14:30:24.578Z",
+                    "updatedAt": "2025-04-07T15:22:11.369Z",
+                    "publishedAt": "2024-08-07T14:30:24.578Z"
+                  },
+                  {
+                    "id": 20,
+                    "documentId": "alawkc1z7vn4x4jl6bn3ezom",
+                    "name": "rocket-4.png",
+                    "alternativeText": null,
+                    "caption": null,
+                    "focalPoint": null,
+                    "width": 1024,
+                    "height": 1024,
+                    "formats": {
+                      "large": {
+                        "ext": ".png",
+                        "url": "/uploads/large_rocket_4_55fae57ea4.png",
+                        "hash": "large_rocket_4_55fae57ea4",
+                        "mime": "image/png",
+                        "name": "large_rocket-4.png",
+                        "path": null,
+                        "size": 2128.09,
+                        "width": 1000,
+                        "height": 1000,
+                        "sizeInBytes": 2128095
+                      },
+                      "small": {
+                        "ext": ".png",
+                        "url": "/uploads/small_rocket_4_55fae57ea4.png",
+                        "hash": "small_rocket_4_55fae57ea4",
+                        "mime": "image/png",
+                        "name": "small_rocket-4.png",
+                        "path": null,
+                        "size": 576.79,
+                        "width": 500,
+                        "height": 500,
+                        "sizeInBytes": 576791
+                      },
+                      "medium": {
+                        "ext": ".png",
+                        "url": "/uploads/medium_rocket_4_55fae57ea4.png",
+                        "hash": "medium_rocket_4_55fae57ea4",
+                        "mime": "image/png",
+                        "name": "medium_rocket-4.png",
+                        "path": null,
+                        "size": 1262.19,
+                        "width": 750,
+                        "height": 750,
+                        "sizeInBytes": 1262185
+                      },
+                      "thumbnail": {
+                        "ext": ".png",
+                        "url": "/uploads/thumbnail_rocket_4_55fae57ea4.png",
+                        "hash": "thumbnail_rocket_4_55fae57ea4",
+                        "mime": "image/png",
+                        "name": "thumbnail_rocket-4.png",
+                        "path": null,
+                        "size": 61.79,
+                        "width": 156,
+                        "height": 156,
+                        "sizeInBytes": 61794
+                      }
+                    },
+                    "hash": "rocket_4_55fae57ea4",
+                    "ext": ".png",
+                    "mime": "image/png",
+                    "size": 558.98,
+                    "url": "/uploads/rocket_4_55fae57ea4.png",
+                    "previewUrl": null,
+                    "provider": "local",
+                    "provider_metadata": null,
+                    "createdAt": "2024-08-07T14:30:25.318Z",
+                    "updatedAt": "2025-04-07T15:22:11.619Z",
+                    "publishedAt": "2024-08-07T14:30:25.319Z"
+                  }
+                ]
+              }
+            ],
+            "__component": "dynamic-zone.related-products"
+          }
+        ]
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 25,
+        "pageCount": 1,
+        "total": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# TEMPORARY (chunk 10 analyst probe); delete after the test.
+kind: script
+label: Strapi probe
+log_events: false
+body: |
+  let rows = table("zz_strapi_rows", #{ type: args.type ?? "faq", cond: args.cond ?? "" }).list();
+  let data = rows.map(|r| parse_json(r.doc));
+  let total = if rows.len() > 0 { rows[0].total } else { 0 };
+  return respond(200, #{ data: data, meta: #{ pagination: #{ total: total } } });

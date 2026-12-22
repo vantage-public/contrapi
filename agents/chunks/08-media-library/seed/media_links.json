@@ -1,0 +1,877 @@
+{
+ "links": [
+  {
+   "table": "article",
+   "row_id": 1,
+   "file_id": 35,
+   "strapi_link_id": 96,
+   "column": "image_id"
+  },
+  {
+   "table": "article",
+   "row_id": 2,
+   "file_id": 36,
+   "strapi_link_id": 119,
+   "column": "image_id"
+  },
+  {
+   "table": "article",
+   "row_id": 3,
+   "file_id": 37,
+   "strapi_link_id": 46,
+   "column": "image_id"
+  },
+  {
+   "table": "article",
+   "row_id": 4,
+   "file_id": 35,
+   "strapi_link_id": 44,
+   "column": "image_id"
+  },
+  {
+   "table": "article",
+   "row_id": 5,
+   "file_id": 36,
+   "strapi_link_id": 48,
+   "column": "image_id"
+  },
+  {
+   "table": "article",
+   "row_id": 6,
+   "file_id": 37,
+   "strapi_link_id": 42,
+   "column": "image_id"
+  },
+  {
+   "table": "article",
+   "row_id": 7,
+   "file_id": 37,
+   "strapi_link_id": 43,
+   "column": "image_id"
+  },
+  {
+   "table": "article",
+   "row_id": 8,
+   "file_id": 35,
+   "strapi_link_id": 45,
+   "column": "image_id"
+  },
+  {
+   "table": "article",
+   "row_id": 9,
+   "file_id": 37,
+   "strapi_link_id": 47,
+   "column": "image_id"
+  },
+  {
+   "table": "article",
+   "row_id": 10,
+   "file_id": 36,
+   "strapi_link_id": 49,
+   "column": "image_id"
+  },
+  {
+   "table": "article",
+   "row_id": 11,
+   "file_id": 36,
+   "strapi_link_id": 120,
+   "column": "image_id"
+  },
+  {
+   "table": "logo",
+   "row_id": 1,
+   "file_id": 1,
+   "strapi_link_id": 1,
+   "column": "image_id"
+  },
+  {
+   "table": "logo",
+   "row_id": 2,
+   "file_id": 7,
+   "strapi_link_id": 4,
+   "column": "image_id"
+  },
+  {
+   "table": "logo",
+   "row_id": 3,
+   "file_id": 6,
+   "strapi_link_id": 6,
+   "column": "image_id"
+  },
+  {
+   "table": "logo",
+   "row_id": 4,
+   "file_id": 5,
+   "strapi_link_id": 8,
+   "column": "image_id"
+  },
+  {
+   "table": "logo",
+   "row_id": 5,
+   "file_id": 4,
+   "strapi_link_id": 10,
+   "column": "image_id"
+  },
+  {
+   "table": "logo",
+   "row_id": 6,
+   "file_id": 3,
+   "strapi_link_id": 12,
+   "column": "image_id"
+  },
+  {
+   "table": "logo",
+   "row_id": 7,
+   "file_id": 2,
+   "strapi_link_id": 14,
+   "column": "image_id"
+  },
+  {
+   "table": "logo",
+   "row_id": 8,
+   "file_id": 10,
+   "strapi_link_id": 29,
+   "column": "image_id"
+  },
+  {
+   "table": "logo",
+   "row_id": 9,
+   "file_id": 4,
+   "strapi_link_id": 9,
+   "column": "image_id"
+  },
+  {
+   "table": "logo",
+   "row_id": 10,
+   "file_id": 29,
+   "strapi_link_id": 35,
+   "column": "image_id"
+  },
+  {
+   "table": "logo",
+   "row_id": 11,
+   "file_id": 3,
+   "strapi_link_id": 11,
+   "column": "image_id"
+  },
+  {
+   "table": "logo",
+   "row_id": 12,
+   "file_id": 30,
+   "strapi_link_id": 37,
+   "column": "image_id"
+  },
+  {
+   "table": "logo",
+   "row_id": 13,
+   "file_id": 2,
+   "strapi_link_id": 13,
+   "column": "image_id"
+  },
+  {
+   "table": "logo",
+   "row_id": 14,
+   "file_id": 31,
+   "strapi_link_id": 39,
+   "column": "image_id"
+  },
+  {
+   "table": "logo",
+   "row_id": 15,
+   "file_id": 34,
+   "strapi_link_id": 40,
+   "column": "image_id"
+  },
+  {
+   "table": "logo",
+   "row_id": 16,
+   "file_id": 33,
+   "strapi_link_id": 41,
+   "column": "image_id"
+  },
+  {
+   "table": "product",
+   "row_id": 1,
+   "file_id": 19,
+   "strapi_link_id": 30,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 1,
+   "file_id": 17,
+   "strapi_link_id": 31,
+   "link_table": "product_image",
+   "position": 2
+  },
+  {
+   "table": "product",
+   "row_id": 2,
+   "file_id": 18,
+   "strapi_link_id": 52,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 2,
+   "file_id": 20,
+   "strapi_link_id": 53,
+   "link_table": "product_image",
+   "position": 2
+  },
+  {
+   "table": "product",
+   "row_id": 3,
+   "file_id": 16,
+   "strapi_link_id": 50,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 4,
+   "file_id": 19,
+   "strapi_link_id": 101,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 5,
+   "file_id": 18,
+   "strapi_link_id": 99,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 6,
+   "file_id": 19,
+   "strapi_link_id": 32,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 6,
+   "file_id": 17,
+   "strapi_link_id": 33,
+   "link_table": "product_image",
+   "position": 2
+  },
+  {
+   "table": "product",
+   "row_id": 7,
+   "file_id": 16,
+   "strapi_link_id": 51,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 8,
+   "file_id": 18,
+   "strapi_link_id": 54,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 8,
+   "file_id": 20,
+   "strapi_link_id": 55,
+   "link_table": "product_image",
+   "position": 2
+  },
+  {
+   "table": "product",
+   "row_id": 9,
+   "file_id": 16,
+   "strapi_link_id": 107,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 10,
+   "file_id": 19,
+   "strapi_link_id": 109,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 11,
+   "file_id": 18,
+   "strapi_link_id": 111,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 12,
+   "file_id": 18,
+   "strapi_link_id": 100,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 13,
+   "file_id": 19,
+   "strapi_link_id": 113,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 14,
+   "file_id": 19,
+   "strapi_link_id": 102,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 15,
+   "file_id": 18,
+   "strapi_link_id": 105,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 16,
+   "file_id": 18,
+   "strapi_link_id": 106,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 17,
+   "file_id": 16,
+   "strapi_link_id": 108,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 18,
+   "file_id": 19,
+   "strapi_link_id": 110,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 19,
+   "file_id": 18,
+   "strapi_link_id": 112,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "product",
+   "row_id": 20,
+   "file_id": 19,
+   "strapi_link_id": 114,
+   "link_table": "product_image",
+   "position": 1
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000001",
+   "file_id": 40,
+   "strapi_link_id": 56,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000002",
+   "file_id": 40,
+   "strapi_link_id": 57,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000003",
+   "file_id": 38,
+   "strapi_link_id": 115,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000004",
+   "file_id": 38,
+   "strapi_link_id": 117,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000005",
+   "file_id": 38,
+   "strapi_link_id": 116,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000006",
+   "file_id": 38,
+   "strapi_link_id": 118,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000007",
+   "file_id": 38,
+   "strapi_link_id": 97,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000008",
+   "file_id": 41,
+   "strapi_link_id": 58,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000009",
+   "file_id": 43,
+   "strapi_link_id": 76,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000010",
+   "file_id": 42,
+   "strapi_link_id": 90,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000011",
+   "file_id": 42,
+   "strapi_link_id": 92,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000012",
+   "file_id": 43,
+   "strapi_link_id": 62,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000013",
+   "file_id": 41,
+   "strapi_link_id": 60,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000014",
+   "file_id": 38,
+   "strapi_link_id": 94,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000015",
+   "file_id": 41,
+   "strapi_link_id": 59,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000016",
+   "file_id": 41,
+   "strapi_link_id": 61,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000017",
+   "file_id": 43,
+   "strapi_link_id": 69,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000018",
+   "file_id": 43,
+   "strapi_link_id": 83,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000019",
+   "file_id": 42,
+   "strapi_link_id": 91,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000020",
+   "file_id": 42,
+   "strapi_link_id": 93,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000021",
+   "file_id": 38,
+   "strapi_link_id": 95,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000022",
+   "file_id": 38,
+   "strapi_link_id": 98,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000023",
+   "file_id": 39,
+   "strapi_link_id": 103,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "seo",
+   "row_id": "seo:0000000000000024",
+   "file_id": 39,
+   "strapi_link_id": 104,
+   "column": "meta_image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000001",
+   "file_id": 22,
+   "strapi_link_id": 77,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000002",
+   "file_id": 25,
+   "strapi_link_id": 78,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000003",
+   "file_id": 24,
+   "strapi_link_id": 79,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000004",
+   "file_id": 23,
+   "strapi_link_id": 80,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000005",
+   "file_id": 26,
+   "strapi_link_id": 81,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000006",
+   "file_id": 21,
+   "strapi_link_id": 82,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000007",
+   "file_id": 22,
+   "strapi_link_id": 63,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000008",
+   "file_id": 25,
+   "strapi_link_id": 64,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000009",
+   "file_id": 24,
+   "strapi_link_id": 65,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000010",
+   "file_id": 23,
+   "strapi_link_id": 66,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000011",
+   "file_id": 26,
+   "strapi_link_id": 67,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000012",
+   "file_id": 21,
+   "strapi_link_id": 68,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000013",
+   "file_id": 22,
+   "strapi_link_id": 70,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000014",
+   "file_id": 25,
+   "strapi_link_id": 71,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000015",
+   "file_id": 24,
+   "strapi_link_id": 72,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000016",
+   "file_id": 23,
+   "strapi_link_id": 73,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000017",
+   "file_id": 26,
+   "strapi_link_id": 74,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000018",
+   "file_id": 21,
+   "strapi_link_id": 75,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000019",
+   "file_id": 22,
+   "strapi_link_id": 84,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000020",
+   "file_id": 25,
+   "strapi_link_id": 85,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000021",
+   "file_id": 24,
+   "strapi_link_id": 86,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000022",
+   "file_id": 23,
+   "strapi_link_id": 87,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000023",
+   "file_id": 26,
+   "strapi_link_id": 88,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000024",
+   "file_id": 21,
+   "strapi_link_id": 89,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000025",
+   "file_id": 8,
+   "strapi_link_id": 15,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000026",
+   "file_id": 8,
+   "strapi_link_id": 16,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000027",
+   "file_id": 9,
+   "strapi_link_id": 17,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000028",
+   "file_id": 9,
+   "strapi_link_id": 18,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000029",
+   "file_id": 11,
+   "strapi_link_id": 19,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000030",
+   "file_id": 11,
+   "strapi_link_id": 20,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000031",
+   "file_id": 12,
+   "strapi_link_id": 21,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000032",
+   "file_id": 12,
+   "strapi_link_id": 22,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000033",
+   "file_id": 13,
+   "strapi_link_id": 23,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000034",
+   "file_id": 13,
+   "strapi_link_id": 24,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000035",
+   "file_id": 14,
+   "strapi_link_id": 25,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000036",
+   "file_id": 14,
+   "strapi_link_id": 26,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000037",
+   "file_id": 15,
+   "strapi_link_id": 27,
+   "column": "image_id"
+  },
+  {
+   "table": "person",
+   "row_id": "person:0000000000000038",
+   "file_id": 15,
+   "strapi_link_id": 28,
+   "column": "image_id"
+  }
+ ],
+ "dropped": [
+  {
+   "table": "logo",
+   "row_id": 1,
+   "file_id": 1,
+   "strapi_link_id": 2,
+   "column": "image_id",
+   "reason": "second link on a single media field; Strapi answers file 1"
+  },
+  {
+   "table": "logo",
+   "row_id": 3,
+   "file_id": 7,
+   "strapi_link_id": 3,
+   "column": "image_id",
+   "reason": "second link on a single media field; Strapi answers file 6"
+  },
+  {
+   "table": "logo",
+   "row_id": 5,
+   "file_id": 6,
+   "strapi_link_id": 5,
+   "column": "image_id",
+   "reason": "second link on a single media field; Strapi answers file 4"
+  },
+  {
+   "table": "logo",
+   "row_id": 7,
+   "file_id": 5,
+   "strapi_link_id": 7,
+   "column": "image_id",
+   "reason": "second link on a single media field; Strapi answers file 2"
+  },
+  {
+   "table": "logo",
+   "row_id": 9,
+   "file_id": 27,
+   "strapi_link_id": 34,
+   "column": "image_id",
+   "reason": "second link on a single media field; Strapi answers file 4"
+  },
+  {
+   "table": "logo",
+   "row_id": 11,
+   "file_id": 28,
+   "strapi_link_id": 36,
+   "column": "image_id",
+   "reason": "second link on a single media field; Strapi answers file 3"
+  },
+  {
+   "table": "logo",
+   "row_id": 13,
+   "file_id": 32,
+   "strapi_link_id": 38,
+   "column": "image_id",
+   "reason": "second link on a single media field; Strapi answers file 2"
+  }
+ ]
+}

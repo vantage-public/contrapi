@@ -1,0 +1,40 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/redirections"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 2,
+        "documentId": "s82rqoz3rwl48arhkilidr19",
+        "source": "/i-have-a-question",
+        "destination": "/faq",
+        "createdAt": "2024-09-13T12:14:11.550Z",
+        "updatedAt": "2024-09-16T12:54:10.775Z",
+        "publishedAt": "2024-09-16T12:54:10.787Z"
+      },
+      {
+        "id": 4,
+        "documentId": "iy8ejugocfok30wlksglr8sc",
+        "source": "/producs",
+        "destination": "/products",
+        "createdAt": "2024-09-16T12:54:25.338Z",
+        "updatedAt": "2024-09-16T12:54:25.338Z",
+        "publishedAt": "2024-09-16T12:54:25.343Z"
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 25,
+        "pageCount": 1,
+        "total": 2
+      }
+    }
+  }
+}

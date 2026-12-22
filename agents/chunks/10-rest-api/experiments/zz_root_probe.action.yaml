@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# TEMPORARY (chunk 10 analyst probe); delete after the test.
+kind: script
+label: Root probe
+log_events: false
+body: |
+  if args.file != () {
+    return respond(302, (), #{ location: `https://example.com/${args.file}` });
+  }
+  return respond(200, #{ args: args, bearer: request.bearer });

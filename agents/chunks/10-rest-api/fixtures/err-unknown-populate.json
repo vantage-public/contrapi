@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/plans?populate[nosuchrel]=true"
+  },
+  "status": 400,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": null,
+    "error": {
+      "status": 400,
+      "name": "ValidationError",
+      "message": "Invalid key nosuchrel",
+      "details": {
+        "key": "nosuchrel",
+        "path": null,
+        "source": "query",
+        "param": "populate"
+      }
+    }
+  }
+}

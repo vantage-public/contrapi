@@ -1,0 +1,157 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+# Contrapi content. The URL comes from the active profile's SECRET_POSTGRES_URL:
+# local = the composer Postgres (host `postgres:5432`, rewritten to the published port),
+# ci and prod = their own servers. Schema: tests/schema.sql, loaded by ingress.sh.
+# The admin people and their sessions are on `people` (same Postgres): a datasource with rules
+# can't hold them.
+type: postgres
+description: Contrapi content, on Postgres.
+url: ${secret.postgres_url}
+notify: true
+invariants:
+  # The editorial rule (chunk 09): who reads and writes which rows, by the person's roles (a
+  # list, their rights add up), their languages and who created the row. Keyed on `locale`, the
+  # column every guarded table has (NULL on logo and redirection rows). The desktop's own
+  # session skips it (full access: the desktop admin is never restricted).
+  # Spec: agents/chunks/09-editorial-roles/notes/own-entries.md, roles-and-rights.md ("The
+  # roles": the rights table this implements), locale-rights.md.
+  # Rule scripts can't import lib/: lib/content.rhai repeats these tests for the actions'
+  # early, named refusals (may_write_locale, may_publish_locale); keep both in step.
+  locale:
+    script: |
+      if app.name == "zz_strapi_probe" {
+        table.before_save(|record, stored| { throw "The public API writes nothing"; });
+        table.before_delete(|id, row| { throw "The public API writes nothing"; });
+        return;
+      }
+      // This runs for every build of every guarded table (a component hook builds ~46), so it
+      // does as little as it can: one `switch` to place the table, then nothing more for a
+      // super admin. Owned tables: rows say who created them (created_by_id): the 12 content
+      // tables, the 31 component tables and `block` (Q3 stamps), the worklists, and entry_review
+      // (chunk 12: an entry's stage and assignee, created_by_id copied from its draft).
+      let owned = switch table_name {
+        "article" | "blog_page" | "category" | "faq" | "global" | "logo" | "page" | "plan"
+          | "product_page" | "product" | "redirection" | "testimonial" => true,
+        "seo" | "navbar" | "footer" | "link" | "button" | "perk" | "person" | "block"
+          | "hero_block" | "cta_block" | "features_block" | "faq_block" | "brands_block"
+          | "pricing_block" | "launches_block" | "how_it_works_block" | "testimonials_block"
+          | "related_articles_block" | "related_products_block" | "form_section_block"
+          | "globe_card" | "ray_card" | "graph_card" | "social_media_card" | "step" | "launch"
+          | "form" | "section" | "social_icon_link" | "form_input" | "graph_top_item" | "ray_items" => true,
+        "entry_queue" | "waiting_by_type" | "translation_todo" | "entry_review" => true,
+        // Chunk 13: an entry's versions, created_by_id copied from its draft (the entry's creator).
+        "history_version" => true,
+        // Chunk 14: the planned releases an entry is in, created_by_id copied from its draft, so
+        // a pure author reads only their own entries' releases (Q1). Read-only (a query table).
+        // release_action has its own rule on `locale` (table/release_action.yaml).
+        "entry_release" => true,
+        "localized_entry" | "translation" => false,
+        _ => throw `table ${table_name} has a locale this rule doesn't know; list it in datasource/contrapi.yaml or give it its own rule`
+      };
+      let roles = session.roles;
+      if roles.contains("super_admin") { return; }   // everything, every language
+      let mine = session.locales;
+      let me = session.user_id;
+      let admin = false;
+      let editor = roles.contains("editor");
+      let author = roles.contains("author");
+      let reviewer = roles.contains("reviewer");
+      let translator = roles.contains("translator");
+      let is_owned = owned;
+
+      // Reads: everyone reads every row, except a person whose only reading role is author,
+      // who reads the rows they created (Strapi's "is creator"). No known role: nothing owned.
+      if !(admin || editor || reviewer || translator) && is_owned {
+        if author && me != () { table.where("created_by_id", me); } else { table.where("created_by_id", "-"); }
+      }
+
+      // Writes: allowed when any of the person's roles allows it (the rights table).
+      // Editors are limited to their languages when they have any; translators always.
+      let may_write = |row| {
+        if admin { return true; }
+        if editor && (row.locale == () || mine.len() == 0 || mine.contains(row.locale)) { return true; }
+        if author && (!is_owned || (me != () && row.created_by_id == me)) { return true; }
+        if translator && row.locale != () && mine.contains(row.locale) { return true; }
+        false
+      };
+      // Chunk 13: deleting a history version is part of writing one (a person's quick saves
+      // merge into one version, an entry's expired versions go with its next one), so whoever
+      // may write the entry's version may delete its old ones; translators included.
+      // Spec: agents/chunks/13-content-history/notes/snapshots.md, retention.md
+      let versions = table_name == "history_version";
+      let may_delete = |row| {
+        if admin { return true; }
+        if versions { return may_write.call(row); }
+        if editor && (row.locale == () || mine.len() == 0 || mine.contains(row.locale)) { return true; }
+        if author && (!is_owned || (me != () && row.created_by_id == me)) { return true; }
+        false
+      };
+      // The message for a refused row, in plain words (never a rule or table name).
+      let why = |row| {
+        if roles.len() == 0 || !(admin || editor || author || reviewer || translator) {
+          return "Your account has no role yet; ask an administrator";
+        }
+        if translator && !author && !editor && !admin && mine.len() == 0 {
+          return "You have no languages assigned; ask an administrator";
+        }
+        if reviewer && !author && !editor && !admin && !translator {
+          return "Reviewers publish entries; they don't change them";
+        }
+        if author && translator { return "You may only change your own entries, or entries in your languages"; }
+        if author { return "You may only change your own entries"; }
+        if row.locale == () { return "You may not change this entry"; }
+        `You may not change entries in ${row.locale}`
+      };
+      table.before_save(|record, stored| {
+        if !may_write.call(record) { throw why.call(record); }
+        if stored != () && !may_write.call(stored) { throw why.call(stored); }
+      });
+      table.before_delete(|id, row| {
+        if !may_delete.call(row) {
+          if translator && !author && !editor && !admin && mine.len() > 0 { throw "Translators don't delete entries"; }
+          throw why.call(row);
+        }
+      });
+    exceptions:
+      # Reviewers change nothing and translators delete nothing, but publishing rewrites the
+      # published row and replaces its trees, and unpublishing deletes them; the bodies check
+      # may_publish_locale for every language they touch, and write nothing else.
+      - { type: action, name: publish_entries, when: 'session.roles.contains("reviewer") || session.roles.contains("translator")' }
+      - { type: action, name: unpublish_entries, when: 'session.roles.contains("reviewer") || session.roles.contains("translator")' }
+      # Chunk 14: a release publishes and unpublishes its entries through the same writes
+      # (lib/content.rhai publish_draft, unpublish_version); release_publish checks
+      # may_publish_locale for every entry's language before it writes anything.
+      - { type: action, name: release_publish, when: 'session.roles.contains("reviewer") || session.roles.contains("translator")' }
+      # An author deleting in all languages removes other people's versions too (Q9), after
+      # confirming them. The body is the boundary: content::delete_scope lets an author past
+      # their own rows only in all languages and only as the entry's author (the creator of its
+      # original version, content::document_owner). A `when:` here reads only `session` and
+      # `app` (an `args.all_locales` test closed the exception in the scenarios), so it can't
+      # be narrowed to that case.
+      - { type: action, name: delete_entries, when: 'session.roles.contains("author")' }
+      # An author translating their own entry must see the document's versions by others (the
+      # language may exist already, and a fill may read another's version); the body checks they
+      # created a version of it unless an editor or translator right covers the language.
+      - { type: action, name: create_translation, when: 'session.roles.contains("author")' }
+      # check_delete reads who made the other versions (rows an author can't see) for that
+      # confirmation; it returns only their language and creator's name.
+      - { type: action, name: check_delete, when: 'session.roles.contains("author")' }
+      # Chunk 12: reviewers change no content but move review stages and assignees; these two
+      # actions write only entry_review, after their bodies check the stage roles and the
+      # language (lib/content.rhai may_review_locale, may_leave_stage, may_enter_stage). The
+      # lifted rule makes the body the boundary: may_review_locale checks each held role's own
+      # language and gives the author right only on the caller's own entry (draft.created_by_id),
+      # so an author who is also a French reviewer can't move someone else's English entry.
+      # Spec: agents/chunks/12-review-workflows/notes/entry-stage-and-assignee.md
+      - { type: action, name: move_stage, when: 'session.roles.contains("reviewer")' }
+      - { type: action, name: assign_entry, when: 'session.roles.contains("reviewer")' }
+      # Chunk 13: translators may restore versions in their languages, which deletes the draft's
+      # component rows and makes new ones; the rule lets translators delete nothing. Only
+      # translators with languages (nobody else gets the exception). The lifted rule makes the
+      # body the boundary: restore_version refuses, before any write, unless
+      # content::restore_refusal passes for the version AND for the live draft row (its locale
+      # and creator): the language (may_write_locale, so a locale-less entry is refused to a
+      # translator), reviewers, and an author's own entries (may_write_any or created_by_id).
+      # Scenarios: tests/scenarios/content-history.yaml (translator-*, writer-restores-*).
+      # Spec: agents/chunks/13-content-history/notes/restore.md ("Who may restore")
+      - { type: action, name: restore_version, when: 'session.roles.contains("translator") && session.locales.len() > 0' }

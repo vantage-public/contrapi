@@ -1,0 +1,125 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/product-page?locale=en&status=published"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": {
+      "id": 1,
+      "documentId": "ur5trwmxxdld011d4kcn82kc",
+      "heading": "Products",
+      "sub_heading": "Buy products to supercharge your journey",
+      "featured_heading": "Featured",
+      "featured_sub_heading": "Pick from our most popular collection",
+      "popular_heading": "Popular",
+      "popular_sub_heading": "Recently rose to popularity",
+      "createdAt": "2024-09-09T13:05:40.981Z",
+      "updatedAt": "2026-02-19T21:52:36.088Z",
+      "publishedAt": "2026-02-19T21:52:36.070Z",
+      "locale": "en",
+      "localizations": [
+        {
+          "id": 2,
+          "documentId": "ur5trwmxxdld011d4kcn82kc",
+          "heading": "Produits",
+          "sub_heading": "Achetez des produits pour dynamiser votre experience",
+          "featured_heading": "À la une",
+          "featured_sub_heading": "Choisissez parmi notre collection la plus populaire",
+          "popular_heading": "Populaire",
+          "popular_sub_heading": "Récemment devenu populaire",
+          "createdAt": "2024-09-10T13:38:21.527Z",
+          "updatedAt": "2026-02-19T21:53:37.834Z",
+          "publishedAt": "2026-02-19T21:53:37.823Z",
+          "locale": "fr"
+        }
+      ],
+      "dynamic_zone": [],
+      "seo": {
+        "id": 23,
+        "metaTitle": "Explore Our Products - LaunchPad Content Solutions",
+        "metaDescription": "Discover our range of innovative products designed to enhance your content delivery experience. From Payload Manager Pro to Rocket Boosters, LaunchPad has everything you need to launch your content with precision.",
+        "keywords": null,
+        "metaRobots": null,
+        "structuredData": null,
+        "metaViewport": null,
+        "canonicalURL": null,
+        "metaImage": {
+          "id": 39,
+          "documentId": "g88f115y0kndyoyjg6t4akv8",
+          "name": "Products.jpg",
+          "alternativeText": null,
+          "caption": null,
+          "focalPoint": null,
+          "width": 1920,
+          "height": 966,
+          "formats": {
+            "large": {
+              "ext": ".jpg",
+              "url": "/uploads/large_Products_e1d1d2b0bf.jpg",
+              "hash": "large_Products_e1d1d2b0bf",
+              "mime": "image/jpeg",
+              "name": "large_Products.jpg",
+              "path": null,
+              "size": 16.07,
+              "width": 1000,
+              "height": 503,
+              "sizeInBytes": 16073
+            },
+            "small": {
+              "ext": ".jpg",
+              "url": "/uploads/small_Products_e1d1d2b0bf.jpg",
+              "hash": "small_Products_e1d1d2b0bf",
+              "mime": "image/jpeg",
+              "name": "small_Products.jpg",
+              "path": null,
+              "size": 4.45,
+              "width": 500,
+              "height": 252,
+              "sizeInBytes": 4445
+            },
+            "medium": {
+              "ext": ".jpg",
+              "url": "/uploads/medium_Products_e1d1d2b0bf.jpg",
+              "hash": "medium_Products_e1d1d2b0bf",
+              "mime": "image/jpeg",
+              "name": "medium_Products.jpg",
+              "path": null,
+              "size": 9.85,
+              "width": 750,
+              "height": 377,
+              "sizeInBytes": 9849
+            },
+            "thumbnail": {
+              "ext": ".jpg",
+              "url": "/uploads/thumbnail_Products_e1d1d2b0bf.jpg",
+              "hash": "thumbnail_Products_e1d1d2b0bf",
+              "mime": "image/jpeg",
+              "name": "thumbnail_Products.jpg",
+              "path": null,
+              "size": 1.61,
+              "width": 245,
+              "height": 123,
+              "sizeInBytes": 1613
+            }
+          },
+          "hash": "Products_e1d1d2b0bf",
+          "ext": ".jpg",
+          "mime": "image/jpeg",
+          "size": 42.59,
+          "url": "/uploads/Products_e1d1d2b0bf.jpg",
+          "previewUrl": null,
+          "provider": "local",
+          "provider_metadata": null,
+          "createdAt": "2024-09-16T12:28:44.143Z",
+          "updatedAt": "2025-04-07T15:22:13.131Z",
+          "publishedAt": "2024-09-16T12:28:44.144Z"
+        }
+      }
+    },
+    "meta": {}
+  }
+}

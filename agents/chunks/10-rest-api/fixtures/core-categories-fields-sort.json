@@ -1,0 +1,67 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/categories?locale=en&fields[0]=name&sort=name:desc"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 3,
+        "documentId": "fi5rtzu2jzqnmzvjg27w45pl",
+        "name": "software"
+      },
+      {
+        "id": 1,
+        "documentId": "qwsvenbtmt0l7qkzuyiw56uo",
+        "name": "rocket"
+      },
+      {
+        "id": 9,
+        "documentId": "z4u6wlz57c4oehmjenqmrl01",
+        "name": "marketing"
+      },
+      {
+        "id": 7,
+        "documentId": "c2kr9hc89hd4rzfunvih66ct",
+        "name": "integration"
+      },
+      {
+        "id": 4,
+        "documentId": "uz0mtwi6x41374llbsdpf5x9",
+        "name": "dashboard"
+      },
+      {
+        "id": 6,
+        "documentId": "i8kax3knvyci2myfc6u56rso",
+        "name": "control"
+      },
+      {
+        "id": 8,
+        "documentId": "f0hsc82gdj5yax2ukpvx394s",
+        "name": "content"
+      },
+      {
+        "id": 2,
+        "documentId": "vbjx3uaqr5u28n1tlcnl5a2w",
+        "name": "booster"
+      },
+      {
+        "id": 5,
+        "documentId": "q7b27x3sjh78ax8j0kpd165s",
+        "name": "analytics"
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 25,
+        "pageCount": 1,
+        "total": 9
+      }
+    }
+  }
+}

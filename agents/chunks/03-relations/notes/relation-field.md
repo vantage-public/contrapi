@@ -1,133 +1,145 @@
 # The relation field in the web edit view, and relation columns in lists
 
-Storage, keys and rules: `storage.md`. Scenarios: `tests/scenarios/relations.yaml`.
+Storage, keys and rules: `storage.md`. Component relation fields: `component-relations.md`.
+Scenarios: `../scenarios/relations.yaml` (the writes; this note's reads and display are checked
+live, below). Re-specced 2026-12-22.
 
 ## What Vantage already does
 
 - Reading the related entries: the model's has_many collection (`article.categories`,
-  `product.plans`), live, sorted by the server; the target names come as dotted columns on the
-  link (`category.name`) or as the target's own records (`product.plans` are plan records).
-  Nothing to build.
+  `product.plans`, `pricingBlock.plans`), live, sorted by the server; target names come as
+  dotted columns on the link (`category.name`) or are the target's own records
+  (`product.plans`). Nothing to build.
 - Picker options: the target's existing list entity (`products`, `categories`, …) with `where`
-  on `locale`, `is_list_row`, `document_id not_in`, `like` on the title column, a `window()`.
-  Same entity, filters and search the list view already uses. Nothing new on the server.
-- Saving: link rows are `create()` / `patch()` / `delete()`; a to-one is a field of the entry's
-  own draft (`$flash()`); refusals arrive with the hook's message and roll back. Nothing to build.
-- Live: another editor's link changes reach the open field through the collection.
-- Status: each content entity already serves `status` (draft / published / modified).
+  on `locale`, `is_list_row: true`, `search_text` `like`, `document_id` `not_in`, and a
+  `window()`; the same entity and filters the list view uses. Nothing new on the server.
+- Saving: link rows are `create()` / `patch()` / `delete()`, a to-one is a field of the entry's
+  draft; refusals arrive with the hook's message. The edit form's `ComponentDraft`
+  (`web/admin/src/components/edit/componentDraft.ts`, chunk 04) already stages a tree of rows
+  and saves inserts parents first, patches, deletes children first: **link rows are rows of
+  that tree** (a to-many relation is a repeatable list whose rows have one field). Nothing new
+  in the save path.
+- Status badges: each D&P entity serves `status` (draft / published / modified).
 
-What is ours: the field component (picker, list, drag, badge), staging changes until Save, and
-the related-entry dialog.
+What is ours: the field component (picker, ordered list, drag, badge), the inverse-side writes,
+and the related-entry dialog.
 
 ## What the user sees in Strapi
 
 `/admin/content-manager/collection-types/api::article.article/<documentId>?plugins[i18n][locale]=en`,
-field "Categories" (Strapi 5.66 source; the running LaunchPad Strapi wasn't opened, see the
-questions):
+field "Categories" (Strapi 5.66 source):
 
-- Label with the count, e.g. "Categories (3)".
-- A combobox "Add or create a relation" (placeholder), searching the target's main field as you
-  type, 10 options per page with more on scroll, each option with the target's status badge;
-  "No relations available" when empty, "Relations are loading" while loading. A "Create a
-  relation" button opens a dialog to create a new target entry (Strapi 5.x).
-- For to-one fields (`ONE_WAY_RELATIONS`: oneToOne, manyToOne) picking replaces the current one;
-  no drag handle.
-- For to-many fields the list below shows 5 rows, then scrolls; "Load More" fetches the next 5
-  from the server. Each row: drag handle ("Drag"), the target's main field as a link
-  (opens the related-entry dialog), the status badge (D&P targets only: Draft, Published,
-  Modified), and a Remove × ("Remove"). Keyboard reorder: Space to grab, arrows, Space to drop,
-  Escape to cancel, with screen-reader announcements ("{item}, moved. New position in list:
-  {position}.").
-- Changes are staged in the form (`connect` / `disconnect` with positions) and saved with the
-  entry's Save; the unsaved-changes guard covers them.
-- The related-entry dialog: the target's edit form ("Edit a relation"), its own Save, and "Go to
-  entry" to open the full page.
-- The published version of an entry (Published tab) shows its relations read-only.
-- Lists: the category list shows "Product" (the name) and "Articles" (a "3 articles" button with
-  a popover of names); the article list shows "Categories" the same way (Strapi list layouts in
-  `strapi_core_store_settings`).
-
-## What the original's code does
-
-- `content-manager/admin/src/pages/EditView/components/FormInputs/Relations/Relations.tsx`:
-  `RelationsField` (server list + staged connect/disconnect merged, `RELATIONS_TO_DISPLAY = 5`),
-  `RelationsInput` (combobox, `idsToOmit` / `idsToInclude` so staged items are excluded or
-  offered again), `RelationsList` (drag and drop, positions sent as `{ before | after | start |
-  end }`), `ListItem` (drag, label, `DocumentStatus`, Remove).
-- `RelationModal.tsx`: the dialog with the target's form, "Go to entry".
-- Server: `controllers/relations.ts` `findAvailable` / `findExisting` (`storage.md`).
+- Label with the count, "Categories (3)".
+- A combobox, placeholder "Add or create a relation", searching the target's main field as you
+  type, 10 options per page, more on scroll, each with the target's status badge; "No relations
+  available" when empty, "Relations are loading" while loading.
+- To-one (manyToOne, oneToOne): picking replaces; no drag handle.
+- To-many: rows with a drag handle ("Drag"), the target's main field as a link (opens the
+  related-entry dialog), the status badge (D&P targets: Draft, Published, Modified), Remove ×
+  ("Remove"). 5 rows, then "Load More". Keyboard reorder: Space to grab, arrows, Space to drop,
+  Escape to cancel, announced ("{item}, moved. New position in list: {position}.").
+- Changes are staged and saved with the entry's Save; the unsaved-changes guard covers them.
+- The related-entry dialog: the target's edit form ("Edit a relation"), its own Save, "Go to
+  entry" to open the full page. **Q4 answered (2026-12-16): keep the dialog.**
+- The Published tab shows relations read-only.
+- Lists: category list "Product" (name) and "Articles" ("3 articles" button with a popover);
+  article list "Categories" the same way.
 
 ## Anti-patterns, and what we do instead
 
-- Paging a list of a handful of entries 5 at a time with "Load More", and diffing staged changes
-  against pages that may not be loaded yet. Ours: the field loads the whole list (LaunchPad's
-  longest is 6; Q6) and scrolls after 5 rows.
-- Positions as relative `{ before: <documentId> }` instructions the server turns into fractions.
-  Ours: the field knows the final order and writes integer positions for the rows that moved.
+- Paging a handful of related entries 5 at a time with "Load More", and diffing staged changes
+  against pages that may not be loaded: the field loads the whole list (LaunchPad's longest is
+  10 logos in a brands block) and scrolls after 5 rows (Q6).
+- Positions sent as `{ before: <documentId> }` that the server turns into fractions: the field
+  knows the final order and writes integer positions for the rows that moved.
 
 ## Our design (names binding)
+
+### What `describe_fields` sends (`content::form_fields`)
+
+A relation field: `#{ name, kind: "relation", label, target, target_entity, target_title,
+to_many, single, entity, column, target_column, position_column, inverse, target_dp }`.
+
+| field | entity (rows written) | column (parent) | target_column | position_column | inverse |
+|---|---|---|---|---|---|
+| article.categories | article_categories | article_id | category_document_id | position | false |
+| category.articles | article_categories | (the article draft's id) | category_document_id | article_position | true |
+| plan.product, category.product | the entry itself | | product_document_id | | false (to-one) |
+| product.plans | plans | | product_document_id | product_position | true |
+| product.categories | categories | | product_document_id | product_position | true |
+| block / card / navbar / footer relations | `component-relations.md` entities | `<source>_id` | `<target>_document_id` | position | false |
 
 ### Components (`web/admin/src/components/edit/relations/`)
 
 - `RelationField`: one per relation field in the layout (replaces the "Relations arrive with
-  chunk 03" placeholder in `fields.tsx`). Props: the field from `describe_fields` (`name`,
-  `label`, `to_many`, `target`), the entry (type, document id, locale, the draft row), and
-  `readOnly` (the published version, and people who may not change it). Renders the label with
-  the count, `RelationPicker`, and `RelationList` (to-many) or the single chosen row (to-one).
-- `RelationPicker`: Ark UI Combobox. Options from the target entity:
-  `where({ locale, is_list_row: true, <title column>: { like: q }, document_id: { not_in:
-  shown } })`, sorted by the title column, read as a `window(0, 20)` and further windows on
-  scroll. Each option: title (or "Untitled") and `StatusBadge`. Empty: "No relations available".
-  Picking adds a staged row (to-one: replaces).
-- `RelationList`: the ordered rows, 5 visible then scrolling; drag with a handle and keyboard
-  reorder (Space, arrows, Escape) with `aria-live` announcements in Strapi's words.
-- `RelationItem`: drag handle (to-many only), the title as a button opening
-  `RelatedEntryDialog`, `StatusBadge` for D&P targets, Remove (×).
-- `RelatedEntryDialog`: the existing edit form for (target type, document id, locale) in an Ark
-  Dialog, its own Save, "Open full page" (Strapi's "Go to entry"). Q4.
-- `StatusBadge`: reuse the list view's badge.
-- Gallery (`/gallery`): each component with empty, loading, error, one item, 6 items, a long
-  title, an untitled target, a to-one, read-only.
+  chunk 03" placeholder in `fields.tsx` and 05's "Relation, waits for 03" in component and
+  block editors). Props: the field rule, the entry (type, document id, locale, draft row), the
+  `ComponentDraft` list key it edits, `readOnly`. Renders "<Label> (<count>)",
+  `RelationPicker`, then `RelationList` (to-many) or `RelationItem` (to-one).
+- `RelationPicker`: Ark UI Combobox, placeholder "Add a relation" (ours: no "or create", Q5).
+  Options from `target_entity`: `where({ locale: entry.locale (none for logo), is_list_row:
+  true, search_text: { like: q }, document_id: { not_in: shown } })`, sorted by `target_title`,
+  `window(0, 20)` and further windows on scroll. Each option: title ("Untitled" when empty) and
+  `StatusBadge` for D&P targets. "No relations available" / "Relations are loading". Picking
+  adds a staged row at the end (to-one: replaces).
+- `RelationList`: ordered rows, 5 visible then scrolling; drag and keyboard reorder through
+  04's `useReorder(draft, listKey, keys, name, readOnly, onGrab)` in
+  `components/edit/components.tsx` (pointer drag on the handle; Space or Enter, arrows, Escape;
+  `aria-live` announcements), the same hook repeatable components and zones use. For an inverse
+  list (category.articles, product.plans) the reorder writes `position_column` on the other
+  entries' rows instead of `position`.
+- `RelationItem`: drag handle (to-many), title as a button opening `RelatedEntryDialog`,
+  `StatusBadge` (D&P targets), Remove (×, "Remove <title>").
+- `RelatedEntryDialog` (Q4): the existing `EditView` form for (target type, document id,
+  locale) inside an Ark Dialog, title "Edit a relation", its own Save and status, and
+  "Open full page" (Strapi's "Go to entry"; ours opens the same route as the list). Closing with
+  unsaved changes asks as the page guard does. Its Save is independent of the outer form's.
+- `StatusBadge`: the list view's badge, reused.
+- Gallery (`/gallery`, section "Relations"): each component with empty, loading, error, one
+  item, 10 items, a long title, an untitled target, a to-one, read-only, a refused save message.
 
-### Reading (one hook, `useRelation(entry, field)` in `relations/useRelation.ts`)
+### Reading (`relations/useRelation.ts`)
 
 | field | rows | names and badges |
 |---|---|---|
-| article.categories | `article.categories` sorted `category_position` | `category.name` on the link (no badge: categories have no D&P) |
-| category.articles | `category.articles` sorted `article_position` | `article.title` on the link; badge from `db.articles.where({ document_id: [the links' article.document_id], locale, is_list_row: true })` |
-| product.plans | `product.plans` sorted `product_position` | the plan records (`name`, `status`) |
-| product.categories | `product.categories` sorted `product_position` | the category records (`name`) |
-| plan.product, category.product | the entry's `product_document_id` | `db.products.where({ document_id, locale, is_list_row: true })` (name, status) |
+| article.categories | `article.categories` sorted `position` | `category.name` on the link (no badge: categories have no D&P) |
+| category.articles | `category.articles` sorted `article_position` | `article.title` on the link; badges from `articles.where({ document_id: [...], locale, is_list_row: true })` |
+| product.plans / product.categories | `product.plans` / `.categories` sorted `product_position` | the plan / category records (`name`, plan `status`) |
+| plan.product, category.product | the entry's `product_document_id` | `product.name` on the entry; badge from `products.where({ document_id, locale, is_list_row: true })` |
+| component links | the source row's collection sorted `position` | `<target>.<title>` on the link; badges from the target entity |
 
-At most two collections per relation field; budgets in `NOTES.md` apply (an article edit view
-adds 1 read, a product 2, a category 3).
+At most two reads per relation field. The edit view's budget (`NOTES.md`): an article +1 read,
+a product +2, a category +3, a page +1 per relation block.
 
 ### Staging and saving
 
-- Changes stay in the form until Save, like Strapi; the unsaved-changes guard and ⌘S include
-  them. Discard reverts them.
-- Save sends, in one tick (one `batch`, not a transaction): the entry draft's `$flash()` (a
-  to-one is `product_document_id` on the draft itself), then for to-many: `create()` per
-  connected row (`article_categories.create({ article_id, category_document_id,
-  category_position })` from the article side; `{ article_id, category_document_id,
-  article_position }` from the category side), `delete()` per removed row, `patch()` of
-  positions for rows whose position changed. For `product.plans` / `product.categories`:
-  `patch()` of each connected plan/category's `product_document_id` (+ position), `patch(...,
-  { product_document_id: null })` for removed ones, `patch({ product_position })` for moved ones.
-- A refused write shows its message in the field (and the toast), the field keeps the staged
-  state so the person can fix and save again; writes that landed stay (not a transaction).
-- The published version and people without the right see the field read-only (no picker, no
-  drag, no Remove).
+- Storing side (article.categories, every component relation): the rows are a list in the
+  entry's `ComponentDraft` (`listKey(parent, field)`), so Save, Discard, the unsaved-changes
+  guard and ⌘S already cover them. A new link: `NewRow` with the target column and position; a
+  removed one: a delete; a moved one: a position patch.
+- To-one: `product_document_id` / `logo_document_id` is a field of the entry draft or the
+  component row; Save sends it with the other fields.
+- Inverse side (category.articles, product.plans, product.categories): on Save, after the entry
+  itself, `create()` / `delete()` on `article_categories` (with the article **draft's** id as
+  `article_id` and `article_position`) or `patch()` of each connected / removed plan or
+  category draft (`product_document_id`, `product_position`); moved rows patch their position.
+  These writes are judged on the other entries (Q1): a refused one shows its message under the
+  field ("You may only change your own entries") and stays staged; the rest stay saved.
+- The published version and people without the right (`$actions` without `save_entry`) see the
+  field read-only: no picker, no drag, no Remove; titles still open the dialog (read-only there
+  too when they may not edit the target).
+- Before Publish: `count_draft_relations` and the dialog (`consistency.md`).
 
 ### Lists
 
-- Article list: "Categories" column = `categories_count`, shown as "3 categories" (button) with a
+- Article list: "Categories" = `categories_count`, shown as "3 categories" (a button) with a
   popover reading `article.categories` on open.
-- Category list: "Product" = `product.name`; "Articles" = `articles_count` with the same popover.
-- These columns come from Strapi's list layouts; they are not sortable (Strapi neither).
+- Category list: "Product" = `product.name`; "Articles" = `articles_count`, same popover.
+- Plan list: "Product" = `product.name`. Product list: nothing new (Strapi's layout).
+- Not sortable (Strapi neither).
 
 ## How it is checked
 
-No scenario (reads and display). Components in `/gallery`; the wired field with `web_open` on
-an article, a category, a plan and a product; refusals by saving as Ann (author) on Ed's entries;
-query counts per edit view against `NOTES.md`.
+No scenario (reads and display). Components in `/gallery`; the wired field with `web_open` on an
+article, a category, a plan, a product and a page with a pricing block; refusals by saving as
+Ann (author) on Ed's entries; query counts per edit view against `NOTES.md`.

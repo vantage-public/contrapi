@@ -1,0 +1,46 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/plans?locale=en&status=draft&fields[0]=name&fields[1]=price"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 1,
+        "documentId": "sltcgbanxa3rmlgj6zob1ex9",
+        "name": "Starter Shuttle",
+        "price": 100
+      },
+      {
+        "id": 2,
+        "documentId": "ysf6c3nbf9n2ik07vr572kve",
+        "name": "Pro Rocket",
+        "price": 3000
+      },
+      {
+        "id": 3,
+        "documentId": "rdvhrmnjyh1phnxur3yw9wk2",
+        "name": "Team Explorer",
+        "price": 15000
+      },
+      {
+        "id": 4,
+        "documentId": "dnz7ts4ymiwdmvemtbebn4k6",
+        "name": "Enterprise Shuttle",
+        "price": null
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 25,
+        "pageCount": 1,
+        "total": 4
+      }
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/categories?locale=fr&sort[0]=name:asc&sort[1]=id:desc&fields=name"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 10,
+        "documentId": "q7b27x3sjh78ax8j0kpd165s",
+        "name": "analyses"
+      },
+      {
+        "id": 12,
+        "documentId": "f0hsc82gdj5yax2ukpvx394s",
+        "name": "contenu"
+      },
+      {
+        "id": 13,
+        "documentId": "i8kax3knvyci2myfc6u56rso",
+        "name": "contrôle"
+      },
+      {
+        "id": 17,
+        "documentId": "qwsvenbtmt0l7qkzuyiw56uo",
+        "name": "fusée"
+      },
+      {
+        "id": 15,
+        "documentId": "c2kr9hc89hd4rzfunvih66ct",
+        "name": "intégration"
+      },
+      {
+        "id": 16,
+        "documentId": "z4u6wlz57c4oehmjenqmrl01",
+        "name": "marketing"
+      },
+      {
+        "id": 11,
+        "documentId": "vbjx3uaqr5u28n1tlcnl5a2w",
+        "name": "propulseur"
+      },
+      {
+        "id": 18,
+        "documentId": "fi5rtzu2jzqnmzvjg27w45pl",
+        "name": "software"
+      },
+      {
+        "id": 14,
+        "documentId": "uz0mtwi6x41374llbsdpf5x9",
+        "name": "tableau de bord"
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 25,
+        "pageCount": 1,
+        "total": 9
+      }
+    }
+  }
+}

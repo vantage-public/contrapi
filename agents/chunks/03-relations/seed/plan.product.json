@@ -1,98 +1,82 @@
 [
-  {
-    "id": 1,
-    "product_document_id": "gqw7wwpeuf4lisyaubf4dtxm",
-    "product_position": 2,
-    "product_key": "gqw7wwpeuf4lisyaubf4dtxm:en:draft"
-  },
-  {
-    "id": 2,
-    "product_document_id": "gqw7wwpeuf4lisyaubf4dtxm",
-    "product_position": 1,
-    "product_key": "gqw7wwpeuf4lisyaubf4dtxm:en:draft"
-  },
-  {
-    "id": 3,
-    "product_document_id": "qa8nr6db29sixxeh0c9vwmyl",
-    "product_position": 2,
-    "product_key": "qa8nr6db29sixxeh0c9vwmyl:en:draft"
-  },
-  {
-    "id": 4,
-    "product_document_id": "qa8nr6db29sixxeh0c9vwmyl",
-    "product_position": 1,
-    "product_key": "qa8nr6db29sixxeh0c9vwmyl:en:draft"
-  },
-  {
-    "id": 5,
-    "product_document_id": "gqw7wwpeuf4lisyaubf4dtxm",
-    "product_position": 1,
-    "product_key": "gqw7wwpeuf4lisyaubf4dtxm:en:published"
-  },
-  {
-    "id": 6,
-    "product_document_id": "qa8nr6db29sixxeh0c9vwmyl",
-    "product_position": 2,
-    "product_key": "qa8nr6db29sixxeh0c9vwmyl:en:published"
-  },
-  {
-    "id": 7,
-    "product_document_id": "qa8nr6db29sixxeh0c9vwmyl",
-    "product_position": 1,
-    "product_key": "qa8nr6db29sixxeh0c9vwmyl:en:published"
-  },
-  {
-    "id": 8,
-    "product_document_id": "qa8nr6db29sixxeh0c9vwmyl",
-    "product_position": 1,
-    "product_key": "qa8nr6db29sixxeh0c9vwmyl:fr:draft"
-  },
-  {
-    "id": 9,
-    "product_document_id": "gqw7wwpeuf4lisyaubf4dtxm",
-    "product_position": 1,
-    "product_key": "gqw7wwpeuf4lisyaubf4dtxm:fr:draft"
-  },
-  {
-    "id": 10,
-    "product_document_id": "gqw7wwpeuf4lisyaubf4dtxm",
-    "product_position": 2,
-    "product_key": "gqw7wwpeuf4lisyaubf4dtxm:fr:draft"
-  },
-  {
-    "id": 11,
-    "product_document_id": "gqw7wwpeuf4lisyaubf4dtxm",
-    "product_position": 2,
-    "product_key": "gqw7wwpeuf4lisyaubf4dtxm:en:published"
-  },
-  {
-    "id": 12,
-    "product_document_id": "qa8nr6db29sixxeh0c9vwmyl",
-    "product_position": 2,
-    "product_key": "qa8nr6db29sixxeh0c9vwmyl:fr:draft"
-  },
-  {
-    "id": 13,
-    "product_document_id": "qa8nr6db29sixxeh0c9vwmyl",
-    "product_position": 1,
-    "product_key": "qa8nr6db29sixxeh0c9vwmyl:fr:published"
-  },
-  {
-    "id": 14,
-    "product_document_id": "gqw7wwpeuf4lisyaubf4dtxm",
-    "product_position": 2,
-    "product_key": "gqw7wwpeuf4lisyaubf4dtxm:fr:published"
-  },
-  {
-    "id": 15,
-    "product_document_id": "gqw7wwpeuf4lisyaubf4dtxm",
-    "product_position": 1,
-    "product_key": "gqw7wwpeuf4lisyaubf4dtxm:fr:published"
-  },
-  {
-    "id": 16,
-    "product_document_id": "qa8nr6db29sixxeh0c9vwmyl",
-    "product_position": 2,
-    "product_key": "qa8nr6db29sixxeh0c9vwmyl:fr:published"
-  }
+ {
+  "id": 1,
+  "product_document_id": "gqw7wwpeuf4lisyaubf4dtxm",
+  "product_position": 2
+ },
+ {
+  "id": 2,
+  "product_document_id": "gqw7wwpeuf4lisyaubf4dtxm",
+  "product_position": 1
+ },
+ {
+  "id": 3,
+  "product_document_id": "qa8nr6db29sixxeh0c9vwmyl",
+  "product_position": 2
+ },
+ {
+  "id": 4,
+  "product_document_id": "qa8nr6db29sixxeh0c9vwmyl",
+  "product_position": 1
+ },
+ {
+  "id": 5,
+  "product_document_id": "gqw7wwpeuf4lisyaubf4dtxm",
+  "product_position": 1
+ },
+ {
+  "id": 6,
+  "product_document_id": "qa8nr6db29sixxeh0c9vwmyl",
+  "product_position": 2
+ },
+ {
+  "id": 7,
+  "product_document_id": "qa8nr6db29sixxeh0c9vwmyl",
+  "product_position": 1
+ },
+ {
+  "id": 8,
+  "product_document_id": "qa8nr6db29sixxeh0c9vwmyl",
+  "product_position": 1
+ },
+ {
+  "id": 9,
+  "product_document_id": "gqw7wwpeuf4lisyaubf4dtxm",
+  "product_position": 1
+ },
+ {
+  "id": 10,
+  "product_document_id": "gqw7wwpeuf4lisyaubf4dtxm",
+  "product_position": 2
+ },
+ {
+  "id": 11,
+  "product_document_id": "gqw7wwpeuf4lisyaubf4dtxm",
+  "product_position": 2
+ },
+ {
+  "id": 12,
+  "product_document_id": "qa8nr6db29sixxeh0c9vwmyl",
+  "product_position": 2
+ },
+ {
+  "id": 13,
+  "product_document_id": "qa8nr6db29sixxeh0c9vwmyl",
+  "product_position": 1
+ },
+ {
+  "id": 14,
+  "product_document_id": "gqw7wwpeuf4lisyaubf4dtxm",
+  "product_position": 2
+ },
+ {
+  "id": 15,
+  "product_document_id": "gqw7wwpeuf4lisyaubf4dtxm",
+  "product_position": 1
+ },
+ {
+  "id": 16,
+  "product_document_id": "qa8nr6db29sixxeh0c9vwmyl",
+  "product_position": 2
+ }
 ]

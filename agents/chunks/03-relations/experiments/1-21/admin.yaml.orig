@@ -1,0 +1,494 @@
+# yaml-language-server: $schema=./api-schema-1.json
+title: Contrapi admin
+description: The web admin for content editors (Strapi-like Content Manager).
+# Content entities: clients save an entry by updating its editable fields (`writable:`, the
+# web's record draft and `$flash()`); the hooks in lib/content.rhai refuse the published row,
+# identity changes, other people's entries for authors and broken field rules. Inserts go
+# through create_entry / clone_entry, deletes through delete_entries, publishing through
+# publish_entries / unpublish_entries / discard_draft (chunk 06).
+# `filter` lists what the list's search (search_text), locale picker, Filters popover and
+# ⌘K palette may narrow by.
+entities:
+  - name: articles
+    observe: article
+    deny: { actions: [insert, delete] }
+    writable: [title, description, slug, content]
+    params:
+      columns: [title, description, slug, content, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [title, description, slug, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
+      default_sort: title
+      row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
+  - name: categories
+    observe: category
+    deny: { actions: [insert, delete] }
+    writable: [name]
+    params:
+      columns: [name, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [name, document_id, locale, created_at, updated_at, is_list_row, search_text, review_stage_id, assignee_id]
+      default_sort: name
+      row_actions: [save_entry, create_translation, clone_entry, delete_entries]
+  - name: faqs
+    observe: faq
+    deny: { actions: [insert, delete] }
+    writable: [question, answer]
+    params:
+      columns: [question, answer, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [question, answer, document_id, locale, created_at, updated_at, is_list_row, search_text, review_stage_id, assignee_id]
+      default_sort: question
+      row_actions: [save_entry, create_translation, clone_entry, delete_entries]
+  - name: logos
+    observe: logo
+    deny: { actions: [insert, delete] }
+    writable: [company]
+    params:
+      columns: [company, document_id, locale, published_at, created_at, updated_at, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [company, document_id, locale, created_at, updated_at, is_list_row, search_text, review_stage_id, assignee_id]
+      default_sort: company
+      row_actions: [save_entry, clone_entry, delete_entries]
+  - name: pages
+    observe: page
+    deny: { actions: [insert, delete] }
+    writable: [slug]
+    params:
+      columns: [slug, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [slug, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
+      default_sort: slug
+      row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
+  - name: plans
+    observe: plan
+    deny: { actions: [insert, delete] }
+    writable: [name, price, sub_text, featured]
+    params:
+      columns: [name, price, sub_text, featured, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [name, price, sub_text, featured, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
+      default_sort: name
+      row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
+  - name: products
+    observe: product
+    deny: { actions: [insert, delete] }
+    writable: [name, price, description, slug, featured]
+    params:
+      columns: [name, price, description, slug, featured, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [name, price, description, slug, featured, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
+      default_sort: name
+      row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
+  - name: redirections
+    observe: redirection
+    deny: { actions: [insert, delete] }
+    writable: [source, destination]
+    params:
+      columns: [source, destination, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [source, destination, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
+      default_sort: source
+      row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, clone_entry, delete_entries]
+  - name: testimonials
+    observe: testimonial
+    deny: { actions: [insert, delete] }
+    writable: [text]
+    params:
+      columns: [text, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [text, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
+      default_sort: text
+      row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
+  - name: blog_page
+    observe: blog_page
+    deny: { actions: [insert, delete] }
+    writable: [heading, sub_heading]
+    params:
+      columns: [heading, sub_heading, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [heading, sub_heading, document_id, locale, created_at, updated_at, is_list_row, search_text, review_stage_id, assignee_id]
+      default_sort: heading
+      row_actions: [save_entry, create_translation, clone_entry, delete_entries]
+  - name: product_page
+    observe: product_page
+    deny: { actions: [insert, delete] }
+    writable: [heading, sub_heading, featured_heading, featured_sub_heading, popular_heading, popular_sub_heading]
+    params:
+      columns: [heading, sub_heading, featured_heading, featured_sub_heading, popular_heading, popular_sub_heading, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [heading, sub_heading, featured_heading, featured_sub_heading, popular_heading, popular_sub_heading, document_id, locale, created_at, updated_at, is_list_row, search_text, review_stage_id, assignee_id]
+      default_sort: heading
+      row_actions: [save_entry, create_translation, clone_entry, delete_entries]
+  - name: global
+    observe: global
+    deny: { actions: [insert, delete] }
+    writable: [admin_title, add_to_cart, your_cart, buy_now]
+    params:
+      columns: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
+      default_sort: admin_title
+      row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
+  # Components (chunk 04): the edit form saves each changed component row as its own record
+  # write (create / $flash() / delete), parents before children on insert, children first on
+  # delete; the tables' hooks judge every write (one parent, no move, a single place taken, the
+  # published row, the owner, the field rules). A parent column may be set on insert only (the
+  # hook refuses a move). `filter` holds the parent columns so `plans.perks` etc. open through
+  # the parents' has_many. Spec: agents/chunks/04-components/notes/storage.md, "API".
+  - name: seos
+    observe: seo
+    writable: [meta_title, meta_description, keywords, meta_robots, structured_data, meta_viewport, canonical_url, article_id, blog_page_id, global_id, page_id, product_page_id, position]
+    params:
+      columns: [meta_title, meta_description, keywords, meta_robots, structured_data, meta_viewport, canonical_url, article_id, blog_page_id, global_id, page_id, product_page_id, position, updated_at]
+      filter: [article_id, blog_page_id, global_id, page_id, product_page_id]
+      default_sort: position
+  - name: navbars
+    observe: navbar
+    writable: [global_id, position]
+    params:
+      columns: [global_id, position, updated_at]
+      filter: [global_id]
+      default_sort: position
+  - name: footers
+    observe: footer
+    writable: [description, copyright, designed_developed_by, built_with, global_id, position]
+    params:
+      columns: [description, copyright, designed_developed_by, built_with, global_id, position, updated_at]
+      filter: [global_id]
+      default_sort: position
+  - name: links
+    observe: link
+    writable: [text, url, target, navbar_left_navbar_items_id, navbar_right_navbar_items_id, footer_internal_links_id, footer_policy_links_id, footer_social_media_links_id, social_icon_link_id, position]
+    params:
+      columns: [text, url, target, navbar_left_navbar_items_id, navbar_right_navbar_items_id, footer_internal_links_id, footer_policy_links_id, footer_social_media_links_id, social_icon_link_id, position, updated_at]
+      filter: [navbar_left_navbar_items_id, navbar_right_navbar_items_id, footer_internal_links_id, footer_policy_links_id, footer_social_media_links_id, social_icon_link_id]
+      default_sort: position
+  - name: buttons
+    observe: button
+    writable: [text, url, target, variant, plan_id, hero_block_id, cta_block_id, position]
+    params:
+      columns: [text, url, target, variant, plan_id, hero_block_id, cta_block_id, position, updated_at]
+      filter: [plan_id, hero_block_id, cta_block_id]
+      default_sort: position
+  - name: perks
+    observe: perk
+    writable: [text, plan_perks_id, plan_additional_perks_id, product_id, position]
+    params:
+      columns: [text, plan_perks_id, plan_additional_perks_id, product_id, position, updated_at]
+      filter: [plan_perks_id, plan_additional_perks_id, product_id]
+      default_sort: position
+  - name: people
+    observe: person
+    writable: [firstname, lastname, job, testimonial_id, section_id, position]
+    params:
+      columns: [firstname, lastname, job, testimonial_id, section_id, position, updated_at]
+      filter: [testimonial_id, section_id]
+      default_sort: position
+  # Dynamic zones (chunk 05): a zone is its owner's `blocks` (one owner column per zone type),
+  # ordered by `position` across component types; a block's content is one row of its
+  # component's entity (`block_id`), nested components hang under it as in chunk 04. Every write
+  # is a record write the tables' hooks judge (the zone's allowed components, one row per block of
+  # the block's own type, no move, no type change, the published row, the owner). `filter` holds
+  # `block_id` and every parent column (batch reads with `in`, and the parents' has_many).
+  # Spec: agents/chunks/05-dynamic-zones/notes/storage.md, "API".
+  - name: blocks
+    observe: block
+    writable: [page_id, article_id, product_id, blog_page_id, product_page_id, position, component]
+    params:
+      columns: [page_id, article_id, product_id, blog_page_id, product_page_id, position, component, updated_at]
+      filter: [page_id, article_id, product_id, blog_page_id, product_page_id, component]
+      default_sort: position
+  - name: hero_blocks
+    observe: hero_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: cta_blocks
+    observe: cta_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: features_blocks
+    observe: features_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: faq_blocks
+    observe: faq_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: brands_blocks
+    observe: brands_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: pricing_blocks
+    observe: pricing_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: launches_blocks
+    observe: launches_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: how_it_works_blocks
+    observe: how_it_works_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: testimonials_blocks
+    observe: testimonials_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: related_articles_blocks
+    observe: related_articles_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: related_products_blocks
+    observe: related_products_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: form_section_blocks
+    observe: form_section_block
+    writable: [heading, sub_heading, block_id, position]
+    params:
+      columns: [heading, sub_heading, block_id, position, updated_at]
+      filter: [block_id]
+      default_sort: position
+  - name: globe_cards
+    observe: globe_card
+    writable: [title, description, span, features_block_id, position]
+    params:
+      columns: [title, description, span, features_block_id, position, updated_at]
+      filter: [features_block_id]
+      default_sort: position
+  - name: ray_cards
+    observe: ray_card
+    writable: [title, description, span, features_block_id, position]
+    params:
+      columns: [title, description, span, features_block_id, position, updated_at]
+      filter: [features_block_id]
+      default_sort: position
+  - name: graph_cards
+    observe: graph_card
+    writable: [title, description, highlighted_text, span, features_block_id, position]
+    params:
+      columns: [title, description, highlighted_text, span, features_block_id, position, updated_at]
+      filter: [features_block_id]
+      default_sort: position
+  - name: social_media_cards
+    observe: social_media_card
+    writable: [title, description, span, features_block_id, position]
+    params:
+      columns: [title, description, span, features_block_id, position, updated_at]
+      filter: [features_block_id]
+      default_sort: position
+  - name: steps
+    observe: step
+    writable: [title, description, how_it_works_block_id, position]
+    params:
+      columns: [title, description, how_it_works_block_id, position, updated_at]
+      filter: [how_it_works_block_id]
+      default_sort: position
+  - name: launches
+    observe: launch
+    writable: [mission_number, title, description, launches_block_id, position]
+    params:
+      columns: [mission_number, title, description, launches_block_id, position, updated_at]
+      filter: [launches_block_id]
+      default_sort: position
+  - name: forms
+    observe: form
+    writable: [form_section_block_id, position]
+    params:
+      columns: [form_section_block_id, position, updated_at]
+      filter: [form_section_block_id]
+      default_sort: position
+  - name: sections
+    observe: section
+    writable: [heading, sub_heading, form_section_block_id, position]
+    params:
+      columns: [heading, sub_heading, form_section_block_id, position, updated_at]
+      filter: [form_section_block_id]
+      default_sort: position
+  - name: social_icon_links
+    observe: social_icon_link
+    writable: [form_section_block_id, position]
+    params:
+      columns: [form_section_block_id, position, updated_at]
+      filter: [form_section_block_id]
+      default_sort: position
+  - name: form_inputs
+    observe: form_input
+    writable: [type, name, placeholder, form_id, position]
+    params:
+      columns: [type, name, placeholder, form_id, position, updated_at]
+      filter: [form_id]
+      default_sort: position
+  - name: graph_top_items
+    observe: graph_top_item
+    writable: [number, text, graph_card_id, position]
+    params:
+      columns: [number, text, graph_card_id, position, updated_at]
+      filter: [graph_card_id]
+      default_sort: position
+  - name: ray_items
+    observe: ray_items
+    writable: [item_1, item_2, item_3, ray_card_before_ray_items_id, ray_card_after_ray_items_id, position]
+    params:
+      columns: [item_1, item_2, item_3, ray_card_before_ray_items_id, ray_card_after_ray_items_id, position, updated_at]
+      filter: [ray_card_before_ray_items_id, ray_card_after_ray_items_id]
+      default_sort: position
+  # The menu's dots: entries waiting to be published, per type, locale and creator (one query,
+  # live; only groups with something waiting). Chunk 09: an author's dot counts their own
+  # (created_by_id), and the editorial rule narrows it for pure authors.
+  - name: waiting_by_type
+    observe: waiting_by_type
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [type, locale, created_by_id, waiting, ready]
+  # Chunk 09: the worklists' rows (Home's sections, the To publish queue): one row per entry as
+  # the lists show it, with its status and who created and last edited it. Read-only; the
+  # editorial rule narrows it for pure authors. `publish_entries` gives each row its Publish in
+  # `$actions` (who may publish it). Spec: agents/chunks/09-editorial-roles/notes/worklists.md
+  - name: entry_queue
+    observe: entry_queue
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [type, row_id, document_id, locale, title, status, has_draft_and_publish, created_by_id, created_by_name, updated_by_id, updated_by_name, content_updated_at,
+                review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name, stage_changed_at, stage_changed_by_name, ready_to_publish]
+      filter: [type, locale, status, created_by_id, updated_by_id, has_draft_and_publish, document_id, review_stage_id, assignee_id, ready_to_publish]
+      default_sort: -content_updated_at
+      row_actions: [publish_entries]
+  # Chunk 07: the configured locales (every picker, the switcher, the default), read-only:
+  # locales are managed on the desktop. Loaded whole and kept live, so a locale added on the
+  # desktop appears in every picker at once.
+  - name: locales
+    observe: locale
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [code, name, is_default, created_at]
+      default_sort: created_at
+    api: { load: instant }
+  # Review workflows (chunk 12), read-only: configured on the desktop. The stages (badges, the
+  # stage filter's options, the queue's chips, the panel's select) and which types use which
+  # workflow (where the stage column, filter and panel show). Stage roles aren't served (people
+  # and roles aren't, 09): the web asks review_options what this person may do.
+  # Spec: agents/chunks/12-review-workflows/notes/workflows-and-stages.md ("Served to the web")
+  - name: review_stages
+    observe: review_stage
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [workflow_id, name, color, position]
+      filter: [workflow_id]
+      default_sort: position
+    api: { load: instant }
+  - name: review_workflow_types
+    observe: review_workflow_type
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [workflow_id, workflow.name, workflow.required_stage_id]
+      default_sort: workflow_id
+    api: { load: instant }
+  # The translator's worklist (ours): every default-locale entry × other locale, with its state.
+  - name: translation_todo
+    observe: translation_todo
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [type, document_id, locale, title, target_title, state, source_locale, source_updated_at, translated_at, translated_by_name]
+      filter: [type, locale, state, document_id]
+      default_sort: -source_updated_at
+  # Chunk 13: an entry's content history (the History page's version list), read-only and live:
+  # versions are written by the actions only. `data` (the snapshot, tens of KB) is never served;
+  # version_preview answers for one version. The editorial rule narrows it like the entries.
+  # Spec: agents/chunks/13-content-history/notes/history-page.md
+  - name: history_versions
+    observe: history_version
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [entry_type, document_id, locale, status, event, taken_at, author_id, author_name, changed_fields, restored_from, expires_at]
+      filter: [entry_type, document_id, locale, author_id]
+      default_sort: -taken_at
+  # Chunk 14: releases, read-only for clients (every write goes through the release actions
+  # below). The table rules (table/release.yaml, release_action.yaml) show them to whoever may
+  # publish in some language; authors read none, and see their own entries' planned releases
+  # through entry_releases (Q1). Readiness isn't stored: check_release and release_readiness
+  # work it out when the page asks. Spec: agents/chunks/14-releases/notes/screens.md
+  - name: releases
+    observe: release
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [name, state, release_mode, released_at, published_count, unpublished_count, skipped_count, entry_count, created_at, updated_at, created_by_id, created_by.name]
+      filter: [state, release_mode]
+      default_sort: -updated_at
+  - name: release_actions
+    observe: release_action
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [release_id, type, entry_type, document_id, locale, entry_title, outcome, reason, created_at]
+      filter: [release_id, entry_type, document_id, locale, outcome, type]
+      default_sort: created_at
+  # The planned releases an entry is in: the edit view's Releases box, the list's "To be
+  # released in" column and the Add to release dialog. The editorial rule narrows it for pure
+  # authors to their own entries.
+  - name: entry_releases
+    observe: entry_release
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [release_id, release_name, type, entry_type, document_id, locale]
+      filter: [entry_type, document_id, locale, release_id]
+      default_sort: release_name
+
+# delete_entries: the list's row and bulk delete for every content type (the type is checked
+# against lib/content.rhai inside the action).
+# create_entry, clone_entry: new entries and duplicates; generate_uid, check_uid: the slug
+# field; describe_fields: the field rules the form shows (`*`, counters, hints).
+# publish_entries, unpublish_entries, discard_draft, check_publish: draft & publish (chunk 06;
+# the role checks are inside). `publishing`, the flag publish_entries holds while it rewrites
+# the published row, is in no entity's columns or writable; published_at stays read-only.
+# create_translation, save_filled_translation, mark_translated, translation_diff: translations
+# (chunk 07; the role, owner and locale checks are inside). add_locale and delete_locale are
+# desktop only and not listed. publish_entries, unpublish_entries and check_publish take
+# `locales` for several locales at once.
+# Chunk 09: every action checks the caller's roles and languages in its body (lib/content.rhai)
+# and the editorial rule holds every write; the content entities' `row_actions` (with the
+# action files' `when:`) only tell the web, per record, which of them this person may use
+# (`$actions`; save_entry is a marker for "may edit"). check_delete names the other people's
+# versions a Delete in all languages takes (Q9). People and roles are not served at all.
+# Chunk 12: move_stage and assign_entry write an entry's review stage and assignee (entry_review
+# isn't served: clients change it only through them); review_options says what the edit view's
+# panel offers this person; assignee_options lists who may be assigned (names and role labels).
+# Chunk 13: snapshot_version (the edit view after each Save, rate-limited), restore_version and
+# version_preview (the History page). record_history_baseline and purge_expired_history are
+# desktop only and not listed.
+# Chunk 14: releases. save_release, delete_release (manage), add_to_release, remove_from_release,
+# set_release_action_type (entries, per language), release_publish (the run), release_from_skipped;
+# check_release and release_readiness (readiness, read-time) and release_rights (which buttons).
+# Every one checks the caller's rights in its body (rights.md).
+actions: [sign_in, sign_out, me, record_actions, delete_entries, check_delete, create_entry, clone_entry, generate_uid, check_uid, describe_fields,
+          publish_entries, unpublish_entries, discard_draft, check_publish,
+          create_translation, save_filled_translation, mark_translated, translation_diff,
+          move_stage, assign_entry, review_options, assignee_options,
+          snapshot_version, restore_version, version_preview,
+          save_release, delete_release, add_to_release, remove_from_release, set_release_action_type,
+          release_publish, check_release, release_readiness, release_rights, release_from_skipped]
+
+auth:
+  local: session
+  ci: session
+  prod: session

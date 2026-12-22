@@ -1,0 +1,123 @@
+# yaml-language-server: $schema=./api-schema-1.json
+title: Contrapi admin
+description: The web admin for content editors (Strapi-like Content Manager).
+# Content entities: clients save an entry by updating its editable fields (`writable:`, the
+# web's record draft and `$flash()`); the hooks in lib/content.rhai refuse the published row,
+# identity changes, other people's entries for authors and broken field rules. Inserts go
+# through create_entry / clone_entry, deletes through delete_entries; publish is chunk 06.
+# `filter` lists what the list's search (search_text), locale picker, Filters popover and
+# ⌘K palette may narrow by.
+entities:
+  - name: articles
+    observe: article
+    deny: { actions: [insert, delete] }
+    writable: [title, description, slug, content]
+    params:
+      columns: [title, description, slug, content, document_id, locale, published_at, published_version_at, created_at, updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      filter: [title, description, slug, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
+      default_sort: title
+  - name: categories
+    observe: category
+    deny: { actions: [insert, delete] }
+    writable: [name]
+    params:
+      columns: [name, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      filter: [name, document_id, locale, created_at, updated_at, is_list_row, search_text]
+      default_sort: name
+  - name: faqs
+    observe: faq
+    deny: { actions: [insert, delete] }
+    writable: [question, answer]
+    params:
+      columns: [question, answer, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      filter: [question, answer, document_id, locale, created_at, updated_at, is_list_row, search_text]
+      default_sort: question
+  - name: logos
+    observe: logo
+    deny: { actions: [insert, delete] }
+    writable: [company]
+    params:
+      columns: [company, document_id, locale, published_at, created_at, updated_at, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      filter: [company, document_id, locale, created_at, updated_at, is_list_row, search_text]
+      default_sort: company
+  - name: pages
+    observe: page
+    deny: { actions: [insert, delete] }
+    writable: [slug]
+    params:
+      columns: [slug, document_id, locale, published_at, published_version_at, created_at, updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      filter: [slug, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
+      default_sort: slug
+  - name: plans
+    observe: plan
+    deny: { actions: [insert, delete] }
+    writable: [name, price, sub_text, featured]
+    params:
+      columns: [name, price, sub_text, featured, document_id, locale, published_at, published_version_at, created_at, updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      filter: [name, price, sub_text, featured, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
+      default_sort: name
+  - name: products
+    observe: product
+    deny: { actions: [insert, delete] }
+    writable: [name, price, description, slug, featured]
+    params:
+      columns: [name, price, description, slug, featured, document_id, locale, published_at, published_version_at, created_at, updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      filter: [name, price, description, slug, featured, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
+      default_sort: name
+  - name: redirections
+    observe: redirection
+    deny: { actions: [insert, delete] }
+    writable: [source, destination]
+    params:
+      columns: [source, destination, document_id, locale, published_at, published_version_at, created_at, updated_at, status, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      filter: [source, destination, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
+      default_sort: source
+  - name: testimonials
+    observe: testimonial
+    deny: { actions: [insert, delete] }
+    writable: [text]
+    params:
+      columns: [text, document_id, locale, published_at, published_version_at, created_at, updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      filter: [text, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
+      default_sort: text
+  - name: blog_page
+    observe: blog_page
+    deny: { actions: [insert, delete] }
+    writable: [heading, sub_heading]
+    params:
+      columns: [heading, sub_heading, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      filter: [heading, sub_heading, document_id, locale, created_at, updated_at, is_list_row, search_text]
+      default_sort: heading
+  - name: product_page
+    observe: product_page
+    deny: { actions: [insert, delete] }
+    writable: [heading, sub_heading, featured_heading, featured_sub_heading, popular_heading, popular_sub_heading]
+    params:
+      columns: [heading, sub_heading, featured_heading, featured_sub_heading, popular_heading, popular_sub_heading, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      filter: [heading, sub_heading, featured_heading, featured_sub_heading, popular_heading, popular_sub_heading, document_id, locale, created_at, updated_at, is_list_row, search_text]
+      default_sort: heading
+  - name: global
+    observe: global
+    deny: { actions: [insert, delete] }
+    writable: [admin_title, add_to_cart, your_cart, buy_now]
+    params:
+      columns: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, published_at, published_version_at, created_at, updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name]
+      filter: [admin_title, add_to_cart, your_cart, buy_now, document_id, locale, created_at, updated_at, is_list_row, search_text, status]
+      default_sort: admin_title
+  # The menu's dots: entries waiting to be published, per type and locale (one query, live).
+  - name: waiting_by_type
+    observe: waiting_by_type
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [type, locale, waiting]
+
+# delete_entries: the list's row and bulk delete for every content type (the type is checked
+# against lib/content.rhai inside the action).
+# create_entry, clone_entry: new entries and duplicates; generate_uid, check_uid: the slug
+# field; describe_fields: the field rules the form shows (`*`, counters, hints).
+actions: [sign_in, sign_out, delete_entries, create_entry, clone_entry, generate_uid, check_uid, describe_fields]
+
+auth:
+  local: session
+  ci: session
+  prod: session

@@ -1,0 +1,398 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/global?locale=en&status=draft"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": {
+      "id": 1,
+      "documentId": "en793kiwci00j3coe6fxod3r",
+      "admin_title": "Global",
+      "add_to_cart": "Add to cart",
+      "your_cart": "Your cart",
+      "buy_now": "Buy now!",
+      "createdAt": "2024-08-07T10:40:21.837Z",
+      "updatedAt": "2026-02-19T23:03:00.765Z",
+      "publishedAt": null,
+      "locale": "en",
+      "seo": {
+        "id": 3,
+        "metaTitle": "LaunchPad - Deliver Your Content into Orbit",
+        "metaDescription": "LaunchPad is the ultimate solution for delivering content at warp speed. Explore how our advanced technology launches your digital assets into space, making sure they reach your audience faster and more reliably.",
+        "keywords": null,
+        "metaRobots": null,
+        "structuredData": null,
+        "metaViewport": null,
+        "canonicalURL": null,
+        "metaImage": {
+          "id": 38,
+          "documentId": "vaipw3ju1syr4fjte2vstyry",
+          "name": "LaunchPad.jpg",
+          "alternativeText": null,
+          "caption": null,
+          "focalPoint": null,
+          "width": 1920,
+          "height": 967,
+          "formats": {
+            "large": {
+              "ext": ".jpg",
+              "url": "/uploads/large_Launch_Pad_2ce50f287f.jpg",
+              "hash": "large_Launch_Pad_2ce50f287f",
+              "mime": "image/jpeg",
+              "name": "large_LaunchPad.jpg",
+              "path": null,
+              "size": 14.47,
+              "width": 1000,
+              "height": 504,
+              "sizeInBytes": 14472
+            },
+            "small": {
+              "ext": ".jpg",
+              "url": "/uploads/small_Launch_Pad_2ce50f287f.jpg",
+              "hash": "small_Launch_Pad_2ce50f287f",
+              "mime": "image/jpeg",
+              "name": "small_LaunchPad.jpg",
+              "path": null,
+              "size": 4.55,
+              "width": 500,
+              "height": 252,
+              "sizeInBytes": 4546
+            },
+            "medium": {
+              "ext": ".jpg",
+              "url": "/uploads/medium_Launch_Pad_2ce50f287f.jpg",
+              "hash": "medium_Launch_Pad_2ce50f287f",
+              "mime": "image/jpeg",
+              "name": "medium_LaunchPad.jpg",
+              "path": null,
+              "size": 9.74,
+              "width": 750,
+              "height": 378,
+              "sizeInBytes": 9736
+            },
+            "thumbnail": {
+              "ext": ".jpg",
+              "url": "/uploads/thumbnail_Launch_Pad_2ce50f287f.jpg",
+              "hash": "thumbnail_Launch_Pad_2ce50f287f",
+              "mime": "image/jpeg",
+              "name": "thumbnail_LaunchPad.jpg",
+              "path": null,
+              "size": 1.47,
+              "width": 245,
+              "height": 123,
+              "sizeInBytes": 1470
+            }
+          },
+          "hash": "Launch_Pad_2ce50f287f",
+          "ext": ".jpg",
+          "mime": "image/jpeg",
+          "size": 38.91,
+          "url": "/uploads/Launch_Pad_2ce50f287f.jpg",
+          "previewUrl": null,
+          "provider": "local",
+          "provider_metadata": null,
+          "createdAt": "2024-09-16T12:27:09.937Z",
+          "updatedAt": "2025-04-07T15:22:12.978Z",
+          "publishedAt": "2024-09-16T12:27:09.938Z"
+        }
+      },
+      "navbar": {
+        "id": 1,
+        "left_navbar_items": [
+          {
+            "id": 1,
+            "text": "Pricing",
+            "URL": "/pricing",
+            "target": null
+          },
+          {
+            "id": 2,
+            "text": "Products",
+            "URL": "/products",
+            "target": null
+          },
+          {
+            "id": 3,
+            "text": "Blog",
+            "URL": "/blog",
+            "target": null
+          },
+          {
+            "id": 4,
+            "text": "Contact",
+            "URL": "/contact",
+            "target": null
+          },
+          {
+            "id": 5,
+            "text": "FAQ",
+            "URL": "/faq",
+            "target": null
+          }
+        ],
+        "right_navbar_items": [
+          {
+            "id": 6,
+            "text": "Book a demo",
+            "URL": "/contact",
+            "target": null
+          },
+          {
+            "id": 7,
+            "text": "Sign up",
+            "URL": "/sign-up",
+            "target": null
+          }
+        ],
+        "logo": {
+          "id": 8,
+          "documentId": "qb5sukjx6sdpaamsqe0p1ptm",
+          "company": "LaunchPad",
+          "createdAt": "2024-08-07T10:35:40.594Z",
+          "updatedAt": "2024-09-09T11:33:00.624Z",
+          "publishedAt": "2024-09-09T11:33:00.613Z",
+          "image": {
+            "id": 10,
+            "documentId": "xvftb2pgf1y959adxuqgn5vx",
+            "name": "logo.png",
+            "alternativeText": null,
+            "caption": null,
+            "focalPoint": null,
+            "width": 1024,
+            "height": 1024,
+            "formats": {
+              "large": {
+                "ext": ".png",
+                "url": "/uploads/large_logo_6a13c79c4b.png",
+                "hash": "large_logo_6a13c79c4b",
+                "mime": "image/png",
+                "name": "large_logo.png",
+                "path": null,
+                "size": 370.62,
+                "width": 1000,
+                "height": 1000,
+                "sizeInBytes": 370620
+              },
+              "small": {
+                "ext": ".png",
+                "url": "/uploads/small_logo_6a13c79c4b.png",
+                "hash": "small_logo_6a13c79c4b",
+                "mime": "image/png",
+                "name": "small_logo.png",
+                "path": null,
+                "size": 95.33,
+                "width": 500,
+                "height": 500,
+                "sizeInBytes": 95333
+              },
+              "medium": {
+                "ext": ".png",
+                "url": "/uploads/medium_logo_6a13c79c4b.png",
+                "hash": "medium_logo_6a13c79c4b",
+                "mime": "image/png",
+                "name": "medium_logo.png",
+                "path": null,
+                "size": 236.68,
+                "width": 750,
+                "height": 750,
+                "sizeInBytes": 236682
+              },
+              "thumbnail": {
+                "ext": ".png",
+                "url": "/uploads/thumbnail_logo_6a13c79c4b.png",
+                "hash": "thumbnail_logo_6a13c79c4b",
+                "mime": "image/png",
+                "name": "thumbnail_logo.png",
+                "path": null,
+                "size": 12.03,
+                "width": 156,
+                "height": 156,
+                "sizeInBytes": 12030
+              }
+            },
+            "hash": "logo_6a13c79c4b",
+            "ext": ".png",
+            "mime": "image/png",
+            "size": 122.96,
+            "url": "/uploads/logo_6a13c79c4b.png",
+            "previewUrl": null,
+            "provider": "local",
+            "provider_metadata": null,
+            "createdAt": "2024-08-07T10:35:35.923Z",
+            "updatedAt": "2025-04-07T15:22:11.054Z",
+            "publishedAt": "2024-08-07T10:35:35.923Z"
+          }
+        }
+      },
+      "footer": {
+        "id": 1,
+        "description": "LaunchPad is a rapid content delivery platform that helps you deliver content to your users in a fast and efficient way.",
+        "copyright": "Copyright © 2024 Strapi INC ",
+        "designed_developed_by": "Designed and Developed by Strapi & Aceternity",
+        "built_with": "built with Strapi, Next.js, Tailwind CSS, Framer Motion, Aceternity UI, and icons8",
+        "internal_links": [
+          {
+            "id": 8,
+            "text": "Pricing",
+            "URL": "/pricing",
+            "target": null
+          },
+          {
+            "id": 9,
+            "text": "Blog",
+            "URL": "/blog",
+            "target": null
+          },
+          {
+            "id": 10,
+            "text": "Products",
+            "URL": "/products",
+            "target": null
+          },
+          {
+            "id": 11,
+            "text": "FAQ",
+            "URL": "/faq",
+            "target": null
+          },
+          {
+            "id": 12,
+            "text": "Contact",
+            "URL": "/contact",
+            "target": null
+          },
+          {
+            "id": 13,
+            "text": "Sign up",
+            "URL": "/sign-up",
+            "target": null
+          }
+        ],
+        "policy_links": [
+          {
+            "id": 14,
+            "text": "Privacy Policy",
+            "URL": "/",
+            "target": null
+          },
+          {
+            "id": 15,
+            "text": "Terms of Service",
+            "URL": "/",
+            "target": null
+          },
+          {
+            "id": 16,
+            "text": "Refund Policy",
+            "URL": "/",
+            "target": null
+          }
+        ],
+        "social_media_links": [
+          {
+            "id": 17,
+            "text": "X",
+            "URL": "https://x.com/strapijs",
+            "target": "_blank"
+          },
+          {
+            "id": 18,
+            "text": "LinkedIn",
+            "URL": "https://linkedin.com/strapi",
+            "target": "_blank"
+          },
+          {
+            "id": 19,
+            "text": "GitHub",
+            "URL": "https://github.com/strapi/launchpad",
+            "target": "_blank"
+          }
+        ],
+        "logo": {
+          "id": 8,
+          "documentId": "qb5sukjx6sdpaamsqe0p1ptm",
+          "company": "LaunchPad",
+          "createdAt": "2024-08-07T10:35:40.594Z",
+          "updatedAt": "2024-09-09T11:33:00.624Z",
+          "publishedAt": "2024-09-09T11:33:00.613Z",
+          "image": {
+            "id": 10,
+            "documentId": "xvftb2pgf1y959adxuqgn5vx",
+            "name": "logo.png",
+            "alternativeText": null,
+            "caption": null,
+            "focalPoint": null,
+            "width": 1024,
+            "height": 1024,
+            "formats": {
+              "large": {
+                "ext": ".png",
+                "url": "/uploads/large_logo_6a13c79c4b.png",
+                "hash": "large_logo_6a13c79c4b",
+                "mime": "image/png",
+                "name": "large_logo.png",
+                "path": null,
+                "size": 370.62,
+                "width": 1000,
+                "height": 1000,
+                "sizeInBytes": 370620
+              },
+              "small": {
+                "ext": ".png",
+                "url": "/uploads/small_logo_6a13c79c4b.png",
+                "hash": "small_logo_6a13c79c4b",
+                "mime": "image/png",
+                "name": "small_logo.png",
+                "path": null,
+                "size": 95.33,
+                "width": 500,
+                "height": 500,
+                "sizeInBytes": 95333
+              },
+              "medium": {
+                "ext": ".png",
+                "url": "/uploads/medium_logo_6a13c79c4b.png",
+                "hash": "medium_logo_6a13c79c4b",
+                "mime": "image/png",
+                "name": "medium_logo.png",
+                "path": null,
+                "size": 236.68,
+                "width": 750,
+                "height": 750,
+                "sizeInBytes": 236682
+              },
+              "thumbnail": {
+                "ext": ".png",
+                "url": "/uploads/thumbnail_logo_6a13c79c4b.png",
+                "hash": "thumbnail_logo_6a13c79c4b",
+                "mime": "image/png",
+                "name": "thumbnail_logo.png",
+                "path": null,
+                "size": 12.03,
+                "width": 156,
+                "height": 156,
+                "sizeInBytes": 12030
+              }
+            },
+            "hash": "logo_6a13c79c4b",
+            "ext": ".png",
+            "mime": "image/png",
+            "size": 122.96,
+            "url": "/uploads/logo_6a13c79c4b.png",
+            "previewUrl": null,
+            "provider": "local",
+            "provider_metadata": null,
+            "createdAt": "2024-08-07T10:35:35.923Z",
+            "updatedAt": "2025-04-07T15:22:11.054Z",
+            "publishedAt": "2024-08-07T10:35:35.923Z"
+          }
+        }
+      }
+    },
+    "meta": {}
+  }
+}

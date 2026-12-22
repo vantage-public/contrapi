@@ -1,0 +1,400 @@
+# Strapi-compatible REST API (chunk 10): the translator's business logic. PARKED: not run,
+# not in tests/scenarios/ yet. When chunk 10 is built, move it to tests/scenarios/ and run it.
+# Spec: notes/query-params.md, response-shape.md, populate-and-performance.md,
+# access-and-tokens.md.
+#
+# These scenarios call the pure functions of lib/strapi.rhai (no database): scenario tests
+# can't run the Postgres query table strapi_rows, so reads and shapes over real rows are covered
+# by the contract tests (strapi_contract.mjs). Function names and the plan's shape are binding:
+#   strapi::route(plural)                   -> #{ table, single } or ()
+#   strapi::plan(type, args, ctx)           -> the plan map, or #{ error: #{ status, name, message, details } }
+#   strapi::populate_tree(type, populate)   -> the normalised tree, or #{ error: … }
+#   strapi::read_plan(type, tree)           -> [[level, table], …] the reads one request makes
+#   strapi::api_name(table, column), strapi::component_uid(k), strapi::block_key(uid)
+#   strapi::doc_id(id)                      -> the integer a component or row id is sent as
+#   strapi::allowed(caller, type, action)   -> bool
+#   strapi::media_placeholder()             -> the file object of response-shape.md
+# ctx = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } }
+fixtures: [locales]
+vars: {}
+
+scenarios:
+  # ----------------------------------------------------------------- routes and names
+  routes-and-names:
+    session: desktop
+    steps:
+      - step: Plural, single and unknown route names resolve as Strapi's
+        do: |
+          import "strapi" as s;
+          #{ a: s::route("articles"), g: s::route("global"), bp: s::route("blog-page"),
+             bad: s::route("article"), none: s::route("nosuchthings") }
+        assert:
+          - result.a.table == "article" && result.a.single == false
+          - result.g.table == "global" && result.g.single == true
+          - result.bp.table == "blog_page"
+          - result.bad == ()
+          - result.none == ()
+      - step: Column names go out under Strapi's names and component uids map both ways
+        do: |
+          import "strapi" as s;
+          #{ mt: s::api_name("seo", "meta_title"), url: s::api_name("button", "url"),
+             t: s::api_name("social_media_card", "title"), q: s::api_name("faq", "question"),
+             d: s::api_name("article", "document_id"), uid: s::component_uid("form_section_block"),
+             back: s::block_key("dynamic-zone.how-it-works"), unknown: s::block_key("shared.seo") }
+        assert:
+          - result.mt == "metaTitle"
+          - result.url == "URL"
+          - result.t == "Title"
+          - result.q == "question"
+          - result.d == "documentId"
+          - result.uid == "dynamic-zone.form-next-to-section"
+          - result.back == "how_it_works_block"
+          - result.unknown == ()
+      - step: Ids are sent as numbers, seeded component ids keep Strapi's
+        do: |
+          import "strapi" as s;
+          #{ row: s::doc_id(15), seeded: s::doc_id("perk:0000000000000082"),
+             ours: s::doc_id("perk:00ff00ff00ff00ff") }
+        assert:
+          - result.row == 15
+          - result.seeded == 82
+          - type_of(result.ours) == "i64" && result.ours > 0 && result.ours < 9007199254740992
+
+  # ----------------------------------------------------------------- the plan: defaults
+  plan-defaults:
+    session: desktop
+    steps:
+      - step: A bare list reads published rows in the default locale, 25 a page, counted, in id order
+        do: |
+          import "strapi" as s;
+          s::plan("faq", #{}, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } })
+        assert:
+          - result.locale == "en"
+          - result.status == ()                         # faq has no draft & publish
+          - result.paging.mode == "page" && result.paging.page == 1 && result.paging.size == 25
+          - result.count == true
+          - result.order == [["id", "asc"]]
+          - result.where == ()
+        what_if: [plan-dp-default, plan-locale-filter-wins, plan-locale-all, plan-unknown-param]
+
+  plan-dp-default:
+    steps:
+      - step: A draft & publish type reads published rows unless status=draft
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          #{ p: s::plan("article", #{}, c), d: s::plan("article", #{ status: "draft" }, c),
+             odd: s::plan("article", #{ status: "archived" }, c) }
+        assert:
+          - result.p.status == "published"
+          - result.d.status == "draft"
+          - result.odd.status == "published"
+
+  plan-locale-filter-wins:
+    steps:
+      - step: filters[locale] replaces the locale scope, even next to locale=en (golden core-locale-param-and-filter)
+        do: |
+          import "strapi" as s;
+          s::plan("faq", #{ locale: "en", filters: #{ locale: #{ "$eq": "fr" } } },
+                  #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } })
+        assert:
+          - result.locale == ()
+          - result.where == ["and", [["cmp", "locale", "eq", "fr"]]]
+
+  plan-locale-all:
+    steps:
+      - step: locale=* reads every locale
+        do: |
+          import "strapi" as s;
+          s::plan("plan", #{ locale: "*" }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } })
+        assert:
+          - result.locale == "*"
+
+  plan-unknown-param:
+    steps:
+      - step: An unknown top-level parameter is ignored, as the reference does (err-unknown-param)
+        do: |
+          import "strapi" as s;
+          s::plan("faq", #{ foo: "bar" }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } })
+        assert:
+          - result.error == ()
+
+  # ----------------------------------------------------------------- filters
+  plan-filters:
+    session: desktop
+    steps:
+      - step: Implicit $eq, operators, $or, $and and $not become the condition tree
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          #{
+            eq: s::plan("plan", #{ filters: #{ name: "Basic" } }, c).where,
+            ops: s::plan("plan", #{ filters: #{ price: #{ "$lt": "500", "$gte": "0" } } }, c).where,
+            or: s::plan("plan", #{ filters: #{ "$or": [#{ name: #{ "$eq": "Basic" } }, #{ price: #{ "$gt": "500" } }] } }, c).where,
+            not: s::plan("plan", #{ filters: #{ "$not": #{ name: #{ "$eq": "Basic" } } } }, c).where,
+            nul: s::plan("plan", #{ filters: #{ sub_text: #{ "$null": "true" } } }, c).where,
+            doc: s::plan("category", #{ filters: #{ documentId: #{ "$eq": "c2kr9hc89hd4rzfunvih66ct" } } }, c).where,
+          }
+        assert:
+          - result.eq == ["and", [["cmp", "name", "eq", "Basic"]]]
+          - result.ops == ["and", [["and", [["cmp", "price", "lt", "500"], ["cmp", "price", "gte", "0"]]]]]
+          - result.or == ["and", [["or", [["and", [["cmp", "name", "eq", "Basic"]]], ["and", [["cmp", "price", "gt", "500"]]]]]]]
+          - result.not == ["and", [["not", ["and", [["cmp", "name", "eq", "Basic"]]]]]]
+          - result.nul == ["and", [["cmp", "sub_text", "null", true]]]
+          - result.doc == ["and", [["cmp", "document_id", "eq", "c2kr9hc89hd4rzfunvih66ct"]]]
+        what_if: [filter-unknown-key, filter-bad-operator, filter-bad-null, filter-component, filter-relation-before-03, filter-dz-dropped]
+
+  filter-unknown-key:
+    steps:
+      - step: An unknown attribute is 400 Invalid key, as core-f-unknown-key
+        do: |
+          import "strapi" as s;
+          s::plan("plan", #{ filters: #{ nosuchfield: #{ "$eq": "x" } } }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } })
+        assert:
+          - result.error.status == 400
+          - result.error.name == "ValidationError"
+          - result.error.message == "Invalid key nosuchfield"
+          - result.error.details == #{ key: "nosuchfield", path: (), source: "query", param: "filters" }
+
+  filter-bad-operator:
+    steps:
+      - step: An unknown operator is 400 with its path, as core-f-bad-operator
+        do: |
+          import "strapi" as s;
+          s::plan("plan", #{ filters: #{ name: #{ "$nope": "x" } } }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } })
+        assert:
+          - result.error.message == "Invalid key $nope at name"
+          - result.error.details.path == "name"
+
+  filter-bad-null:
+    steps:
+      - step: $null takes only true/t/1/false/f/0
+        do: |
+          import "strapi" as s;
+          s::plan("plan", #{ filters: #{ sub_text: #{ "$null": "maybe" } } }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } })
+        assert:
+          - result.error.status == 400
+          - result.error.message == "Invalid boolean, expected one of true, t, 1, false, f, 0 (case-insensitive)"
+
+  filter-component:
+    steps:
+      - step: A component field filters through its parent column (core-f-component)
+        do: |
+          import "strapi" as s;
+          s::plan("plan", #{ filters: #{ perks: #{ text: #{ "$containsi": "support" } } } }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } }).where
+        assert:
+          - result == ["and", [["comp", "perk", "plan_perks_id", ["and", [["cmp", "text", "containsi", "support"]]]]]]
+
+  filter-relation-before-03:
+    steps:
+      - step: Before chunk 03 a relation filter matches nothing instead of failing
+        do: |
+          import "strapi" as s;
+          s::plan("category", #{ filters: #{ product: #{ slug: #{ "$eq": "content-rocket-booster" } } } }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } }).where
+        assert:
+          - result == ["and", [["false"]]]
+
+  filter-dz-dropped:
+    steps:
+      - step: A dynamic-zone key is dropped silently, as the reference
+        do: |
+          import "strapi" as s;
+          s::plan("page", #{ filters: #{ dynamic_zone: #{ "$null": "true" }, slug: "faq" } }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } }).where
+        assert:
+          - result == ["and", [["cmp", "slug", "eq", "faq"]]]
+
+  # ----------------------------------------------------------------- sort, fields, pagination
+  plan-sort-fields-paging:
+    session: desktop
+    steps:
+      - step: Sort strings, arrays and objects, fields lists, both paging modes
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          #{
+            s1: s::plan("article", #{ sort: "publishedAt:desc" }, c).order,
+            s2: s::plan("category", #{ sort: ["name:asc", "id:desc"] }, c).order,
+            s3: s::plan("category", #{ sort: "name:ASC,id" }, c).order,
+            f1: s::plan("plan", #{ fields: ["name", "price"] }, c).select,
+            f2: s::plan("category", #{ fields: "name" }, c).select,
+            p1: s::plan("faq", #{ pagination: #{ page: "2", pageSize: "3" } }, c).paging,
+            p2: s::plan("faq", #{ pagination: #{ pageSize: "500" } }, c).paging,
+            p3: s::plan("testimonial", #{ pagination: #{ start: "2", limit: "3" } }, c).paging,
+            p4: s::plan("faq", #{ pagination: #{ page: "0" } }, c).paging,
+            p5: s::plan("faq", #{ pagination: #{ withCount: "false" } }, c).count,
+            p6: s::plan("testimonial", #{ pagination: #{ limit: "-1" } }, c).paging,
+          }
+        assert:
+          - result.s1 == [["published_at", "desc"], ["id", "asc"]]
+          - result.s2 == [["name", "asc"], ["id", "desc"]]
+          - result.s3 == [["name", "asc"], ["id", "asc"]]
+          - result.f1 == ["name", "price"]
+          - result.f2 == ["name"]
+          - result.p1 == #{ mode: "page", page: 2, size: 3 }
+          - result.p2 == #{ mode: "page", page: 1, size: 100 }       # capped at maxLimit
+          - result.p3 == #{ mode: "offset", start: 2, limit: 3 }
+          - result.p4 == #{ mode: "page", page: 1, size: 25 }        # page=0 falls back (err-page-zero)
+          - result.p5 == false
+          - result.p6 == #{ mode: "offset", start: 0, limit: 100 }   # ours: every row up to 100
+        what_if: [sort-bad-order, sort-unknown, fields-unknown, paging-mixed]
+
+  sort-bad-order:
+    steps:
+      - step: A bad order is 400 with Strapi's words
+        do: |
+          import "strapi" as s;
+          s::plan("faq", #{ sort: "question:sideways" }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } })
+        assert:
+          - result.error.message == "Invalid order. order can only be one of asc|desc|ASC|DESC"
+
+  sort-unknown:
+    steps:
+      - step: An unknown sort field is 400 Invalid key with param sort
+        do: |
+          import "strapi" as s;
+          s::plan("faq", #{ sort: "nosuchfield:asc" }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } })
+        assert:
+          - result.error.details.param == "sort"
+
+  fields-unknown:
+    steps:
+      - step: An unknown or non-scalar field is 400 Invalid key with param fields
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          #{ a: s::plan("faq", #{ fields: ["nosuchfield"] }, c), b: s::plan("plan", #{ fields: ["perks"] }, c) }
+        assert:
+          - result.a.error.details.param == "fields"
+          - result.b.error.message == "Invalid key perks"
+
+  paging-mixed:
+    steps:
+      - step: Page and offset paging together are a PaginationError
+        do: |
+          import "strapi" as s;
+          s::plan("faq", #{ pagination: #{ page: "1", start: "0" } }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } })
+        assert:
+          - result.error.name == "PaginationError"
+          - result.error.message == "Cannot use both page & offset pagination in the same query"
+
+  # ----------------------------------------------------------------- populate
+  populate-forms:
+    session: desktop
+    steps:
+      - step: "The star, arrays, objects and on normalise to one tree"
+        do: |
+          import "strapi" as s;
+          #{
+            star: s::populate_tree("category", "*"),
+            arr: s::populate_tree("plan", ["perks", "product"]),
+            obj: s::populate_tree("plan", #{ perks: "true", product: #{ fields: ["name"] } }),
+            on: s::populate_tree("blog_page", #{ dynamic_zone: #{ on: #{ "dynamic-zone.hero": #{ populate: #{ CTAs: "true" } } } } }),
+            off: s::populate_tree("plan", #{ perks: "false" }),
+          }
+        assert:
+          - result.star.keys().contains("product") && result.star.keys().contains("articles")
+          - result.arr.keys() == ["perks", "product"] || result.arr.keys() == ["product", "perks"]
+          - result.obj.product.fields == ["name"]
+          - result.on.dynamic_zone.on.keys() == ["hero_block"]
+          - result.on.dynamic_zone.on.hero_block.populate.keys() == ["CTAs"]
+          - result.off.keys().len() == 0
+        what_if: [populate-unknown, populate-on-not-zone, populate-preset-wins]
+
+  populate-unknown:
+    steps:
+      - step: An unknown populate key is 400 Invalid key with param populate (err-unknown-populate)
+        do: |
+          import "strapi" as s;
+          s::populate_tree("plan", #{ nosuchrel: "true" })
+        assert:
+          - result.error.message == "Invalid key nosuchrel"
+          - result.error.details.param == "populate"
+
+  populate-on-not-zone:
+    steps:
+      - step: A fragment on something that isn't a zone is refused with Strapi's words
+        do: |
+          import "strapi" as s;
+          s::populate_tree("plan", #{ perks: #{ on: #{ x: "true" } } })
+        assert:
+          - result.error.status == 400
+          - result.error.message.starts_with("Using fragments is not permitted to populate \"perks\"")
+
+  populate-preset-wins:
+    steps:
+      - step: The six LaunchPad types ignore the client's populate and use their preset
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          #{ page: s::plan("page", #{ populate: "seo" }, c), plan: s::plan("plan", #{ populate: "perks" }, c) }
+        assert:
+          - result.page.preset == true
+          - result.page.populate.keys().contains("dynamic_zone")
+          - result.page.populate.keys().contains("localizations")
+          - result.plan.preset == false
+          - result.plan.populate.keys() == ["perks"]
+
+  # ----------------------------------------------------------------- the read plan (budget)
+  read-plan-budget:
+    session: desktop
+    steps:
+      - step: The home page preset reads each table once per level, independent of row counts
+        do: |
+          import "strapi" as s;
+          let reads = s::read_plan("page", s::populate_preset("page"));
+          let seen = #{};
+          let twice = [];
+          for r in reads { let k = `${r[0]}:${r[1]}`; if k in seen { twice.push(k); } seen[k] = true; }
+          #{ n: reads.len(), twice: twice }
+        assert:
+          - result.twice.len() == 0
+          - result.n <= 32
+      - step: The global preset stays within nine reads
+        do: |
+          import "strapi" as s;
+          s::read_plan("global", s::populate_preset("global")).len()
+        assert:
+          - result <= 9
+
+  # ----------------------------------------------------------------- access
+  access:
+    session: desktop
+    steps:
+      - step: The Public role finds every type, finds one only on collections, writes nothing
+        do: |
+          import "strapi" as s;
+          let p = #{ kind: "public" };
+          #{ f: s::allowed(p, "global", "find"), fo: s::allowed(p, "article", "find_one"),
+             c: s::allowed(p, "faq", "create"), u: s::allowed(p, "faq", "update"),
+             d: s::allowed(p, "faq", "delete"),
+             ro: s::allowed(#{ kind: "read-only" }, "faq", "update"),
+             fa: s::allowed(#{ kind: "full-access" }, "faq", "delete") }
+        assert:
+          - result.f && result.fo
+          - "!result.c && !result.u && !result.d"
+          - "!result.ro"
+          - result.fa
+      - step: Drafts for the Public role follow the switch
+        do: |
+          import "strapi" as s;
+          #{ on: s::plan("article", #{ status: "draft" }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } }),
+             off: s::plan("article", #{ status: "draft" }, #{ default_locale: "en", public_drafts: false, caller: #{ kind: "public" } }),
+             token: s::plan("article", #{ status: "draft" }, #{ default_locale: "en", public_drafts: false, caller: #{ kind: "read-only" } }) }
+        assert:
+          - result.on.status == "draft"
+          - result.off.error.status == 403
+          - result.token.status == "draft"
+
+  # ----------------------------------------------------------------- media before 08
+  media-placeholder:
+    session: desktop
+    steps:
+      - step: Media answers a placeholder file object with a data URL until chunk 08
+        do: |
+          import "strapi" as s;
+          s::media_placeholder()
+        assert:
+          - result.url.starts_with("data:image/svg+xml;base64,")
+          - result.mime == "image/svg+xml"
+          - result.alternativeText == "Image not migrated yet"
+          - result.formats == ()

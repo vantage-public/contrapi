@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe 08: Media Library page</title>
+<style>
+  /* Wireframe only: layout, no styling work. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #222; background: #fff; }
+  .state-label { background: #ffe; border: 1px dashed #aa8; padding: 6px 10px; margin: 24px 16px 0; font-size: 12px; }
+  .note { font-size: 12px; color: #555; margin: 4px 16px; }
+  .app { display: grid; grid-template-columns: 170px 200px 1fr; border: 2px solid #555; margin: 8px 16px 24px; min-height: 420px; }
+  .nav { border-right: 1px solid #999; padding: 10px; font-size: 13px; }
+  .nav div { padding: 4px 6px; } .nav .on { background: #ddd; font-weight: bold; }
+  .tree { border-right: 1px solid #999; padding: 10px; font-size: 13px; }
+  .tree div { padding: 3px 4px; } .tree .on { background: #ddd; font-weight: bold; } .tree .drop { outline: 2px dashed #333; }
+  .main { padding: 10px 14px; position: relative; }
+  .crumbs { font-size: 12px; color: #555; }
+  h2 { margin: 4px 0 8px; font-size: 18px; display: flex; gap: 8px; align-items: center; }
+  .toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .btn { border: 1px solid #555; padding: 3px 10px; background: #f4f4f4; font-size: 12px; }
+  .btn.primary { background: #333; color: #fff; } .btn.disabled { color: #aaa; border-color: #bbb; }
+  .input { border: 1px solid #555; padding: 3px 8px; min-width: 200px; font-size: 12px; }
+  .chip { border: 1px solid #888; border-radius: 10px; padding: 1px 8px; font-size: 12px; }
+  .chip.on { background: #333; color: #fff; }
+  h3 { font-size: 12px; text-transform: uppercase; color: #555; margin: 12px 0 6px; }
+  .folders, .files { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .folder { border: 1px solid #888; padding: 8px; font-size: 12px; }
+  .card { border: 1px solid #888; font-size: 12px; position: relative; }
+  .card.sel { outline: 3px solid #333; }
+  .thumb { height: 80px; background: repeating-linear-gradient(45deg,#eee,#eee 6px,#ddd 6px,#ddd 12px); display: flex; align-items: center; justify-content: center; color: #666; }
+  .card .meta { padding: 4px 6px; } .card .sub { color: #666; font-size: 11px; }
+  .card .cb { position: absolute; top: 4px; left: 4px; background: #fff; border: 1px solid #555; width: 12px; height: 12px; font-size: 10px; line-height: 12px; text-align: center; }
+  .card .menu { position: absolute; top: 4px; right: 4px; background: #fff; border: 1px solid #555; padding: 0 4px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; background: #999; } .dot.amber { background: #d90; }
+  .selbar { border: 2px solid #333; padding: 6px 10px; display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; } td, th { border-bottom: 1px solid #ddd; padding: 4px 6px; text-align: left; }
+  .dialog { border: 2px solid #555; margin: 8px 16px 24px; width: 520px; }
+  .dialog header { border-bottom: 1px solid #999; padding: 10px 14px; font-weight: bold; display: flex; }
+  .dialog header span:last-child { margin-left: auto; font-weight: normal; }
+  .dialog section { padding: 10px 14px; border-bottom: 1px solid #ddd; }
+  .dialog footer { padding: 10px 14px; display: flex; gap: 8px; justify-content: flex-end; }
+  .err { color: #a00; font-size: 12px; } .muted { color: #777; font-size: 12px; }
+  .overlay { position: absolute; inset: 0; border: 3px dashed #333; background: rgba(255,255,255,.85); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .skel { height: 110px; background: #eee; border: 1px solid #ddd; }
+  .empty { border: 1px dashed #999; padding: 40px; text-align: center; color: #555; }
+</style>
+</head>
+<body>
+
+<p class="note">Wireframe for approval (08). The web admin's Media Library page at <code>/media?folder=…</code>. Words follow
+Strapi's new Media Library (5.58/5.66) except where marked "ours". The details panel is in <code>file-details.html</code>,
+uploads in <code>upload.html</code>. Thumbnails come from <code>/uploads/thumbnail_…</code> (the public media route).</p>
+
+<!-- ============================================================ STATE 1 -->
+<div class="state-label">State 1: an editor in the folder "logos" (grid). Folders first, then files; Sort default "Most recent uploads".</div>
+<div class="app">
+  <div class="nav"><div>Content Manager</div><div class="on">Media Library</div><div>Releases</div><div>To publish</div></div>
+  <div class="tree">
+    <b>Folders</b>
+    <div>▾ Home <span class="muted">8</span></div>
+    <div class="on">&nbsp;&nbsp;▾ logos <span class="muted">16</span></div>
+    <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;old <span class="muted">1</span></div>
+    <div>&nbsp;&nbsp;&nbsp;meta-images <span class="muted">6</span></div>
+    <div>&nbsp;&nbsp;&nbsp;users <span class="muted">13</span></div>
+  </div>
+  <div class="main">
+    <div class="crumbs">Home › <b>logos</b></div>
+    <h2>logos <span class="btn">⋯</span> <span class="muted" style="font-weight:normal">Rename folder · Move to… · Copy link to folder · Delete folder</span></h2>
+    <div class="toolbar">
+      <span class="input">🔍 Search for an asset</span>
+      <span class="chip on">This folder</span><span class="chip">Everywhere</span>
+      <span class="btn">Filter ▾</span>
+      <span class="btn">Sort: Most recent uploads ▾</span>
+      <span class="btn">▦ Grid</span><span class="btn">☰ List</span>
+      <span style="margin-left:auto" class="btn">New folder</span>
+      <span class="btn primary">Upload ▾</span>
+    </div>
+    <div class="toolbar"><span class="muted">Filters:</span><span class="chip">Type: Images ✕</span><span class="chip">Uploaded: last month ✕</span><span class="chip">Usage: Unused ✕</span><span class="btn">Clear filters</span> <i class="muted">(ours: filters as chips)</i></div>
+    <h3>Folders (1)</h3>
+    <div class="folders"><div class="folder">📁 old<br><span class="muted">1 file</span></div></div>
+    <h3>Assets (16)</h3>
+    <div class="files">
+      <div class="card"><div class="cb"></div><div class="menu">⋯</div><div class="thumb">svg</div><div class="meta">facebook.svg<div class="sub">SVG · 0.4 KB · 48×48</div></div></div>
+      <div class="card"><div class="cb"></div><div class="menu">⋯</div><div class="thumb">svg</div><div class="meta">linkedin.svg<div class="sub">SVG · 0.6 KB</div></div></div>
+      <div class="card"><div class="cb"></div><div class="menu">⋯</div><div class="thumb">png</div><div class="meta">logo.png <span class="dot amber" title="No alternative text"></span><div class="sub">PNG · 123 KB · 1024×1024</div></div></div>
+      <div class="card"><div class="cb"></div><div class="menu">⋯</div><div class="thumb">png</div><div class="meta">9aa0b5…48067.png<div class="sub">PNG · 4 KB</div></div></div>
+      <div class="card"><div class="cb"></div><div class="menu">⋯</div><div class="thumb">png</div><div class="meta">8df616…c3378.png <span class="dot" title="Not used anywhere"></span><div class="sub">PNG · 1 KB</div></div></div>
+    </div>
+    <p class="muted">Card menu: Edit details · Copy link · Download · Move to… · Delete. Amber dot: no alternative text (5.66's "missing metadata").
+      Grey dot: used nowhere (5.66's usage). Names are shortened in the middle so the extension stays visible (ours).</p>
+    <div style="text-align:center"><span class="btn">Show more (11)</span> <i class="muted">(ours: a button, not infinite scroll)</i></div>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 2 -->
+<div class="state-label">State 2: three items selected (selection bar replaces the toolbar's right side).</div>
+<div class="app">
+  <div class="nav"><div class="on">Media Library</div></div>
+  <div class="tree"><div>▾ Home</div><div class="on">&nbsp;&nbsp;logos</div></div>
+  <div class="main">
+    <div class="selbar"><b>3 items selected</b><span class="btn">Select all</span><span class="btn">Move to…</span><span class="btn">Delete</span><span class="btn" style="margin-left:auto">Clear selection</span></div>
+    <div class="files">
+      <div class="card sel"><div class="cb">✓</div><div class="thumb">svg</div><div class="meta">facebook.svg</div></div>
+      <div class="card sel"><div class="cb">✓</div><div class="thumb">svg</div><div class="meta">linkedin.svg</div></div>
+      <div class="card"><div class="cb"></div><div class="thumb">png</div><div class="meta">logo.png</div></div>
+      <div class="card sel"><div class="cb">✓</div><div class="thumb">png</div><div class="meta">8df616…c3378.png</div></div>
+      <div class="card"><div class="cb"></div><div class="thumb">png</div><div class="meta">9aa0b5…48067.png</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 3 -->
+<div class="state-label">State 3: list view (Strapi's "Table view").</div>
+<div class="app">
+  <div class="nav"><div class="on">Media Library</div></div>
+  <div class="tree"><div class="on">▾ Home</div></div>
+  <div class="main">
+    <table>
+      <tr><th></th><th></th><th>Name</th><th>Type</th><th>Size</th><th>Dimensions</th><th>Uploaded</th><th>Last modified</th><th>Uploaded by</th><th>Used in</th><th></th></tr>
+      <tr><td>☐</td><td>📁</td><td>logos</td><td>Folder</td><td>16 files</td><td></td><td>7 Aug 2024</td><td>7 Aug 2024</td><td></td><td></td><td>⋯</td></tr>
+      <tr><td>☐</td><td>▣</td><td>dashboard.png</td><td>Image</td><td>364 KB</td><td>1024×1024</td><td>7 Aug 2024</td><td>7 Aug 2024</td><td>—</td><td>2 entries</td><td>⋯</td></tr>
+      <tr><td>☐</td><td>▣</td><td>A futuristic scene showing digital content being lau….webp</td><td>Image</td><td>227 KB</td><td>1024×1024</td><td>7 Aug 2024</td><td>7 Aug 2024</td><td>—</td><td>1 entry</td><td>⋯</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 4 -->
+<div class="state-label">State 4: files dragged from the computer over the page.</div>
+<div class="app">
+  <div class="nav"><div class="on">Media Library</div></div>
+  <div class="tree"><div>▾ Home</div><div class="on">&nbsp;&nbsp;users</div></div>
+  <div class="main" style="min-height:200px"><div class="overlay">Drop here to upload to <b>&nbsp;users</b></div></div>
+</div>
+
+<!-- ============================================================ STATE 5 -->
+<div class="state-label">State 5: dragging two selected files onto a folder in the tree (move). Keyboard: "Move to…" in the menu does the same.</div>
+<div class="app">
+  <div class="nav"><div class="on">Media Library</div></div>
+  <div class="tree"><div>▾ Home</div><div class="on">&nbsp;&nbsp;logos</div><div class="drop">&nbsp;&nbsp;old ← 2 files</div></div>
+  <div class="main"><div class="muted">Picked up 2 files. Drop on a folder to move.</div></div>
+</div>
+
+<!-- ============================================================ STATE 6 -->
+<div class="state-label">State 6: loading (first page), empty folder, nothing matches, error.</div>
+<div class="app">
+  <div class="nav"><div class="on">Media Library</div></div>
+  <div class="tree"><div>Loading folders…</div></div>
+  <div class="main"><div class="files"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></div>
+</div>
+<div class="app">
+  <div class="nav"><div class="on">Media Library</div></div>
+  <div class="tree"><div>▾ Home</div><div class="on">&nbsp;&nbsp;old</div></div>
+  <div class="main"><div class="empty"><b>No assets yet</b><br>Get started by uploading assets or creating a folder.<br><br><span class="btn primary">Upload</span> <span class="btn">New folder</span></div></div>
+</div>
+<div class="app">
+  <div class="nav"><div class="on">Media Library</div></div>
+  <div class="tree"><div class="on">▾ Home</div></div>
+  <div class="main"><div class="empty"><b>No assets or folders match "rocket-9"</b><br>Searching everywhere. <span class="btn">Clear search</span><br><br><b>No items matched current filters</b> <span class="btn">Clear filters</span></div></div>
+</div>
+<div class="app">
+  <div class="nav"><div class="on">Media Library</div></div>
+  <div class="tree"><div class="on">▾ Home</div></div>
+  <div class="main"><div class="empty"><span class="err"><b>An error occurred while fetching assets.</b></span><br>The connection to the server was lost. <span class="btn">Retry</span></div></div>
+</div>
+
+<!-- ============================================================ STATE 7 -->
+<div class="state-label">State 7: a reviewer (read only): no Upload, New folder, Move, Delete; a "Read only" chip (Q5).</div>
+<div class="app">
+  <div class="nav"><div class="on">Media Library</div></div>
+  <div class="tree"><div class="on">▾ Home</div></div>
+  <div class="main">
+    <div class="toolbar"><span class="input">🔍 Search for an asset</span><span class="btn">Filter ▾</span><span class="btn">Sort: Most recent uploads ▾</span><span class="chip" style="margin-left:auto">Read only</span></div>
+    <div class="files"><div class="card"><div class="menu">⋯</div><div class="thumb">png</div><div class="meta">dashboard.png<div class="sub">menu: Details · Copy link · Download</div></div></div></div>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 8 -->
+<div class="state-label">State 8: delete confirmation, nothing in use.</div>
+<div class="dialog">
+  <header><span>Delete 3 items?</span><span>✕</span></header>
+  <section>2 files and 1 folder (with 5 files inside) will be deleted. This can't be undone. <i class="muted">(ours: counts)</i></section>
+  <footer><span class="btn">Cancel</span><span class="btn primary">Delete</span></footer>
+</div>
+
+<!-- ============================================================ STATE 9 -->
+<div class="state-label">State 9: delete refused, a file is in use (Q4 A). Delete stays disabled; each use links to the entry.</div>
+<div class="dialog">
+  <header><span>Delete 2 items?</span><span>✕</span></header>
+  <section>
+    <div class="err"><b>LaunchPad.jpg is used in 1 entry. Remove it from them first.</b></div>
+    <ul style="margin:6px 0 0 18px;font-size:12px"><li><a href="#">Global (English) › SEO › Meta image</a> · published</li></ul>
+    <div class="muted" style="margin-top:6px">Products.jpg is unused and could be deleted on its own.</div>
+  </section>
+  <footer><span class="btn">Cancel</span><span class="btn disabled">Delete</span></footer>
+</div>
+
+<!-- ============================================================ STATE 10 -->
+<div class="state-label">State 10: New folder / Rename folder, with a server refusal under the field.</div>
+<div class="dialog">
+  <header><span>New folder in logos</span><span>✕</span></header>
+  <section><label style="font-size:12px">Folder name *</label><div class="input">old</div><div class="err">A folder named "old" already exists here</div></section>
+  <footer><span class="btn">Cancel</span><span class="btn primary">Create</span></footer>
+</div>
+
+<!-- ============================================================ STATE 11 -->
+<div class="state-label">State 11: Move to… (one or many items).</div>
+<div class="dialog">
+  <header><span>Move 2 items</span><span>✕</span></header>
+  <section><label style="font-size:12px">Move to</label><div class="input">Home › logos › old ▾</div>
+    <div class="muted">Folders you are moving, and the folders inside them, aren't offered.</div></section>
+  <footer><span class="btn">Cancel</span><span class="btn primary">Move</span></footer>
+</div>
+
+</body>
+</html>

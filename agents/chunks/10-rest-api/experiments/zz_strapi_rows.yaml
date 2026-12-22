@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# TEMPORARY (chunk 10 analyst probe: a generic JSON row reader); delete after the test.
+datasource: contrapi
+title: zz strapi rows
+id_column: id
+columns:
+  id: { type: int, flags: [id] }
+  doc: { type: string }
+  total: { type: int }
+postgres:
+  rhai: |
+    let t = args.get("type") ?? "faq";
+    if !["faq", "article", "plan", "page"].contains(t) { throw "unknown type"; }
+    let q = sql::select().from_as(t, "t")
+        .expression(sql::ident("t")["id"].alias("id"))
+        .expression(sql::expr("(to_jsonb(t) - 'publishing')::text").alias("doc"))
+        .expression(sql::expr("count(*) over ()").alias("total"));
+    let c = args.get("cond") ?? "";
+    if c != "" {
+      let w = parse_json(c);
+      q = q.where(sql::expr("({} ILIKE {} OR {} = {})", [sql::ident(w.col), "%" + w.v + "%", sql::ident("locale"), w.loc]));
+    }
+    q.order_by(sql::ident("id"), "asc").limit(3, 0)

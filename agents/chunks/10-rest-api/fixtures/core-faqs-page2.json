@@ -1,0 +1,52 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/faqs?locale=en&pagination[page]=2&pagination[pageSize]=3"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 4,
+        "documentId": "hvudc0q3ykes3dklhth5amr6",
+        "question": "What happens if I exceed the content item limit for my plan?",
+        "answer": "If you exceed the content item limit for your plan, you will need to upgrade to a higher plan or purchase additional launches to accommodate your content.",
+        "createdAt": "2024-08-07T17:06:46.603Z",
+        "updatedAt": "2024-08-07T17:06:46.603Z",
+        "publishedAt": "2024-08-07T17:06:46.601Z",
+        "locale": "en"
+      },
+      {
+        "id": 5,
+        "documentId": "fiakgut1yf97lr2utkicjwka",
+        "question": "Is there a way to track the performance of my launched content?",
+        "answer": "Yes, all our plans include analytics features that allow you to track the performance of your launched content. Higher-tier plans offer more advanced analytics and reporting options.",
+        "createdAt": "2024-08-07T17:06:58.517Z",
+        "updatedAt": "2024-09-10T16:30:22.425Z",
+        "publishedAt": "2024-09-10T16:30:22.420Z",
+        "locale": "en"
+      },
+      {
+        "id": 6,
+        "documentId": "usv3te47a9xpr2w18no95ttj",
+        "question": "What support options are available if I encounter issues?",
+        "answer": "We offer priority support for Pro Rocket, Team Explorer, and Enterprise Shuttle plans. For other plans, standard support is available via our help center and email.",
+        "createdAt": "2024-08-07T17:07:06.454Z",
+        "updatedAt": "2024-08-07T17:07:06.454Z",
+        "publishedAt": "2024-08-07T17:07:06.451Z",
+        "locale": "en"
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 2,
+        "pageSize": 3,
+        "pageCount": 3,
+        "total": 7
+      }
+    }
+  }
+}

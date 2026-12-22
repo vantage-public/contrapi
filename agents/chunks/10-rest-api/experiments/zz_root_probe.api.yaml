@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./api-schema-1.json
+# TEMPORARY (chunk 10 analyst probe: path / with a parameter as the second segment); delete after.
+title: Root probe
+kind: rest
+path: /
+actions: [zz_root_probe]
+routes:
+  "GET /api/{plural}": zz_root_probe
+  "GET /api/{plural}/{documentId}": zz_root_probe
+  "PUT /api/{plural}/{documentId}": zz_root_probe
+  "POST /api/{plural}": zz_root_probe
+  "DELETE /api/{plural}/{documentId}": zz_root_probe
+  "POST /api/auth/local": zz_root_probe
+  "GET /api/users/me": zz_root_probe
+  "GET /uploads/{file}": zz_root_probe
+auth:
+  local: none
+  ci: none
+  prod: none

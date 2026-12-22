@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe 08: Media picker (edit view)</title>
+<style>
+  /* Wireframe only: layout, no styling work. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #222; background: #fff; }
+  .state-label { background: #ffe; border: 1px dashed #aa8; padding: 6px 10px; margin: 24px 16px 0; font-size: 12px; }
+  .note { font-size: 12px; color: #555; margin: 4px 16px; }
+  .dialog { border: 2px solid #555; margin: 8px 16px 24px; width: 820px; }
+  .dialog header { border-bottom: 1px solid #999; padding: 10px 14px; font-weight: bold; display: flex; }
+  .dialog header span:last-child { margin-left: auto; font-weight: normal; }
+  .dialog section { padding: 10px 14px; border-bottom: 1px solid #ddd; }
+  .dialog footer { padding: 10px 14px; display: flex; gap: 8px; align-items: center; }
+  .btn { border: 1px solid #555; padding: 3px 10px; background: #f4f4f4; font-size: 12px; }
+  .btn.primary { background: #333; color: #fff; } .btn.disabled { color: #aaa; border-color: #bbb; }
+  .input { border: 1px solid #555; padding: 3px 8px; min-width: 220px; font-size: 12px; }
+  .chip { border: 1px solid #888; border-radius: 10px; padding: 1px 8px; font-size: 12px; } .chip.on { background: #333; color: #fff; }
+  .toolbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .crumbs { font-size: 12px; color: #555; margin-bottom: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .folder { border: 1px solid #888; padding: 6px; font-size: 12px; }
+  .card { border: 1px solid #888; font-size: 11px; position: relative; }
+  .card.sel { outline: 3px solid #333; } .card.off { opacity: .4; }
+  .thumb { height: 64px; background: repeating-linear-gradient(45deg,#eee,#eee 6px,#ddd 6px,#ddd 12px); }
+  .card .meta { padding: 3px 5px; } .num { position: absolute; top: 3px; left: 3px; background: #333; color: #fff; padding: 0 5px; font-size: 11px; }
+  .muted { color: #777; font-size: 12px; }
+  .empty { border: 1px dashed #999; padding: 30px; text-align: center; color: #555; }
+</style>
+</head>
+<body>
+
+<p class="note">Wireframe for approval (08). Opened from a media field (media-field.html) or the Blocks editor's Image. Strapi
+(legacy picker in 5.58): tabs "Browse" / "Selected files", folders and assets, filters, search, "Add more assets",
+Finish. Ours: the library's browsing in a dialog, the type filter preset to what the field accepts, uploads inside it.</p>
+
+<!-- ============================================================ STATE 1 -->
+<div class="state-label">State 1: "Images" of a product (multiple; images, files, videos). Two picked, numbered in the order they'll appear.</div>
+<div class="dialog">
+  <header><span>Add assets to Images</span><span>✕</span></header>
+  <section>
+    <div class="toolbar">
+      <span class="input">🔍 Search for an asset</span>
+      <span class="chip on">Images</span><span class="chip on">Videos</span><span class="chip on">Files</span><span class="chip off" title="This field doesn't accept audio">Audio</span>
+      <span class="btn">Sort: Most recent uploads ▾</span>
+      <span class="btn" style="margin-left:auto">Upload files</span>
+    </div>
+    <div class="crumbs">Home</div>
+    <div class="grid">
+      <div class="folder">📁 logos<br><span class="muted">16</span></div>
+      <div class="folder">📁 meta-images<br><span class="muted">6</span></div>
+      <div class="folder">📁 users<br><span class="muted">13</span></div>
+    </div>
+    <div style="height:8px"></div>
+    <div class="grid">
+      <div class="card sel"><span class="num">1</span><div class="thumb"></div><div class="meta">rocket-1.png</div></div>
+      <div class="card sel"><span class="num">2</span><div class="thumb"></div><div class="meta">rocket-2.png</div></div>
+      <div class="card"><div class="thumb"></div><div class="meta">rocket-3.png</div></div>
+      <div class="card"><div class="thumb"></div><div class="meta">rocket-4.png</div></div>
+      <div class="card"><div class="thumb"></div><div class="meta">dashboard.png</div></div>
+      <div class="card"><div class="thumb"></div><div class="meta">A futuristic sc….webp</div></div>
+    </div>
+  </section>
+  <footer><span class="muted">2 selected · <a href="#">Clear</a></span><span style="margin-left:auto" class="btn">Cancel</span><span class="btn primary">Add 2 assets</span></footer>
+</div>
+
+<!-- ============================================================ STATE 2 -->
+<div class="state-label">State 2: a single images-only field (logo Image): one choice; files of other kinds are not listed (filter fixed, no chip to change it).</div>
+<div class="dialog">
+  <header><span>Choose Image</span><span>✕</span></header>
+  <section>
+    <div class="toolbar"><span class="input">🔍 Search for an asset</span><span class="muted">Images only</span><span class="btn" style="margin-left:auto">Upload files</span></div>
+    <div class="crumbs">Home › <b>logos</b></div>
+    <div class="grid">
+      <div class="card"><div class="thumb"></div><div class="meta">facebook.svg</div></div>
+      <div class="card sel"><div class="thumb"></div><div class="meta">logo.png</div></div>
+      <div class="card"><div class="thumb"></div><div class="meta">slack.svg</div></div>
+    </div>
+  </section>
+  <footer><span class="muted">This field accepts only one file.</span><span style="margin-left:auto" class="btn">Cancel</span><span class="btn primary">Choose</span></footer>
+</div>
+
+<!-- ============================================================ STATE 3 -->
+<div class="state-label">State 3: uploading inside the picker: the new file lands in the folder being browsed and is selected when ready.</div>
+<div class="dialog">
+  <header><span>Choose Image</span><span>✕</span></header>
+  <section>
+    <div class="grid">
+      <div class="card sel"><div class="thumb" style="background:#ccc"></div><div class="meta">new-logo.png<br><span class="muted">71% …</span></div></div>
+      <div class="card"><div class="thumb"></div><div class="meta">logo.png</div></div>
+    </div>
+  </section>
+  <footer><span style="margin-left:auto" class="btn">Cancel</span><span class="btn disabled">Choose</span><span class="muted">waits for the upload</span></footer>
+</div>
+
+<!-- ============================================================ STATE 4 -->
+<div class="state-label">State 4: empty library, nothing matching, and an error.</div>
+<div class="dialog">
+  <header><span>Choose Image</span><span>✕</span></header>
+  <section><div class="empty"><b>No assets yet</b><br><span class="btn primary">Upload files</span></div></section>
+  <section><div class="empty">No assets or folders match "rokcet". <span class="btn">Clear search</span></div></section>
+  <section><div class="empty" style="color:#a00">An error occurred while fetching assets. <span class="btn">Retry</span></div></section>
+  <footer><span style="margin-left:auto" class="btn">Cancel</span></footer>
+</div>
+
+</body>
+</html>

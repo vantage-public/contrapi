@@ -1,0 +1,92 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/faqs?fields[0]=question&locale=*"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 1,
+        "documentId": "jj6saqw6qnszawsvalcc7uqz",
+        "question": "What is LaunchPad"
+      },
+      {
+        "id": 2,
+        "documentId": "alz9e38srinjeb3qelg9shxs",
+        "question": "How do I get started with LaunchPad?"
+      },
+      {
+        "id": 3,
+        "documentId": "gjgi3rlniru9rsx6xdt1pxwa",
+        "question": "What are the different pricing plans available?"
+      },
+      {
+        "id": 4,
+        "documentId": "hvudc0q3ykes3dklhth5amr6",
+        "question": "What happens if I exceed the content item limit for my plan?"
+      },
+      {
+        "id": 5,
+        "documentId": "fiakgut1yf97lr2utkicjwka",
+        "question": "Is there a way to track the performance of my launched content?"
+      },
+      {
+        "id": 6,
+        "documentId": "usv3te47a9xpr2w18no95ttj",
+        "question": "What support options are available if I encounter issues?"
+      },
+      {
+        "id": 7,
+        "documentId": "n91o8tzvokmu3zfpqxfahec4",
+        "question": "Can I integrate LaunchPad with other tools and platforms?"
+      },
+      {
+        "id": 8,
+        "documentId": "n91o8tzvokmu3zfpqxfahec4",
+        "question": "Puis-je intégrer LaunchPad avec d’autres outils et plateformes ?"
+      },
+      {
+        "id": 9,
+        "documentId": "alz9e38srinjeb3qelg9shxs",
+        "question": "Comment démarrer avec LaunchPad ?"
+      },
+      {
+        "id": 10,
+        "documentId": "gjgi3rlniru9rsx6xdt1pxwa",
+        "question": "Quels sont les différents plans tarifaires disponibles ?"
+      },
+      {
+        "id": 11,
+        "documentId": "fiakgut1yf97lr2utkicjwka",
+        "question": "Existe-t-il un moyen de suivre les performances de mon contenu lancé ?"
+      },
+      {
+        "id": 12,
+        "documentId": "jj6saqw6qnszawsvalcc7uqz",
+        "question": "Qu'est-ce que LaunchPad"
+      },
+      {
+        "id": 13,
+        "documentId": "hvudc0q3ykes3dklhth5amr6",
+        "question": "Que se passe-t-il si je dépasse la limite d’éléments de contenu de mon forfait ?"
+      },
+      {
+        "id": 14,
+        "documentId": "usv3te47a9xpr2w18no95ttj",
+        "question": "Quelles options d’assistance sont disponibles si je rencontre des problèmes ?"
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 25,
+        "pageCount": 1,
+        "total": 14
+      }
+    }
+  }
+}

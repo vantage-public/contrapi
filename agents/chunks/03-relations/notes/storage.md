@@ -1,301 +1,298 @@
-# Relations: how they are stored and read
+# Relations: how they are stored and read (Vantage 1.21 multi-key relations)
 
-Covers the six relation fields of LaunchPad's content types, their tables, keys, hooks, the API
-entities and the desktop. The web field is `relation-field.md`; deleting, duplicating, publishing
-and locales are `consistency.md`. Scenarios: `tests/scenarios/relations.yaml`.
+Re-specced 2026-12-22 on Vantage 1.21.6. Replaces the paused 2026-12-16 design: its folded
+`entry_key` / `draft_key` / `*_key` columns were rejected by the user and are **not** used.
+Covers the six content relations, the keys each one joins on, the link table, the hooks, the
+API and the desktop. Component and block relations: `component-relations.md`. The web field:
+`relation-field.md`. Publish, discard, restore, release, translations, delete, duplicate,
+history: `consistency.md`. Strapi's `populate` for chunk 10: `populate.md`. Scenarios:
+`../scenarios/relations.yaml` (parked here, not in `tests/`).
 
 ## What Vantage already does
 
-- Following a relation both ways: `references:` (column has_one, top-level has_many with
-  `foreign_key:` or `keys:`). Nothing to build; we only declare them.
+- Relations on several keys (1.21): `keys: { <target column>: <this table's column>, … }` on a
+  has_one or a has_many, used the same way by dotted columns (`product.name`), `rollup:`
+  counts, relation expressions (`table.ref("plans").join_concat(...)`), `.ref()`, binder tabs,
+  "Open <relation>", and the API's child collections. Verified below. Nothing to build.
 - Desktop: one read-only binder tab per relation and an "Open <relation>" row-menu entry on every
-  content page; a column-level has_one is a searchable dropdown in the Details form. Nothing to
-  build.
-- Names of the other side in grids and API records: dotted columns (`category.name`) through a
-  has_one. Nothing to build.
-- Counts for list columns: `rollup: { relation, op: count }`. Nothing to build.
-- Web: a has_many is a `LazyCollection` on the model (`article.categories`), live, narrowed and
-  sorted by the server; writes are `create()` / `patch()` / `delete()` / a draft's `$flash()`,
-  optimistic, rolled back with the hook's message. Nothing to build beyond the field itself.
-- Rules on every write path (web, desktop, actions, scripts): table hooks. We write the rules.
-- Link tables: `vantage-queries/references/link-tables.md` (pairs, unlink by deleting the row).
+  content page. Nothing to build.
+- Web: a has_many is a live collection on the model (`article.categories`); writes are
+  `create()` / `patch()` / `delete()` judged by the hooks and the editorial rule. Nothing to
+  build beyond the field (`relation-field.md`).
+- Rows of an entry's tree (chunks 04-06): `content::component_tree`, `copy_tree`, `delete_tree`,
+  `snapshot_of`, `restore_snapshot`, `entry_tree_row` (status). **Links join that machinery as
+  "link components"** (below), so publish, discard, duplicate, translate, restore, history and
+  the Modified status carry them with no code of their own.
+- Who may write which rows: the editorial rule on `datasource/contrapi.yaml`, keyed on the
+  stamped `locale` and `created_by_id` (chunk 09). Link rows carry both stamps; nothing new.
 
-## Which relations exist (LaunchPad `schema.json`, content types only)
+## The key decision: how a read picks the version
 
-| field | Strapi | other side | edit-view label (Strapi `mainField` of the target) |
-|---|---|---|---|
-| `article.categories` | manyToMany → category, owning (`inversedBy: articles`) | `category.articles` | Categories (name) |
-| `category.articles` | manyToMany → article, inverse (`mappedBy: categories`) | `article.categories` | Articles (title) |
-| `category.product` | manyToOne → product, owning (`inversedBy: categories`) | `product.categories` | Product (name) |
-| `plan.product` | manyToOne → product, owning (`inversedBy: plans`) | `product.plans` | Product (name) |
-| `product.plans` | oneToMany → plan, inverse (`mappedBy: product`) | `plan.product` | Plans (name) |
-| `product.categories` | oneToMany → category, inverse (`mappedBy: product`) | `category.product` | Categories (name) |
+A relation stores the target's `document_id` (decision 2026-12-16). A read picks the target row
+by document, **locale** and **version**. Version is draft or published, and Strapi's rule
+(`dp.ts:getRelationTargetStatus`) is:
 
-Relations from components (chunk 04, listed only, storage not specced here):
-`cards.social-media-card.logos` (oneToMany → logo), `dynamic-zone.brands.logos` (→ logo),
-`dynamic-zone.faq.faqs` (→ faq), `dynamic-zone.pricing.plans` (→ plan),
-`dynamic-zone.related-articles.articles` (→ article), `dynamic-zone.related-products.products`
-(→ product), `dynamic-zone.testimonials.testimonials` (→ testimonial), `global.navbar.logo` and
-`global.footer.logo` (oneToOne → logo). All one-way. Chunk 04 reuses this note's key scheme
-(`relation_key`, below): the component row is the source, its locale and version are its
-parent's.
+| source | target | the target row read |
+|---|---|---|
+| draft & publish | draft & publish | the same version as the source row |
+| no draft & publish (category, faq, logo) | draft & publish | the target's **draft** |
+| any | no draft & publish | its only row (no version key) |
 
-## What the original stores (reference Postgres)
+That is exactly what the existing `is_list_row` already means: **true on a draft row and on
+every row of a type without draft & publish, false on a published row.** So `is_list_row` is the
+version key on both sides: a draft reads drafts, a published row reads published rows, a
+category (always `true`) reads drafts. Locale: same locale; a target without i18n (logo)
+joins on the document only, so no key is ever NULL (a NULL key matches nothing in 1.21).
 
-- Every relation is a link table `<a>_<b>_lnk` between **row ids**, never a column, also for
-  many-to-one: `articles_categories_lnk(article_id, category_id, category_ord, article_ord)`,
-  `plans_product_lnk(plan_id, product_id, plan_ord)`,
-  `categories_product_lnk(category_id, product_id, category_ord)`. `*_ord` are doubles: the
-  position of the row in the list on the side named by the column (`category_ord` = order in
-  `article.categories`, `article_ord` = order in `category.articles`). UNIQUE on the id pair, FKs
-  `ON DELETE CASCADE` to both rows.
-- Which rows link (`refs/strapi/packages/core/core/src/services/document-service/transform/relations/utils/dp.ts:getRelationTargetStatus`,
-  `utils/i18n.ts:getRelationTargetLocale`):
-  - both sides localized → same locale; target not localized → its only row;
-  - both sides draft & publish → draft ↔ draft, published ↔ published (16 plan links: all
-    match, checked);
-  - target without D&P → its only row (article draft and published rows both link the same
-    category row, checked);
-  - source without D&P, target with D&P → **both** target rows: each category row links the
-    product's draft and its published row (12 categories × 2 = the 24 links, checked).
-- The seed has **8 cross-locale links**: French article rows linked to English category rows
-  (`articles_categories_lnk` ids 2, 7, 8, 9, 10, 11, 12, 15), each also linked to the French row
-  of the same category document. So the French article lists "content" and "contenu", one
-  category twice. An import artefact; Strapi's own UI can't make it.
-- The admin reads (`content-manager/server/src/controllers/relations.ts`): `findExisting` reads
-  the target rows of the source's status (a source without D&P reads the target's drafts,
-  "some targets might not have a published version yet"); `findAvailable` (the picker) lists
-  target rows of the same locale and the draft status, minus those already linked, searching the
-  main field with `$containsi`, sorted by it, 10 per page; `addStatusToRelations` gives each
-  related row Draft / Published / Modified by looking at the other status's row.
-- On publish Strapi **deletes the published row and inserts a new one** (new id), so every link
-  to it cascades away; `utils/bidirectional-relations.ts` (407 lines) captures the inverse-side
-  order before and restores it after.
+### Experiments (2026-12-22, Vantage 1.21.6, reverted)
 
-## Anti-patterns, and what we do instead
+Temporary columns, a `zz_article_category` table and YAML edits on plan, product, category and
+article; everything restored from `../experiments/1-21/*.orig` and dropped with
+`../experiments/1-21/undo.sql` (the generated `web/admin/src/vantage.gen.ts` change went back
+with it). Data: the seed's 16 plan→product, 12 category→product and 36 article→category links.
 
-| Strapi | ours |
+| # | what | result |
+|---|---|---|
+| E1 | `is_list_row` as it is today, an `expr:` column (`published_at IS NULL`), as the version key: `plan.zz_product` has_one `keys: { document_id: zz_product_document_id, locale: locale, is_list_row: is_list_row }` with dotted `zz_product.name` | **fails**: the dotted column renders `"product"."is_list_row" = "plan"."is_list_row"` (`preview_query`) and Postgres answers `column product.is_list_row does not exist`. An `expr:` column can't be a key in a correlated path (the skill says so too: "A key column must be an ordinary column"). |
+| E2 | a **stored** boolean (`zz_is_list_row`, `NOT NULL`, `CHECK (zz_is_list_row = (published_at IS NULL))` on plan, product, article; `DEFAULT true CHECK (zz_is_list_row)` on category) as the version key | **works everywhere**: dotted `zz_product.name` right on all 16 plans (draft→draft product, published→published) and on all 12 categories (→ the product's draft; the 6 without a product read NULL); `rollup: count` over the 3-key `product.zz_plans` (2 on Booster's draft and published rows, 0 elsewhere); `join_concat` relation expression ("Pro Rocket,Starter Shuttle"); `.ref("zz_plans")` from the published product 14 → plans 5, 11 (published); `product.zz_categories` (2 keys, no version) gives the same count on both product versions. The CHECK refused `UPDATE plan SET zz_is_list_row = true WHERE id = 7` (a published row): the stored key can't drift. |
+| E3 | `category.zz_articles` has_many to the link table with a **dotted child column** as a key (`article.zz_is_list_row: zz_is_list_row`) | **fails**: `column zz_article_category.article.zz_is_list_row does not exist` (the roll-up uses the dotted name as a column). |
+| E4 | the link table with its own stored `locale` and `is_list_row` (copied from its article row) and `keys: { category_document_id: document_id, locale: locale, is_list_row: is_list_row }` | **works**: French "contenu" lists the 3 French article drafts; `zz_articles_count` right on all 18 categories; the link's has_one `category` (`keys: { document_id: category_document_id, locale: locale }`) names the category in the link's locale. |
+
+Not re-tested here (already passed in the 1.21 upgrade, FEEDBACK.md): the API's `/v1/schema`
+and `via` traversal over a two-key relation as the `admin` API. The implementer's first check
+is the same over the three-key `product.plans` (`via`, and the client's `plan.product`).
+
+### Stored `is_list_row` versus the alternatives
+
+| option | verdict |
 |---|---|
-| Links between row ids; publishing gives the published row a new id, cascades its links away and restores the order afterwards (`bidirectional-relations.ts`) | A relation stores the target's `document_id` (decision 2026-12-16). Publishing updates the published row in place (chunk 06); nothing pointing at it moves |
-| A link table for many-to-one (`plans_product_lnk`, `categories_product_lnk`) | A column on the many side (`plan.product_document_id`), a plain Vantage reference |
-| Two link rows from a non-D&P category to the product's draft and published rows | One value; each read picks the version it needs |
-| Cross-locale links, the same category listed twice in one entry | The target is a document, read in the entry's locale; UNIQUE (article row, category document). The 8 seed duplicates are dropped |
-| Fractional `double` order columns, 0- and 1-based mixed, server-computed from `{ before, after, start, end }` | Integer positions 1..n per list; a reorder rewrites the moved items' positions (lists are short) |
+| `expr:` column `is_draft` / `is_list_row` | can't be a key (E1). Rejected. |
+| A literal on one side (`is_draft: { value: true }`, for "the target's draft") | not in 1.21. Not needed: category's own `is_list_row` is the literal `true`. |
+| Folded text keys (`entry_key`, …) | rejected by the user (drift, duplicated state, every relation tied to its target's shape). |
+| **Stored `is_list_row boolean NOT NULL`, set by `content::normalise`, held by a `CHECK`** | **Chosen.** One column on each of the 12 content tables, the same name and values the lists and the API already filter on (`where({ is_list_row: true })` keeps working). It can't drift: Postgres refuses any row where it disagrees with `published_at`, whoever writes (desktop, SQL, import). A row's version never changes after insert (`content::validate`: "Only publishing changes what is published"), so the hook sets it once. Scenario tests see it too (they don't compute `expr:` columns, the reason `status` scenarios are skipped). Not a generated column: the skill says those break inserts made through a relation, and scenario tests don't compute them. |
 
-## The key scheme (how we get around single-key relations)
+What the user rejected in the folded keys and why this differs: the folded key repeated three
+columns as text, could drift silently, and changed meaning with the target's shape. Here the
+key is one boolean that Postgres itself checks against `published_at`, the relation YAML states
+the rule over ordinary columns, and turning draft & publish on for a type is one CHECK change.
 
-A read must pick the target row by **document, locale and version**. Vantage relations join on
-one column (`foreign_key:`, or `keys:` with one pair); `keys:` with several pairs fails in
-relation expressions (FEEDBACK.md, "A relation expression can't join on more than one key"),
-and `published_at IS NULL` isn't a column to join on anyway. So both sides carry the three
-parts **folded into one text column**, set by hooks (never by clients, never by Postgres
-generated columns, which scenario tests can't compute):
+## The relations, their keys and where they are stored
 
-- every content row (all 12 tables):
-  - `entry_key` = `<document_id>:<locale or ''>:<draft|published>` (its own version; rows of a
-    type without D&P are `published`), UNIQUE;
-  - `draft_key` = `<document_id>:<locale or ''>:draft`, the same on both versions of a
-    document-locale;
-- every source of a relation stores the target's `document_id` (the value people choose) and a
-  derived target key, `relation_key(source type, target type, target document, source locale,
-  source published?)`:
-  - target without D&P → `:published` (its only row);
-  - both with D&P → the source's own version;
-  - source without D&P, target with D&P → `:draft` (what Strapi's admin reads).
-  The locale part is the source's locale when the target is localized, `''` otherwise.
+Storing side ("owning" in Strapi): the side whose row holds the relation. The other side is a
+read-only has_many over the same rows; writing from it writes the storing rows.
 
-Each relation then joins on one column:
-
-| relation | child column | parent column | gives |
+| field | kind | stored as | relation YAML (on the reading table) |
 |---|---|---|---|
-| `article_category.category` (has_one) | `category_key` | `category.entry_key` | the category row in the link's locale |
-| `article.categories` (has_many) | `article_category.article_id` | `article.id` | that row's links (draft and published rows each have their own) |
-| `category.articles` (has_many) | `article_category.category_list_key` | `category.draft_key` | links from the **draft** articles in that locale |
-| `plan.product` (has_one) | `plan.product_key` | `product.entry_key` | product in the plan's locale and version |
-| `product.plans` (has_many) | `plan.product_key` | `product.entry_key` | plans of the same locale and version |
-| `category.product` (has_one) | `category.product_key` | `product.entry_key` | product draft in the category's locale |
-| `product.categories` (has_many) | `category.product_key` | `product.draft_key` | the same categories from both versions of the product, as Strapi links both |
+| `plan.product` | to-one | `plan.product_document_id` (+ `product_position`, its place in the product's list) | column has_one `product`, `keys: { document_id: product_document_id, locale: locale, is_list_row: is_list_row }` |
+| `product.plans` | to-many | (the plans' column) | has_many `plans` → plan, `keys: { product_document_id: document_id, locale: locale, is_list_row: is_list_row }`, sorted `product_position` |
+| `category.product` | to-one | `category.product_document_id` (+ `product_position`) | column has_one `product`, `keys: { document_id: product_document_id, locale: locale, is_list_row: is_list_row }` (category's `is_list_row` is always true: the product's draft) |
+| `product.categories` | to-many | (the categories' column) | has_many `categories` → category, `keys: { product_document_id: document_id, locale: locale }` (no version: both product versions list the same categories, as Strapi links both) |
+| `article.categories` | to-many | link table `article_category`, a row per article **row** and category document; `position` = order in the article's list | has_many `categories` → article_category, `foreign_key: article_id` |
+| `category.articles` | to-many | (the same link rows); `article_position` = order in the category's list | has_many `articles` → article_category, `keys: { category_document_id: document_id, locale: locale, is_list_row: is_list_row }` (the article **drafts** of the category's locale, Strapi's admin read) |
+| link → category | has_one | `article_category.category_document_id` | column has_one `category`, `keys: { document_id: category_document_id, locale: locale }` |
+| link → article | has_one | `article_category.article_id` | column has_one `article` (by id) |
 
-`category_list_key` = `<category document>:<locale>:<the article row's version>`, so draft-article
-links match `category.draft_key` and published-article links match `category.entry_key` (the
-published read chunk 10 will need: `published_articles: { keys: { category_list_key: entry_key } }`).
+The published read of `category.articles` (chunk 10: published article versions in a category)
+needs `is_list_row = false` on the link, which a relation can't state (no literal key); chunk 10
+reads it with a `where` on `article_category` (`populate.md`).
 
-Side benefit: `draft_key` is "same document, same locale" as one column, so the `status`,
-`published_version_at` expressions of chunk 02 can join `keys: { draft_key: draft_key }` instead
-of the `locale IS NOT DISTINCT FROM "article"."locale"` workaround in FEEDBACK.md. Optional,
-at the implementer's choice.
+## Link components (the design that reuses chunks 04-06)
+
+A link table is a **component type with one field**: the target's document id. It hangs under
+its storing row through a parent column and a `position`, exactly like `perk` under `plan`, and
+is stamped on insert by `content::component_before_insert` with its entry's `entry_type`,
+`entry_id`, `created_by_id`, `locale`, and (links only) `is_list_row`. Therefore:
+
+- `component_tree` / `copy_tree` / `delete_tree` include links → publish copies them to the
+  published row, discard copies them back, unpublish and delete remove them, duplicate and
+  "fill in from another locale" copy them (`consistency.md` for the two extra checks).
+- `entry_tree_row` (the status view) includes them → adding or removing a relation makes a
+  published entry **Modified** (Q3, Strapi's behaviour), with no `status` change.
+- `snapshot_of` / `restore_snapshot` include them as tree items → history versions hold the
+  entry's links (chunk 13's `links: []` placeholder stays empty; links are tree items).
+- The editorial rule guards them by their stamps → whoever may edit the storing entry may
+  connect, disconnect and reorder (Q1).
+
+Catalogue additions in `lib/content.rhai` (names binding):
+
+- `link_types()` → `["article_category", "social_media_card_logo", "brands_logo",
+  "faq_block_faq", "pricing_plan", "related_articles_article", "related_products_product",
+  "testimonials_testimonial"]`; `is_link(k)`. `component_types()` gains `link_types()`, so
+  `walk_tables()` and `history_tables()` include them.
+- `link_target(k)` → `#{ type, column }`: article_category → `#{ type: "category", column:
+  "category_document_id" }`; the component ones in `component-relations.md`.
+- `all_places()` gains `place("article_category", "article_id", "article", "categories",
+  "Categories", false)` and the component places (`component-relations.md`).
+- `component_fields(k)` for a link: one `field(<target column>, "relation", <label>)` with
+  `target` = the target type; `article_category` also `article_position` (kind `int`, label
+  "Order in category"). `copy_columns(k)` follows (`position` is copied by `copy_tree`).
+- `main_field(k)` for a link: its target column (`form_fields`, history labels).
+- `fields(t)` gains the to-one relation fields, kind `relation`, `single: true`, `target:
+  "product"`, `column: "product_document_id"`: `plan.product` and `category.product`. They are
+  then copied by publish, discard, clone, restore and the translation fill (all copy
+  `fields(t)`), and count in `content_changed` (a changed product moves `updated_at`: Modified).
+  `product_position` is **not** a field: reordering a product's list doesn't change the plan.
+  `fields_problem` skips kind `relation` (the hooks check targets, below).
+- `relation_fields(t)` → what `describe_fields` sends for the web (`relation-field.md`):
+  storing fields from the catalogue plus the inverse ones (`category.articles`,
+  `product.plans`, `product.categories`) with `inverse: true` and how they are written.
 
 ## Our design
 
-### Schema (Postgres, `tests/schema.sql`)
+### Schema (`tests/schema.sql`, Postgres; also run on an existing database)
 
 ```sql
--- every content table
-ALTER TABLE <t> ADD COLUMN entry_key text, ADD COLUMN draft_key text;
-CREATE UNIQUE INDEX <t>_entry_key ON <t>(entry_key);
-CREATE INDEX <t>_draft_key ON <t>(draft_key);
+-- the version key on all 12 content tables (D&P: article, global, page, plan, product,
+-- redirection, testimonial)
+ALTER TABLE <t> ADD COLUMN IF NOT EXISTS is_list_row boolean;
+UPDATE <t> SET is_list_row = (published_at IS NULL) WHERE is_list_row IS NULL;
+ALTER TABLE <t> ALTER COLUMN is_list_row SET NOT NULL,
+  ADD CONSTRAINT <t>_is_list_row CHECK (is_list_row = (published_at IS NULL));
+-- types without D&P: blog_page, category, faq, logo, product_page
+ALTER TABLE <t> ADD COLUMN IF NOT EXISTS is_list_row boolean NOT NULL DEFAULT true,
+  ADD CONSTRAINT <t>_is_list_row CHECK (is_list_row);
+-- the dotted columns need one target row per key set (skill: two matches fail on Postgres)
+CREATE UNIQUE INDEX IF NOT EXISTS <t>_doc_locale_version ON <t> (document_id, locale, is_list_row);
 
 -- to-one, stored on the many side
-ALTER TABLE plan ADD COLUMN product_document_id text, ADD COLUMN product_position integer,
-                 ADD COLUMN product_key text;
-CREATE INDEX plan_product_key ON plan(product_key, product_position);
-ALTER TABLE category ADD COLUMN product_document_id text, ADD COLUMN product_position integer,
-                     ADD COLUMN product_key text;
-CREATE INDEX category_product_key ON category(product_key, product_position);
+ALTER TABLE plan ADD COLUMN IF NOT EXISTS product_document_id text,
+                 ADD COLUMN IF NOT EXISTS product_position integer;
+CREATE INDEX IF NOT EXISTS plan_product ON plan (product_document_id, locale, is_list_row, product_position);
+ALTER TABLE category ADD COLUMN IF NOT EXISTS product_document_id text,
+                     ADD COLUMN IF NOT EXISTS product_position integer;
+CREATE INDEX IF NOT EXISTS category_product ON category (product_document_id, locale, product_position);
 
--- many-to-many, ordered on both sides
-CREATE TABLE article_category (
-  id text PRIMARY KEY DEFAULT 'lnk_' || replace(gen_random_uuid()::text, '-', ''),
+-- many-to-many: a link component under the article row
+CREATE TABLE IF NOT EXISTS article_category (
+  id text PRIMARY KEY DEFAULT 'article_category:' || substr(md5(random()::text), 1, 16),
   article_id integer NOT NULL REFERENCES article(id) ON DELETE CASCADE,
   category_document_id text NOT NULL,
-  category_position integer NOT NULL,   -- order in article.categories
-  article_position integer NOT NULL,    -- order in category.articles
-  category_key text NOT NULL,
-  category_list_key text NOT NULL,
+  position integer,            -- order in article.categories
+  article_position integer,    -- order in category.articles
+  updated_at timestamptz,
+  entry_type text, entry_id integer, created_by_id text, locale text,
+  is_list_row boolean NOT NULL,
   UNIQUE (article_id, category_document_id)
 );
-CREATE INDEX article_category_category_key ON article_category(category_key);
-CREATE INDEX article_category_list ON article_category(category_list_key, article_position);
+CREATE INDEX IF NOT EXISTS article_category_list ON article_category (article_id, position);
+CREATE INDEX IF NOT EXISTS article_category_target
+  ON article_category (category_document_id, locale, is_list_row, article_position);
+-- app_notify trigger as on the component tables; entry_tree_row gains
+--   UNION ALL SELECT id, entry_type, entry_id, updated_at FROM article_category
 ```
 
-The id is text with a non-UUID default (FEEDBACK.md: a UUID-shaped string is bound as binary on
-Postgres); a client `create()` sends a server-minted `article_category:<16 hex>`, which fits.
-The source FK cascades as a safety net; actions still delete links themselves (scenario tests
-don't run cascades). No FK on the document ids (a document id is not a unique key).
+Ids are text in the component format (`article_category:<16 hex>`; a UUID-shaped text id is
+bound as binary, FEEDBACK.md). No FK on document ids (not unique). The source FK cascades as a
+safety net; actions still delete links themselves (scenario tests don't run cascades).
 
-### Tables (`table/*.yaml`, names binding)
+### Tables (`table/*.yaml`)
 
-- All 12 content tables: columns `entry_key`, `draft_key` (`string`, label "Entry key" /
-  "Draft key"), filled by `content::normalise` on every write from `document_id`, `locale`,
-  `published_at`.
-- `table/article_category.yaml` (title "Article category"):
-  - `id` `{ type: string, flags: [id, auto] }`;
-  - `article_id` int, `references: { table: article, kind: has_one, name: article }`,
-    dotted `article.title`, `article.document_id`;
-  - `category_document_id` string, label "Category";
-  - `category_key` string, `references: { table: category, kind: has_one, name: category,
-    foreign_key: entry_key }`, dotted `category.name`;
-  - `category_list_key` string; `category_position`, `article_position` int;
-  - `deny: { actions: [delete_all] }`; hooks below.
-- `article`: `references: { categories: { table: article_category, kind: has_many,
-  foreign_key: article_id } }`; column `categories_count` (`rollup: { relation: categories,
-  op: count }`, label "Categories").
-- `category`: `product_document_id` (label "Product"), `product_position`, `product_key` with
-  `references: { table: product, kind: has_one, name: product, foreign_key: entry_key }`,
-  dotted `product.name`; `references: { articles: { table: article_category, kind: has_many,
-  keys: { category_list_key: draft_key } } }`; `articles_count` rollup.
-- `plan`: `product_document_id`, `product_position`, `product_key` → has_one `product` as on
-  category; dotted `product.name`.
-- `product`: `references: { plans: { table: plan, kind: has_many, keys: { product_key:
-  entry_key } }, categories: { table: category, kind: has_many, keys: { product_key:
-  draft_key } } }`.
-- Desktop dropdown for the to-one columns (optional, admin only): query tables
-  `product_document` (one row per product document: `id` = `document_id`, `name` = the default
-  locale's draft name, `flags: [title]`), and `product_document_id` on plan/category
-  `references: { table: product_document, kind: has_one, name: product_document }`, so the
-  Details form offers a searchable list of products and writes the document id.
-- Desktop link admin: a plain binder page `page/article_category.yaml` (menu Content →
-  Article categories) to add, edit and remove links; every write runs the hooks below.
+- All 12 content tables: `is_list_row: { type: bool, label: List row }` becomes a stored column
+  (the `expr:` goes); `content::normalise` sets it on every write:
+  `record.is_list_row = !has_draft_and_publish(t) || record.published_at == ()`.
+- `table/article_category.yaml` (title "Article category"), shaped like a component table
+  (`table/perk.yaml`): `id` (string, id, auto); `article_id` int with `references: { table:
+  article, kind: has_one, name: article }`, dotted `article.title`, `article.document_id`;
+  `category_document_id` string, label "Category", with the has_one `category` above, dotted
+  `category.name`; `position`, `article_position` int; `updated_at`, `entry_type`, `entry_id`,
+  `created_by_id`, `locale`, `is_list_row`; `deny: { actions: [delete_all] }`; the component
+  hooks (`content::component_normalise`, `component_before_insert`, `component_moved`,
+  `component_validate`, `component_delete_refusal`) plus the link checks below.
+- `article`: `references: categories`; column `categories_count` (`rollup: { relation:
+  categories, op: count }`, label "Categories"); `postgres.listen` += `article_category`.
+- `category`: `product_document_id` (label "Product") with the has_one `product`, dotted
+  `product.name` (label "Product"), `product_position`; `references: articles`; column
+  `articles_count` rollup; `listen` += `article_category`, `product`.
+- `plan`: `product_document_id`, has_one `product`, dotted `product.name`, `product_position`;
+  `listen` += `product`.
+- `product`: `references: plans, categories` as in the table above; `plans_count`,
+  `categories_count` rollups; `listen` += `plan`, `category`.
+- `datasource/contrapi.yaml` editorial rule: the 8 link tables join the owned component list.
+- Desktop dropdown for `product_document_id`: not offered. A multi-key has_one column gets a
+  plain input on the desktop form (skill, relations.md); the desktop admin pastes a document id
+  and sees `product.name` beside it, or edits the plan from the product's Plans tab. Enough for
+  break-glass use; the web is where people link entries.
+- Desktop link admin: plain binder page `page/article_category.yaml` (menu Content → Article
+  categories); every write runs the hooks.
 
-### The relation catalogue (`lib/content.rhai`)
+### Hooks: the rules (messages binding; the scenarios match on them)
 
-One list, as the field rules are. `content::fields(t)` gains entries of kind `relation`, which
-`describe_fields` already sends to the web:
+Link tables (`content::link_validate(k, h, record, stored, op, session)`, called from the
+component `validate` after `component_validate`; `h` holds `walk_tables()`):
 
-| type | name | label | `to_many` | `target` | stored as |
-|---|---|---|---|---|---|
-| article | categories | Categories | true | category | link `article_category` (owning) |
-| category | articles | Articles | true | article | link `article_category` (other side) |
-| category | product | Product | false | product | column `product_document_id` |
-| plan | product | Product | false | product | column `product_document_id` |
-| product | plans | Plans | true | plan | `plan.product_document_id` (other side) |
-| product | categories | Categories | true | category | `category.product_document_id` (other side) |
+- the target column is set → else `Pick the related entry`;
+- no row of the target type with that document id → `The chosen entry isn't a <target>`
+  (`a category`, `a product`, `a plan`, `an article`, `a logo`, `an FAQ`, `a testimonial`);
+- a localized target with no row in the link's locale → `The chosen <target> has no <Locale
+  name> version` (e.g. "The chosen category has no French (fr) version");
+- on insert, the same target already under the same parent → `This <target> is already
+  connected` (the UNIQUE index backs it);
+- `before_patch`: the target column changed → `A connection's entries can't change; remove it
+  and add another` (the parent column is already guarded by `component_moved`);
+- the published-row lock, owner and language rules: already `component_validate` /
+  `entry_refusal` and the editorial rule ("The published version can't be edited; edit the
+  draft and publish it", "You may only change your own entries").
+- `before_delete`: `component_delete_refusal`, plus: a link whose **target is gone** in its
+  locale may always go (cleanup after the target was deleted, `consistency.md`).
+- `article_position` / `position` default (before_insert): `with_position` gives `position`;
+  `article_position` = last in `(category_document_id, locale, is_list_row)` + 1.
+- `component_normalise` for links: `updated_at` moves on insert and when `position` changes,
+  **not** when `article_position` changes (reordering a category's list isn't a change of the
+  articles).
 
-Plus `size` (twelfths) and position in the layout per `contentTypes.ts` (already there as
-placeholders). New helpers: `entry_key(type, record)`, `draft_key(type, record)`,
-`relation_key(source_type, target_type, target_document_id, locale, source_published)`.
-`check()` skips relation fields; `content_changed()` counts `product_document_id` but not
-`*_position` or keys.
+Content tables (`content::validate`, plan and category; `h` gains `product`):
 
-### Hooks (the rules; messages are binding, the scenarios match on them)
-
-Content tables (`content::normalise` / `content::validate`, all 12):
-
-- normalise: set `entry_key`, `draft_key`; for plan and category: `product_key` =
-  `relation_key(...)` when `product_document_id` is set, else `product_key` and
-  `product_position` = `()`.
-- before_insert / before_patch (plan, category): when `product_key` changed and no
-  `product_position` was given, `product_position` = the largest position in that list + 1.
-- validate, when `product_document_id` changed and is set (the hook passes `table("product")`):
-  - no product row with that document id → `The chosen entry isn't a product`;
-  - none in the row's locale → `The chosen product has no <Locale> version`.
-- Who may change (extends chunk 02's "You may only change your own entries"):
-  - a patch that changes only `product_position`: judged on the **list's owner**, the product's
-    draft row (`may_change` on it), and it doesn't move `updated_at`;
-  - a patch that clears `product_document_id` whose product no longer has a row in the locale
-    (the delete cleanup): allowed to anyone who may delete that product;
-  - anything else: the row's owner, as now.
-
-`article_category` (new hooks; reads in `before_insert` and `validate`):
-
-- before_insert: read the article row (`table("article").get(article_id)`); none →
-  `The entry no longer exists`. Set `category_key` = `relation_key("article", "category", doc,
-  article.locale, article.published_at != ())` and `category_list_key`; default
-  `category_position` = last of that article row's links + 1, `article_position` = last of the
-  `category_list_key` list + 1.
-- before_patch: `article_id` or `category_document_id` changed → `A connection's entries can't
-  change; remove it and add another`.
-- validate (insert and patch):
-  - article row published (`published_at != ()`) → `The published version can't be edited;
-    edit the draft and publish it` (chunk 06's publish needs a way through: `consistency.md`);
-  - no category row with that document → `The chosen entry isn't a category`; none in the
-    article's locale → `The chosen category has no <Locale> version`;
-  - on insert, the pair exists → `This category is already connected` (the UNIQUE index backs it);
-  - `may_change` on the article row **or** on the category's row in that locale, else
-    `You may only change your own entries` (Q1).
-- before_delete: the same published and owner checks.
+- `product_document_id` changed and set: no product row → `The chosen entry isn't a product`;
+  none in the row's locale → `The chosen product has no <Locale name> version`.
+- `normalise`: `product_document_id` cleared → `product_position` = `()`; set or changed with no
+  `product_position` given → last of that product's list (same locale, same `is_list_row`) + 1.
+- `content_changed` ignores `product_position` (the order belongs to the product's list).
+- Clearing a pointer at a gone target on a published row (delete cleanup): the published-row
+  lock lets a patch through whose only change is `product_document_id → ()` while no product
+  row exists for it in the row's locale (an integrity cleanup, like a component whose entry is
+  gone). Nothing else gets past the lock.
 
 ### API (`api/admin.yaml`)
 
-- `articles`: columns += `entry_key`, `draft_key`, `categories_count`; filter += `entry_key`,
-  `draft_key`. Same two keys on every content entity (has_many traversal by `keys:` uses them).
-- `article_categories` (new, `observe: article_category`): columns `[article_id,
-  category_document_id, category_position, article_position, category_key, category_list_key,
-  category.name, article.title, article.document_id]`; filter `[article_id, category_key,
-  category_list_key, category_document_id]`; `writable: [article_id, category_document_id,
-  category_position, article_position]`; no `deny` (the hooks guard each write);
-  default_sort `category_position`.
-- `plans`: columns += `product_document_id`, `product_position`, `product_key`, `product.name`;
-  filter += `product_key`, `product_document_id`; writable += `product_document_id`,
-  `product_position`.
-- `categories`: the same, plus `articles_count`.
-- `products`: nothing new to write.
+- Every content entity: `is_list_row` stays in `filter` (now stored).
+- `article_categories` (new, `observe: article_category`), shaped like the component entities:
+  columns `[id, article_id, category_document_id, position, article_position, locale,
+  is_list_row, category.name, article.title, article.document_id]`; filter `[article_id,
+  category_document_id, locale, is_list_row]`; `writable: [article_id, category_document_id,
+  position, article_position]`; default sort `position`.
+- `plans`: columns += `product_document_id`, `product_position`, `product.name`; filter +=
+  `product_document_id`; writable += `product_document_id`, `product_position`.
+- `categories`: the same, plus `articles_count`. `articles`: += `categories_count`.
+  `products`: += `plans_count`, `categories_count`.
+- Every child key column must be in the child entity's `filter` for `via` traversal (1.20 test
+  1e): `plans` needs `product_document_id`, `locale`, `is_list_row`; `categories` the first two;
+  `article_categories` `category_document_id`, `locale`, `is_list_row`.
 
 The generated client then has `Articles.categories`, `Categories.articles`, `Products.plans`,
-`Products.categories` collections and `Plans.product` / `Categories.product` references.
+`Products.categories` collections and `Plans.product`, `Categories.product`,
+`ArticleCategories.category` references.
 
 ## How it is checked
 
-- Reads (each relation on the seed, both versions): `run_data_script`, e.g.
-  `table("product").where("id", <Booster en draft>).ref("plans").list()`, and `preview_query` on
-  the has_many with `keys:` and the has_one with `foreign_key: entry_key` to see one join column
-  each. A has_one on a non-id `foreign_key` and a has_many on a one-pair `keys:` are the two
-  things to confirm first; if either fails, stop and report (don't fall back to `sql::expr`).
-- The writes and refusals: `tests/scenarios/relations.yaml`.
-- Over the API: a client `create()` on `article_categories` through `articles.categories`
-  (first thing to check: the server-minted text id lands in the text `id`).
-- Desktop: open Article, Category, Plan, Product pages; each shows its relation tabs with names.
+- First, as the implementer's first structure check: `run_data_script` over each relation on the
+  seed, both versions and both locales (as E2/E4), `preview_query` to see every key in the SQL,
+  and `via` over the admin API on `products.plans` (three keys).
+- The writes and refusals: `../scenarios/relations.yaml`.
+- Desktop: Article, Category, Plan, Product pages show their relation tabs with names.
+- Drift: `SELECT count(*) FROM <t> WHERE is_list_row <> (published_at IS NULL)` can't be
+  anything but 0 (the CHECK), so no check is needed.
 
-## Seed
+## Seed (`../seed/`)
 
-`../seed/` (exported from the reference Postgres, our column names):
-
-- `article_category.json`: 36 links (44 minus the 8 cross-locale duplicates), with `id`
-  `lnk_ac_<Strapi link id>`, the article **row id** (chunk 01 kept Strapi's row ids), the
-  category document id, positions renumbered 1..n per list in Strapi's order, and both keys.
-- `plan.product.json`: for each of the 16 plan rows (by `id`): `product_document_id`,
-  `product_position`, `product_key`. Every plan row has a product, same locale and version.
-- `category.product.json`: for the 12 category rows that have a product (by `id`): the same three
-  values, `product_key` pointing at the product's draft, positions from the draft's list.
-- `entry_key` / `draft_key` of the content rows: not exported; `tests/make_seed.py` computes
-  them with the formula above when it writes `seed.sql`.
+- `article_category.json`: 36 links (Strapi's 44 minus the 8 cross-locale duplicates), id
+  `article_category:<Strapi link id, 16 digits>`, the article **row id** (chunk 01 kept
+  Strapi's), `category_document_id`, `position` (order in the article), `article_position`
+  (order in the category), renumbered 1..n in Strapi's order. Links of published article rows
+  are their published copies.
+- `plan.product.json` (16 plan rows by id) and `category.product.json` (12 category rows):
+  `product_document_id`, `product_position`.
+- `component_links.json`, `component_logo.json`: `component-relations.md`.
+- `export_links.py`: re-exports the component ones from the reference LaunchPad Postgres.
+- Not exported, filled by `tests/make_seed.py` with the statements `tests/schema.sql` runs:
+  `is_list_row` of every content row; each link's `locale`, `is_list_row`, `entry_type`,
+  `entry_id`, `created_by_id` and `updated_at` from its parent row, as for component rows.

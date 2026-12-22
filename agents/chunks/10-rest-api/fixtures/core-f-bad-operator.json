@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/plans?locale=en&fields[0]=name&filters[name][$nope]=x"
+  },
+  "status": 400,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": null,
+    "error": {
+      "status": 400,
+      "name": "ValidationError",
+      "message": "Invalid key $nope at name",
+      "details": {
+        "key": "$nope",
+        "path": "name",
+        "source": "query",
+        "param": "filters"
+      }
+    }
+  }
+}

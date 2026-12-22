@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/faqs?fields[0]=question"
+  },
+  "status": 401,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": null,
+    "error": {
+      "status": 401,
+      "name": "UnauthorizedError",
+      "message": "Missing or invalid credentials",
+      "details": {}
+    }
+  }
+}

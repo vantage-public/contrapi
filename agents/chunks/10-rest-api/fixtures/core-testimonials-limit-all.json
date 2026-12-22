@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/testimonials?locale=en&pagination[limit]=-1&fields[0]=text"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 2,
+        "documentId": "d8w83hagb4ay3ajmk5zrb2d8",
+        "text": "LaunchPad transformed our content delivery. It's like having a personal space shuttle for our website!"
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "start": 0,
+        "limit": 1,
+        "total": 7
+      }
+    }
+  }
+}
