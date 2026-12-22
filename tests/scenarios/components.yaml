@@ -10,11 +10,11 @@
 # plan.cta / perks / additional_perks, global.seo / navbar / footer, navbar.left_navbar_items /
 # right_navbar_items, footer.internal_links, testimonial.user, article.seo, blog_page.seo.
 # Saving is a record write per changed row (the web's create / $flash() / delete); here the same
-# table writes, under a session, so the hooks run as they do live. Inserts carry the parent
-# column (`table("perk").insert(#{ plan_perks_id: 1, .. })`, as the web's create() does) rather
-# than `table("plan").where("id", 1).ref("perks").insert(..)`: in scenario tests a ref or where
-# insert fills the parent column only after the hooks ran (FEEDBACK.md); live Postgres fills it
-# first, so both forms behave the same there.
+# table writes, under a session, so the hooks run as they do live. Inserts go through the parent's
+# relation (`table("plan").where("id", 1).ref("perks").insert(..)`), whose hooks see the parent
+# column as they do live (Vantage 1.21). "Ann can't add a perk to Ed's plan" names the column
+# directly (`table("perk").insert(#{ plan_perks_id: 1, .. })`, as the web's create() does): it
+# tests the write rule, not Ann's read of the plan.
 #
 # Fixtures: two-articles (Ann the author, Ed the editor; Orbit article en draft 1, Ann's),
 # admin-users (usr_tester, editor), components:
@@ -53,7 +53,7 @@ scenarios:
     steps:
       - step: The editor adds a perk to Starter's draft; it goes last in that list
         do: |
-          table("perk").insert(#{ plan_perks_id: 1, text: "24/7 support" })
+          table("plan").where("id", 1).ref("perks").insert(#{ text: "24/7 support" })
         vars:
           support: { record: perk, from: result }
         assert:
@@ -73,7 +73,7 @@ scenarios:
           - add-under-missing-entry
       - step: An additional perk is a separate list of the same table, numbered on its own
         do: |
-          table("perk").insert(#{ plan_additional_perks_id: 1, text: "Phone support" })
+          table("plan").where("id", 1).ref("additional_perks").insert(#{ text: "Phone support" })
         assert:
           - starter_extras.count() == 2
           - table("perk").get(result).position == 2
@@ -122,7 +122,7 @@ scenarios:
     steps:
       - step: Adding a perk to Starter's published row is refused (edit the draft and publish)
         do: |
-          table("perk").insert(#{ plan_perks_id: 2, text: "Sneaky" })
+          table("plan").where("id", 2).ref("perks").insert(#{ text: "Sneaky" })
         fails: "The published version can't be edited; edit the draft and publish it"
 
   add-under-missing-entry:
@@ -146,7 +146,7 @@ scenarios:
     steps:
       - step: The editor adds an SEO to the Orbit article draft; a draft may leave its required fields empty
         do: |
-          table("seo").insert(#{ article_id: 1, meta_title: "Orbit" })
+          table("article").where("id", 1).ref("seo").insert(#{ meta_title: "Orbit" })
         assert:
           - table("seo").where("article_id", 1).count() == 1
           - table("seo").get(result).position == 1
@@ -154,7 +154,7 @@ scenarios:
       - step: The editor removes Starter's CTA and adds a new one; the variant defaults to primary
         do: |
           table("button").delete("btn_t_01");
-          table("button").insert(#{ plan_id: 1, text: "Start now", url: "/start" })
+          table("plan").where("id", 1).ref("cta").insert(#{ text: "Start now", url: "/start" })
         assert:
           - starter_cta.count() == 1
           - table("button").get(result).variant == "primary"
@@ -164,7 +164,7 @@ scenarios:
     steps:
       - step: A second SEO for the global draft is refused
         do: |
-          table("seo").insert(#{ global_id: 1, meta_title: "Again" })
+          table("global").where("id", 1).ref("seo").insert(#{ meta_title: "Again" })
         fails: "SEO is already there; edit it instead"
 
   # ---------------------------------------------------------------- field rules inside components
@@ -232,7 +232,7 @@ scenarios:
     steps:
       - step: A link added to the draft navbar's left items goes last there, not among the right items
         do: |
-          table("link").insert(#{ navbar_left_navbar_items_id: "nav_t_01", text: "FAQ", url: "/faq" })
+          table("navbar").where("id", "nav_t_01").ref("left_navbar_items").insert(#{ text: "FAQ", url: "/faq" })
         assert:
           - nav_left.count() == 3
           - table("link").get(result).position == 3

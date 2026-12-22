@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@ark-ui/react": "5.40.3",
-    "@vantage-ui/client": "0.7.4",
+    "@vantage-ui/client": "0.13.1",
     "lucide-react": "1.93.0",
     "prismjs": "1.30.0",
     "react": "18.3.1",

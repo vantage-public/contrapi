@@ -100,7 +100,7 @@ equal("perks: the writable columns are its field, its parent columns and its pos
   perkCols.filter((c) => c.writable).map((c) => c.name).sort(), ["plan_additional_perks_id", "plan_perks_id", "position", "product_id", "text"]);
 equal("plans: the component fields are has_many relations",
   (tables.find((t) => t.name === "plans")?.has_many ?? []).map((h) => [h.name, h.table, h.foreign_key]),
-  [["translations", "plans", null], ["cta", "buttons", "plan_id"], ["perks", "perks", "plan_perks_id"], ["additional_perks", "perks", "plan_additional_perks_id"]]);
+  [["translations", "plans", null], ["locale_versions", "plans", null], ["cta", "buttons", "plan_id"], ["perks", "perks", "plan_perks_id"], ["additional_perks", "perks", "plan_additional_perks_id"]]);
 // Column names only: an input's `type` enum (chunk 05's form_inputs) lists "password" as a value.
 const columnNames = tables.flatMap((t) => (t.columns ?? []).map((c) => c.name));
 check("no table in the schema has a password column", !columnNames.some((n) => /password/i.test(n)) && !schema.includes("password_hash"), "a password column is exposed");

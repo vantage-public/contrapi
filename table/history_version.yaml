@@ -41,7 +41,7 @@ postgres:
 hook:
   # Immutable: a version's content never changes, from any caller, the desktop included (data
   # integrity). Only the expiry date moves.
-  # (content::expire_version echoes taken_at and tree_latest as text; the same instant is no change.)
+  # (A patch that writes the stored taken_at or tree_latest again, as text or a date, is no change.)
   before_patch: |
     import "content" as content;
     for k in patch.keys() {
@@ -59,11 +59,8 @@ hook:
     import "content" as content;
     if op == "insert" {
       if !content::is_type(record.entry_type) { throw "Unknown content type"; }
-      // The native parser (content::is_json_text walks every character, far too slow for a
-      // snapshot of tens of KB). Text that isn't a JSON object is refused with this message; a
-      // malformed object makes parse_json fail the hook, which refuses the write too.
+      // The snapshot must be one JSON object; parse_json's errors are caught (content::json_parse).
       let d = if record.data == () { "" } else { record.data.to_string() };
-      d.trim();
-      if !d.starts_with("{") || !d.ends_with("}") { throw "A history version's snapshot isn't valid JSON"; }
-      if type_of(parse_json(d)) != "map" { throw "A history version's snapshot isn't valid JSON"; }
+      let json = content::json_parse(d);
+      if !json.ok || type_of(json.value) != "map" { throw "A history version's snapshot isn't valid JSON"; }
     }

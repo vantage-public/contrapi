@@ -1,8 +1,8 @@
 # yaml-language-server: $schema=./action-schema-1.json
 # Add a locale (Strapi's "Add new locale"), the desktop Locales page's Add: the code's format
 # (a code such as fr or pt-BR, 07 Q8: not Strapi's ISO list), the display name, a code not
-# taken. A script and not the binder's own Add because an insert's hooks don't see the id
-# column's value (FEEDBACK.md), so the table hook can't check the code. Desktop only.
+# taken. The locale table's hook checks the code format on every insert too; this action also
+# names a code already taken. Desktop only.
 # Spec: agents/chunks/07-translations/notes/locales.md
 kind: script
 label: Add new locale

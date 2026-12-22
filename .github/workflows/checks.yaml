@@ -117,7 +117,7 @@ jobs:
     permissions:
       contents: read
     env:
-      VANTAGE_SERVER: romaninsh/vantage-server:1.20.2@sha256:a2746da7b52073a99d17d3184bd273548c3e756f542cf65811b8f322af21240d
+      VANTAGE_SERVER: romaninsh/vantage-server:1.21.1@sha256:287c8527c814dcef5f30f1d93dd23e7fa0312aeaa99ccd8f747ab4eb8cee55de
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -198,7 +198,9 @@ jobs:
           echo "vantage-server did not report ready in 60 s; its last lines:"; docker logs --tail 30 vantage 2>&1; exit 1
 
       - name: The page is served
-        run: curl -fsS "$API/" | grep -q '<title>Contrapi admin</title>'
+        run: |
+          page="$(curl -fsS "$API/")"
+          grep -q '<title>Contrapi admin</title>' <<< "$page"
 
       - name: Probes
         run: node tests/admin_probe.mjs "$API"

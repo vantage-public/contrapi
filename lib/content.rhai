@@ -251,8 +251,8 @@ fn owners_text(list) {
     parts.reduce(|s, x| if s == "" { x } else { s + ", " + x }, "")
 }
 
-// The per-record actions this person may use on an entry row of type `t` (what `$actions` would
-// say if an API row action's `when:` could read the session, FEEDBACK.md): the same tests as
+// The per-record actions this person may use on an entry row of type `t` (what `$actions` says
+// too since Vantage 1.21, FEEDBACK.md; the web still asks record_actions): the same tests as
 // the action files' `when:` and the editorial rule. `save_entry` means "may edit".
 // Spec: agents/chunks/09-editorial-roles/notes/hiding-actions-and-403.md
 fn record_actions(session, t, row) {
@@ -557,9 +557,9 @@ fn block_problem(b) {
 // The first problem of a Blocks JSON text as a message tail, or () when it is valid.
 fn blocks_problem(text) {
     if text == () || text == "" { return (); }
-    // parse_json's syntax errors escape try/catch (FEEDBACK.md): check the text first.
-    if !is_json_text(text) { return "it isn't JSON"; }
-    let parsed = parse_json("{\"b\":" + text + "}").b;
+    let json = json_parse(text);
+    if !json.ok { return "it isn't JSON"; }
+    let parsed = json.value;
     if type_of(parsed) != "array" { return "it isn't a list of blocks"; }
     let i = 0;
     for b in parsed {
@@ -615,143 +615,17 @@ fn fields_problem(list, record, draft) {
                 return `${f.label} must be one of ${f.values.reduce(|s, x| if s == "" { x } else { s + ", " + x }, "")}`;
             }
         } else if f.kind == "json" {
-            if !is_json_text(v.to_string()) { return `${f.label} isn't valid JSON`; }
+            if !json_parse(v.to_string()).ok { return `${f.label} isn't valid JSON`; }
         }
     }
     ()
 }
 
-// `value.to_json()` as real JSON. Rhai writes some characters (non-printing ones such as a
-// zero-width space or a soft hyphen, found in the seed's text) as Rust's `\u{200b}`, which is
-// not JSON and which parse_json then refuses ("Invalid escape sequence"). Each such escape
-// becomes `\uXXXX` (a surrogate pair above U+FFFF); a `\\u{` (an escaped backslash in the text)
-// is left alone. Only the escapes are visited, not every character. FEEDBACK.md.
-fn json_of(value) {
-    let s = value.to_json();
-    let i = s.index_of("\\u{");
-    if i < 0 { return s; }
-    let out = "";
-    let from = 0;
-    while i >= 0 {
-        // An odd number of backslashes before the `u` means this one is an escape.
-        let k = i;
-        while k > 0 && s.sub_string(k - 1, 1) == "\\" { k -= 1; }
-        let close = s.index_of("}", i);
-        if (i - k) % 2 == 1 || close < 0 {
-            i = s.index_of("\\u{", i + 1);
-            continue;
-        }
-        let cp = parse_int(s.sub_string(i + 3, close - i - 3), 16);
-        out += s.sub_string(from, i - from);
-        if cp > 65535 {
-            let c = cp - 65536;
-            out += "\\u" + hex4(55296 + (c >> 10)) + "\\u" + hex4(56320 + (c & 1023));
-        } else {
-            out += "\\u" + hex4(cp);
-        }
-        from = close + 1;
-        i = s.index_of("\\u{", from);
-    }
-    out + s.sub_string(from)
-}
-
-fn hex4(n) {
-    let h = to_hex(n);
-    while h.len() < 4 { h = "0" + h; }
-    h
-}
-
-// True when `text` is one JSON value. A hand-written check: `parse_json` reports bad input as
-// a syntax error that try/catch doesn't catch.
-fn is_json_text(text) {
-    let cs = [];
-    for c in text.to_string().chars() { cs.push(c); }
-    let i = json_skip_ws(cs, 0);
-    i = json_value(cs, i);
-    if i < 0 { return false; }
-    json_skip_ws(cs, i) == cs.len()
-}
-
-fn json_skip_ws(cs, i) {
-    while i < cs.len() && [' ', '\n', '\r', '\t'].contains(cs[i]) { i += 1; }
-    i
-}
-
-// The index after the JSON value starting at `i`, or -1.
-fn json_value(cs, i) {
-    if i >= cs.len() { return -1; }
-    let c = cs[i];
-    if c == '{' {
-        i = json_skip_ws(cs, i + 1);
-        if i < cs.len() && cs[i] == '}' { return i + 1; }
-        loop {
-            if i >= cs.len() || cs[i] != '"' { return -1; }
-            i = json_string(cs, i);
-            if i < 0 { return -1; }
-            i = json_skip_ws(cs, i);
-            if i >= cs.len() || cs[i] != ':' { return -1; }
-            i = json_value(cs, json_skip_ws(cs, i + 1));
-            if i < 0 { return -1; }
-            i = json_skip_ws(cs, i);
-            if i >= cs.len() { return -1; }
-            if cs[i] == '}' { return i + 1; }
-            if cs[i] != ',' { return -1; }
-            i = json_skip_ws(cs, i + 1);
-        }
-    }
-    if c == '[' {
-        i = json_skip_ws(cs, i + 1);
-        if i < cs.len() && cs[i] == ']' { return i + 1; }
-        loop {
-            i = json_value(cs, i);
-            if i < 0 { return -1; }
-            i = json_skip_ws(cs, i);
-            if i >= cs.len() { return -1; }
-            if cs[i] == ']' { return i + 1; }
-            if cs[i] != ',' { return -1; }
-            i = json_skip_ws(cs, i + 1);
-        }
-    }
-    if c == '"' { return json_string(cs, i); }
-    for word in ["true", "false", "null"] {
-        let w = [];
-        for x in word.chars() { w.push(x); }
-        let ok = i + w.len() <= cs.len();
-        let j = 0;
-        while ok && j < w.len() { if cs[i + j] != w[j] { ok = false; } j += 1; }
-        if ok { return i + w.len(); }
-    }
-    // A number: -?digits(.digits)?([eE][+-]?digits)?
-    let j = i;
-    if cs[j] == '-' { j += 1; }
-    let start = j;
-    while j < cs.len() && cs[j] >= '0' && cs[j] <= '9' { j += 1; }
-    if j == start { return -1; }
-    if j < cs.len() && cs[j] == '.' {
-        j += 1;
-        let s = j;
-        while j < cs.len() && cs[j] >= '0' && cs[j] <= '9' { j += 1; }
-        if j == s { return -1; }
-    }
-    if j < cs.len() && (cs[j] == 'e' || cs[j] == 'E') {
-        j += 1;
-        if j < cs.len() && (cs[j] == '+' || cs[j] == '-') { j += 1; }
-        let s = j;
-        while j < cs.len() && cs[j] >= '0' && cs[j] <= '9' { j += 1; }
-        if j == s { return -1; }
-    }
-    j
-}
-
-// The index after the JSON string starting at `i` (its opening quote), or -1.
-fn json_string(cs, i) {
-    i += 1;
-    while i < cs.len() {
-        let c = cs[i];
-        if c == '"' { return i + 1; }
-        if c == '\\' { i += 2; } else { i += 1; }
-    }
-    -1
+// `text` parsed as one JSON value, as `#{ ok, value }`: `parse_json`'s errors are caught.
+fn json_parse(text) {
+    let out = #{ ok: true, value: () };
+    try { out.value = parse_json(text); } catch (e) { out.ok = false; }
+    out
 }
 
 // True when a content field differs between the stored row and the record.
@@ -873,9 +747,9 @@ fn entry_label(t, row) {
 fn publish_problem(h, t, draft) { publish_problem_with(h, t, draft, false) }
 
 // publish_problem without re-parsing JSON and rich-text fields (`quick`): every writer's hook
-// already checked them when the draft was saved, and the publish write checks them again. The
-// parse walks the text character by character in Rhai (is_json_text), which a release's readiness
-// over many long articles can't afford (chunk 14: the script operation limit). Every other rule
+// already checked them when the draft was saved, and the publish write checks them again; a
+// release's readiness over many long articles stays within the script operation limit (chunk
+// 14). Every other rule
 // (required, lengths, slugs, components) is checked as publish_problem does.
 fn ready_problem(h, t, draft) { publish_problem_with(h, t, draft, true) }
 
@@ -1640,7 +1514,7 @@ fn values_of(items) {
 }
 
 // The snapshot of a source row as stored in `translation.snapshot` (JSON text).
-fn translation_snapshot(h, t, row) { json_of(translation_values(h, t, row)) }
+fn translation_snapshot(h, t, row) { translation_values(h, t, row).to_json() }
 
 // Where a translation stands: #{ state, tr, target, source, source_locale, stamp, source_items }.
 // state: missing (no target version), not_translated (never marked), no_source (the source
@@ -2102,20 +1976,9 @@ fn same_time(a, b) {
     x == y
 }
 
-// A datetime as RFC 3339 text (a stored value read back as text stays as it is); () stays ().
-fn ts_text(v) {
-    if v == () { return (); }
-    if type_of(v) == "string" { v } else { v.to_string() }
-}
-
-// Gives version `v` (a row as read) its expiry date: the only change a version takes. The patch
-// also carries the row's own stored timestamps, unchanged, as text: for a narrowed session (a
-// pure author) Vantage checks the written row with `SELECT $n AS taken_at …`, a statement cached
-// per connection with the parameter types of its first call. Every write of history_version
-// binds its timestamps as text (here and in write_snapshot) so no two calls disagree; a mix
-// fails ("incorrect binary data format" / "invalid byte sequence … 0x00"). FEEDBACK.md.
+// Gives version `v` (a row as read) its expiry date: the only change a version takes.
 fn expire_version(h, v, at) {
-    h.history_version.patch(v.id, #{ expires_at: ts_text(at), taken_at: ts_text(v.taken_at), tree_latest: ts_text(v.tree_latest) });
+    h.history_version.patch(v.id, #{ expires_at: at });
 }
 
 // Does the version hold the row's tree as it is now (its stamp and row count)?
@@ -2176,18 +2039,14 @@ fn write_snapshot(h, t, row, event, opts) {
     let prev = if opts.known_newest == true { opts.newest } else { newest_version(h, t, row.document_id, row.locale) };
     let changed = if prev == () { () } else { changed_labels(t, parse_json(prev.data), snap.data) };
     let author = opts.author;
-    // Timestamps go in as RFC 3339 text, as in expire_version: for a narrowed session (a pure
-    // author) Vantage checks the new row with `SELECT $n AS taken_at … WHERE created_by_id = …`,
-    // cached per connection with its first call's parameter types, so every write of
-    // history_version must bind them the same way. FEEDBACK.md.
     let id = h.history_version.insert(#{
         entry_type: t, document_id: row.document_id, locale: row.locale,
-        status: entry_status(h, idx, t, row, snap), event: event, taken_at: ts_text(now),
+        status: entry_status(h, idx, t, row, snap), event: event, taken_at: now,
         author_id: if author == () { () } else { author.id },
         author_name: if author == () { () } else { author.name },
         created_by_id: row.created_by_id,
-        tree_latest: ts_text(snap.latest), tree_rows: snap.rows,
-        data: json_of(snap.data), changed_fields: changed,
+        tree_latest: as_time(snap.latest), tree_rows: snap.rows,
+        data: snap.data.to_json(), changed_fields: changed,
         restored_from: opts.restored_from, expires_at: ()
     });
     if prev != () && prev.expires_at == () {

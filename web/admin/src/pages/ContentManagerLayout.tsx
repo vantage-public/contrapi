@@ -10,6 +10,7 @@ import { Tip } from "../components/ui";
 import { has, hasKnownRole, mayPublish, mayPublishIn, mayTranslate, publishLocales, translatorLocales, usePerson } from "../person";
 import { NoPermissions } from "../components/NoPermissions";
 import { useReviewTypes } from "../review";
+import { queueWhere } from "./Home";
 
 /** Content Manager: the side panel with the type menu, and the main area. */
 export const ContentManagerLayout = observer(() => {
@@ -129,14 +130,9 @@ const ToPublishEntry = observer(() => {
   const db = useDb();
   const person = usePerson();
   const { pathname } = useLocation();
-  // Chunk 12: only entries that may be published now (the required stage) count. Summed from the
-  // menu dots' live collection (the same description, so no query of its own): a count alone
-  // wasn't re-asked when a stage moved on a page with no queue list open (the edit view).
-  const { items, loadState } = useCollection(db.waiting_by_type.sort("type", "asc"));
-  const langs = publishLocales(person);
-  // queueWhere's `locale in langs` for a person limited to languages (rows without a locale out).
-  const count = loadState === "loading" && items.length === 0 ? null
-    : items.reduce((n, r) => n + (langs === null || (r.locale !== null && langs.includes(r.locale)) ? r.ready ?? 0 : 0), 0);
+  // Chunk 12: only entries that may be published now (the required stage) count: the To publish
+  // queue's own description, counted (it follows stage moves on any page, Vantage 1.21).
+  const { count } = useCount(db.entry_queue.where(queueWhere(person)));
   const active = pathname.startsWith("/content-manager/review");
   return (
     <div className="px-3 pt-1">

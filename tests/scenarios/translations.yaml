@@ -550,13 +550,17 @@ scenarios:
     session: desktop
     clock: 2026-02-01T10:00:00Z
     steps:
-      # Through add_locale, the desktop's Add: an insert's hooks don't see the id column's value
-      # (FEEDBACK.md), so the table hook can't check the code.
+      # Through add_locale, the desktop's Add, and through the table's own hook for any other
+      # writer (a script, MCP).
       - step: A locale code that isn't a language code is refused
         do:
           action: add_locale
           args: { code: Français, name: Français }
         fails: "Locale code `Français` isn't valid; use a code such as fr or pt-BR"
+      - step: A script's insert of such a code is refused by the locale hook too
+        do: |
+          table("locale").insert(#{ code: "Deutsch", name: "Deutsch" })
+        fails: "Locale code `Deutsch` isn't valid; use a code such as fr or pt-BR"
       - step: The default locale can't be deleted
         do:
           action: delete_locale
