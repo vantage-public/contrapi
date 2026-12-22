@@ -50,7 +50,7 @@ scenarios:
       - step: The editor renames Starter's draft and adds a perk; the published row doesn't change
         do: |
           table("plan").patch(1, #{ name: "Starter plus" });
-          table("perk").insert(#{ plan_perks_id: 1, text: "24/7 support" })
+          table("plan").where("id", 1).ref("perks").insert(#{ text: "24/7 support" })
         assert:
           - starter_draft.name == "Starter plus"
           - starter_draft.updated_at == date("2026-02-01T10:00:00Z")

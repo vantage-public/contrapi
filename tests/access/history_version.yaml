@@ -107,10 +107,6 @@ cases:
     record: { entry_type: article, document_id: oqtq05m9iz4bryv5ryjf5wz2, locale: en }
     delete: true
     expect: allowed
-  # Can fail now and then with "invalid byte sequence … 0x00" (parameter $7): Vantage caches the
-  # narrowed write check per connection with its first call's types, and this insert binds
-  # taken_at as a timestamp where the patch case above re-binds it as text. A Vantage bug with
-  # no case-side fix; see FEEDBACK.md ("The narrowed write check's `SELECT $n AS col`…").
   - name: Arthur records a version of his own entry
     as: staff.author
     insert: { id: 019c0000-0000-7000-8000-0000000000a1, entry_type: article, document_id: p6khbwj0s2g1y8xgtl8rpsys, locale: en, event: saved, taken_at: "2026-12-17T10:00:00.000000Z", created_by_id: usr_author, data: '{"fields":{},"tree":[],"links":[]}' }

@@ -30,8 +30,9 @@ postgres:
   listen: [locale, locale_settings]
 # Every writer (the desktop page, scripts): the display name, stamps; the default locale and a
 # locale with entries can't be deleted row by row (delete_locale removes the entries first).
-# The code's format is checked by add_locale, the desktop's Add: an insert's hooks don't see
-# the id column's value (FEEDBACK.md), so a hook can't check it. Messages in lib/content.rhai.
+# The code's format is checked here for every insert (the new code is the hook's `id`;
+# `record.code` is empty on an insert) and again by add_locale, the desktop's Add, before it
+# writes. Messages in lib/content.rhai.
 hook:
   normalise: |
     if op == "insert" && record.created_at == () { record.created_at = now(); }
@@ -39,7 +40,11 @@ hook:
     record
   validate: |
     import "content" as content;
-    let refusal = content::locale_name_problem(record.name);
+    let refusal = if op == "insert" {
+      content::locale_problem(#{ code: id, name: record.name })
+    } else {
+      content::locale_name_problem(record.name)
+    };
     if refusal != () { throw refusal; }
   before_delete: |
     import "content" as content;

@@ -36,7 +36,7 @@ body: |
   let at = now();
   let key = content::translation_id(t, args.document_id, args.locale);
   let rec = #{ source_locale: s.source_locale, source_updated_at: s.stamp.latest,
-               source_rows: s.stamp.rows, snapshot: content::json_of(content::values_of(s.source_items)),
+               source_rows: s.stamp.rows, snapshot: content::values_of(s.source_items).to_json(),
                translated_at: at, translated_by_id: if desktop { () } else { session.user_id } };
   if h.translation.get(key) == () {
     rec.id = key;

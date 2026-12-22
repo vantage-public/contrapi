@@ -66,7 +66,7 @@ body: |
   }
   // The record: the source is the fill's locale; the stamp stays (not marked by a fill).
   let key = content::translation_id(t, doc, locale);
-  let snapshot = content::json_of(content::values_of(walk.items));
+  let snapshot = content::values_of(walk.items).to_json();
   if h.translation.get(key) == () {
     h.translation.insert(#{ id: key, type: t, document_id: doc, locale: locale, source_locale: from,
                             source_updated_at: (), source_rows: (), snapshot: snapshot,
