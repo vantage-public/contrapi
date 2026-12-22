@@ -1,0 +1,103 @@
+# name METHOD path?query      (read by capture.sh; `#` lines are comments)
+# --- LaunchPad: what the four frontends send (lp-*) -------------------------------------------
+# layout / every page: the global single type (Next, Astro, Nuxt, TanStack)
+lp-global-en GET /api/global?locale=en&status=published
+lp-global-fr GET /api/global?locale=fr&status=published
+lp-global-en-draft GET /api/global?locale=en&status=draft
+# home and [slug] pages: Next sends filters[locale]=<l> (an attribute filter, no locale param)
+lp-pages-homepage-en GET /api/pages?filters[slug][$eq]=homepage&filters[locale]=en&status=published
+lp-pages-homepage-fr GET /api/pages?filters[slug][$eq]=homepage&filters[locale]=fr&status=published
+lp-pages-pricing-en GET /api/pages?filters[slug][$eq]=pricing&filters[locale]=en&status=published
+lp-pages-contact-fr-draft GET /api/pages?filters[slug][$eq]=contact&filters[locale]=fr&status=draft
+# Astro/Nuxt: bySlug sends locale= as a parameter; Astro [slug] reads every page of a locale
+lp-pages-bySlug-faq-en GET /api/pages?locale=en&filters[slug][$eq]=faq
+lp-pages-all-fr GET /api/pages?locale=fr
+# products
+lp-product-page-en GET /api/product-page?locale=en&status=published
+lp-products-en GET /api/products?locale=en&status=published
+lp-products-slug-en GET /api/products?filters[slug][$eq]=content-rocket-booster&locale=en&status=published
+lp-products-slug-fr-draft GET /api/products?filters[slug][$eq]=mission-control-plus&locale=fr&status=draft
+# blog: Next filters by locale attribute; Nuxt sorts; Astro's loader pages through 25 at a time
+lp-blog-page-en GET /api/blog-page?locale=en&status=published
+lp-articles-locale-en GET /api/articles?filters[locale][$eq]=en&status=published
+lp-articles-locale-en-draft GET /api/articles?filters[locale][$eq]=en&status=draft
+lp-articles-sorted-fr GET /api/articles?locale=fr&sort=publishedAt:desc
+lp-articles-loader-en GET /api/articles?locale=en&pagination[page]=1&pagination[pageSize]=25
+lp-articles-slug-fr GET /api/articles?filters[slug][$eq]=pas-un-guide-pour-integrer-strapi-avec-next-js&locale=fr&status=published
+lp-articles-slug-missing GET /api/articles?filters[slug][$eq]=no-such-article&locale=en&status=published
+# redirects (next.config.mjs at build time, TanStack at run time)
+lp-redirections GET /api/redirections
+# findOne by documentId (fetchDocument in Next; unused by the pages today, part of the client)
+lp-article-findOne-en GET /api/articles/oqtq05m9iz4bryv5ryjf5wz2?locale=en&status=published
+lp-page-findOne-fr GET /api/pages/jj3fjkefr39096p7whli2o1x?locale=fr
+# --- Strapi v5 REST core on types without a populate middleware (core-*) -----------------------
+core-categories-default GET /api/categories?locale=en
+core-categories-populate-star GET /api/categories?locale=en&populate=*
+core-categories-fields-sort GET /api/categories?locale=en&fields[0]=name&sort=name:desc
+core-categories-sort-array GET /api/categories?locale=fr&sort[0]=name:asc&sort[1]=id:desc&fields=name
+core-categories-relation-filter GET /api/categories?locale=en&filters[product][slug][$eq]=content-rocket-booster&fields[0]=name&populate[product][fields][0]=name
+core-plans-populate-array GET /api/plans?locale=en&populate[0]=perks&populate[1]=product&fields[0]=name&fields[1]=price
+core-plans-populate-object GET /api/plans?locale=en&populate[perks]=true&populate[CTA]=true&populate[product][fields][0]=name&populate[product][fields][1]=slug&fields[0]=name
+core-plans-populate-nested-filter GET /api/plans?locale=en&fields[0]=name&populate[perks][filters][text][$containsi]=support&populate[perks][fields][0]=text
+core-plans-draft GET /api/plans?locale=en&status=draft&fields[0]=name&fields[1]=price
+core-plans-locale-all GET /api/plans?locale=*&fields[0]=name&fields[1]=locale&sort=locale:asc
+core-plans-populate-localizations GET /api/plans?locale=en&fields[0]=name&populate[localizations][fields][0]=name
+core-testimonials-populate-user-image GET /api/testimonials?locale=en&populate[user][populate][image]=true&pagination[pageSize]=2
+core-logos-media GET /api/logos?populate=image&pagination[pageSize]=2
+core-logos-media-fields GET /api/logos?fields[0]=company&populate[image][fields][0]=url&populate[image][fields][1]=alternativeText&pagination[pageSize]=2
+core-faqs-page2 GET /api/faqs?locale=en&pagination[page]=2&pagination[pageSize]=3
+core-faqs-nocount GET /api/faqs?locale=en&pagination[page]=1&pagination[pageSize]=3&pagination[withCount]=false
+core-testimonials-offset GET /api/testimonials?locale=en&pagination[start]=2&pagination[limit]=3&fields[0]=text
+core-testimonials-limit-all GET /api/testimonials?locale=en&pagination[limit]=-1&fields[0]=text
+core-faqs-pagesize-over-max GET /api/faqs?locale=en&pagination[pageSize]=500&fields[0]=question
+core-faqs-default-limit GET /api/faqs?fields[0]=question&locale=*
+# filters: operators
+core-f-eq-ne GET /api/plans?locale=en&fields[0]=name&filters[name][$ne]=Basic
+core-f-lt-gte GET /api/plans?locale=en&fields[0]=name&fields[1]=price&filters[price][$lt]=500&filters[price][$gte]=0
+core-f-between GET /api/plans?locale=en&fields[0]=name&fields[1]=price&filters[price][$between][0]=1&filters[price][$between][1]=1000
+core-f-in GET /api/plans?locale=en&fields[0]=name&filters[name][$in][0]=Basic&filters[name][$in][1]=Pro
+core-f-notIn GET /api/plans?locale=en&fields[0]=name&filters[name][$notIn][0]=Basic
+core-f-contains GET /api/faqs?locale=en&fields[0]=question&filters[question][$contains]=Strapi
+core-f-containsi GET /api/faqs?locale=en&fields[0]=question&filters[question][$containsi]=strapi
+core-f-notContainsi GET /api/faqs?locale=en&fields[0]=question&filters[question][$notContainsi]=strapi
+core-f-startsWith GET /api/faqs?locale=en&fields[0]=question&filters[question][$startsWith]=How
+core-f-endsWithi GET /api/faqs?locale=en&fields[0]=question&filters[question][$endsWithi]=STRAPI?
+core-f-eqi GET /api/plans?locale=en&fields[0]=name&filters[name][$eqi]=basic
+core-f-null GET /api/plans?locale=en&fields[0]=name&fields[1]=sub_text&filters[sub_text][$null]=true
+core-f-notNull GET /api/plans?locale=en&fields[0]=name&fields[1]=sub_text&filters[sub_text][$notNull]=true
+core-f-or GET /api/plans?locale=en&fields[0]=name&filters[$or][0][name][$eq]=Basic&filters[$or][1][price][$gt]=500
+core-f-and GET /api/plans?locale=en&fields[0]=name&filters[$and][0][price][$gt]=0&filters[$and][1][featured][$eq]=true
+core-f-not GET /api/plans?locale=en&fields[0]=name&filters[$not][name][$eq]=Basic
+core-f-implicit-eq GET /api/plans?locale=en&fields[0]=name&filters[name]=Basic
+core-f-documentId GET /api/categories?locale=en&fields[0]=name&filters[documentId][$eq]=c2kr9hc89hd4rzfunvih66ct
+core-f-unknown-key GET /api/plans?locale=en&fields[0]=name&filters[nosuchfield][$eq]=x
+core-f-bad-operator GET /api/plans?locale=en&fields[0]=name&filters[name][$nope]=x
+core-f-component GET /api/plans?locale=en&fields[0]=name&filters[perks][text][$containsi]=support
+# --- errors and edges (err-*) ------------------------------------------------------------------
+err-unknown-collection GET /api/nosuchthings
+err-findOne-missing GET /api/articles/doesnotexist000000000000?locale=en
+err-findOne-draft-only-published GET /api/articles/p6khbwj0s2g1y8xgtl8rpsys?locale=en&status=published
+err-single-missing-locale GET /api/global?locale=de
+err-unknown-locale-list GET /api/faqs?locale=de&fields[0]=question
+err-page-start-mix GET /api/faqs?pagination[page]=1&pagination[start]=0
+err-page-zero GET /api/faqs?pagination[page]=0
+err-bad-sort-order GET /api/faqs?sort=question:sideways
+err-unknown-sort-field GET /api/faqs?sort=nosuchfield:asc
+err-unknown-field GET /api/faqs?fields[0]=nosuchfield
+err-unknown-populate GET /api/plans?populate[nosuchrel]=true
+err-bad-status GET /api/faqs?status=archived
+err-unknown-param GET /api/faqs?foo=bar
+err-public-create POST /api/faqs
+err-public-update PUT /api/faqs/doesnotexist000000000000
+err-public-delete DELETE /api/faqs/doesnotexist000000000000
+err-public-findOne-not-allowed GET /api/blog-page/xyz
+err-bad-token GET /api/faqs?fields[0]=question bearer=not-a-real-token
+# --- locale selection and a few more shapes ---------------------------------------------------
+core-locale-default GET /api/faqs?fields[0]=question&fields[1]=locale&pagination[pageSize]=3
+core-locale-filter-in GET /api/faqs?fields[0]=question&fields[1]=locale&filters[locale][$in][0]=en&filters[locale][$in][1]=fr&pagination[pageSize]=20
+core-locale-param-and-filter GET /api/faqs?locale=en&fields[0]=locale&filters[locale][$eq]=fr
+core-single-fields GET /api/global?locale=fr&fields[0]=admin_title
+core-findOne-fields-populate GET /api/plans/dnz7ts4ymiwdmvemtbebn4k6?locale=fr&fields[0]=name&populate[0]=perks
+core-populate-dz-star GET /api/categories?locale=en&fields[0]=name&populate[articles][fields][0]=title&populate[articles][populate][dynamic_zone][populate]=*&pagination[pageSize]=1
+core-relation-draft-target GET /api/categories?locale=en&status=draft&fields[0]=name&populate[articles][fields][0]=title&populate[articles][fields][1]=publishedAt&pagination[pageSize]=2
+core-relation-published-target GET /api/categories?locale=en&fields[0]=name&populate[articles][fields][0]=title&populate[articles][fields][1]=publishedAt&pagination[pageSize]=2

@@ -1,0 +1,34 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/categories?locale=en&status=draft&fields[0]=name&populate[articles][fields][0]=title&populate[articles][fields][1]=publishedAt&pagination[pageSize]=2"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 1,
+        "documentId": "qwsvenbtmt0l7qkzuyiw56uo",
+        "name": "rocket",
+        "articles": []
+      },
+      {
+        "id": 2,
+        "documentId": "vbjx3uaqr5u28n1tlcnl5a2w",
+        "name": "booster",
+        "articles": []
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 2,
+        "pageCount": 5,
+        "total": 9
+      }
+    }
+  }
+}

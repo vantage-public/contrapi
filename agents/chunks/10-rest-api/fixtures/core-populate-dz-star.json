@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/categories?locale=en&fields[0]=name&populate[articles][fields][0]=title&populate[articles][populate][dynamic_zone][populate]=*&pagination[pageSize]=1"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 1,
+        "documentId": "qwsvenbtmt0l7qkzuyiw56uo",
+        "name": "rocket",
+        "articles": []
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 1,
+        "pageCount": 9,
+        "total": 9
+      }
+    }
+  }
+}

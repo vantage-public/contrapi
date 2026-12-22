@@ -1,0 +1,70 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/plans?locale=*&fields[0]=name&fields[1]=locale&sort=locale:asc"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 5,
+        "documentId": "ysf6c3nbf9n2ik07vr572kve",
+        "name": "Pro Rocket",
+        "locale": "en"
+      },
+      {
+        "id": 6,
+        "documentId": "rdvhrmnjyh1phnxur3yw9wk2",
+        "name": "Team Explorer",
+        "locale": "en"
+      },
+      {
+        "id": 7,
+        "documentId": "dnz7ts4ymiwdmvemtbebn4k6",
+        "name": "Enterprise Shuttle",
+        "locale": "en"
+      },
+      {
+        "id": 11,
+        "documentId": "sltcgbanxa3rmlgj6zob1ex9",
+        "name": "Starter Shuttle",
+        "locale": "en"
+      },
+      {
+        "id": 13,
+        "documentId": "dnz7ts4ymiwdmvemtbebn4k6",
+        "name": "Enterprise Shuttle",
+        "locale": "fr"
+      },
+      {
+        "id": 14,
+        "documentId": "sltcgbanxa3rmlgj6zob1ex9",
+        "name": "Starter Shuttle",
+        "locale": "fr"
+      },
+      {
+        "id": 15,
+        "documentId": "ysf6c3nbf9n2ik07vr572kve",
+        "name": "Pro Rocket",
+        "locale": "fr"
+      },
+      {
+        "id": 16,
+        "documentId": "rdvhrmnjyh1phnxur3yw9wk2",
+        "name": "Team Explorer",
+        "locale": "fr"
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 25,
+        "pageCount": 1,
+        "total": 8
+      }
+    }
+  }
+}

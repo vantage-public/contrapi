@@ -1,0 +1,32 @@
+[
+ {
+  "id": 1,
+  "document_id": "xbd0ec1lkgfcx3z3vcuaebd7",
+  "name": "logos",
+  "path_id": 1,
+  "path": "/1",
+  "parent_id": null,
+  "created_at": "2024-08-07T18:11:43.945Z",
+  "updated_at": "2024-08-07T18:11:43.945Z"
+ },
+ {
+  "id": 2,
+  "document_id": "ngo3iqty47bbidgcyl17rusy",
+  "name": "users",
+  "path_id": 2,
+  "path": "/2",
+  "parent_id": null,
+  "created_at": "2024-08-07T18:12:41.472Z",
+  "updated_at": "2024-08-07T18:12:41.472Z"
+ },
+ {
+  "id": 3,
+  "document_id": "r24nxb2pacl3wy5j8vspjh0u",
+  "name": "meta-images",
+  "path_id": 3,
+  "path": "/3",
+  "parent_id": null,
+  "created_at": "2024-09-16T13:39:59.159Z",
+  "updated_at": "2024-09-16T13:39:59.159Z"
+ }
+]

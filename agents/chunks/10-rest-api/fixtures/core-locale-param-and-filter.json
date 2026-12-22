@@ -1,0 +1,57 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/faqs?locale=en&fields[0]=locale&filters[locale][$eq]=fr"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 8,
+        "documentId": "n91o8tzvokmu3zfpqxfahec4",
+        "locale": "fr"
+      },
+      {
+        "id": 9,
+        "documentId": "alz9e38srinjeb3qelg9shxs",
+        "locale": "fr"
+      },
+      {
+        "id": 10,
+        "documentId": "gjgi3rlniru9rsx6xdt1pxwa",
+        "locale": "fr"
+      },
+      {
+        "id": 11,
+        "documentId": "fiakgut1yf97lr2utkicjwka",
+        "locale": "fr"
+      },
+      {
+        "id": 12,
+        "documentId": "jj6saqw6qnszawsvalcc7uqz",
+        "locale": "fr"
+      },
+      {
+        "id": 13,
+        "documentId": "hvudc0q3ykes3dklhth5amr6",
+        "locale": "fr"
+      },
+      {
+        "id": 14,
+        "documentId": "usv3te47a9xpr2w18no95ttj",
+        "locale": "fr"
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 25,
+        "pageCount": 1,
+        "total": 7
+      }
+    }
+  }
+}

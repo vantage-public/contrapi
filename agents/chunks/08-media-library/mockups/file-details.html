@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe 08: File details panel</title>
+<style>
+  /* Wireframe only: layout, no styling work. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #222; background: #fff; }
+  .state-label { background: #ffe; border: 1px dashed #aa8; padding: 6px 10px; margin: 24px 16px 0; font-size: 12px; }
+  .note { font-size: 12px; color: #555; margin: 4px 16px; }
+  .wrap { display: grid; grid-template-columns: 1fr 380px; border: 2px solid #555; margin: 8px 16px 24px; min-height: 520px; }
+  .grid { padding: 10px; color: #999; font-size: 12px; border-right: 1px solid #999; }
+  .panel { padding: 10px 14px; }
+  .panel header { display: flex; font-weight: bold; border-bottom: 1px solid #999; padding-bottom: 6px; }
+  .panel header span:last-child { margin-left: auto; font-weight: normal; }
+  .preview { height: 180px; margin: 10px 0; background: repeating-linear-gradient(45deg,#eee,#eee 6px,#ddd 6px,#ddd 12px); display: flex; align-items: center; justify-content: center; color: #666; }
+  dl { display: grid; grid-template-columns: 110px 1fr; gap: 2px 8px; font-size: 12px; margin: 6px 0; }
+  dt { color: #666; }
+  label { display: block; font-size: 12px; margin: 8px 0 2px; }
+  .input { border: 1px solid #555; padding: 4px 8px; min-height: 18px; font-size: 13px; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .btn { border: 1px solid #555; padding: 3px 10px; background: #f4f4f4; font-size: 12px; }
+  .btn.primary { background: #333; color: #fff; } .btn.disabled { color: #aaa; border-color: #bbb; }
+  .muted { color: #777; font-size: 12px; } .err { color: #a00; font-size: 12px; } .warn { color: #a60; font-size: 12px; }
+  h4 { font-size: 12px; text-transform: uppercase; color: #555; margin: 12px 0 4px; }
+  ul { margin: 0; padding-left: 18px; font-size: 12px; }
+  table { border-collapse: collapse; font-size: 12px; width: 100%; } td { border-bottom: 1px solid #eee; padding: 2px 4px; }
+  .toast { border: 2px solid #333; padding: 6px 10px; display: inline-block; margin: 8px 16px; }
+</style>
+</head>
+<body>
+
+<p class="note">Wireframe for approval (08). The details panel opens on the right of the library (Strapi: "File details" drawer)
+and from a media field's "Edit details". ←/→ move to the previous/next file with the panel open (ours). Saved with Save
+(a write of name, alternative text, caption, folder). Words are Strapi's except where marked "ours".</p>
+
+<!-- ============================================================ STATE 1 -->
+<div class="state-label">State 1: an image used in one entry, editable (editor).</div>
+<div class="wrap">
+  <div class="grid">(the library grid stays visible; the selected card is outlined)</div>
+  <div class="panel">
+    <header><span>File details</span><span>✕</span></header>
+    <div class="preview">LaunchPad.jpg (large format)</div>
+    <dl>
+      <dt>Size</dt><dd>38.9 KB</dd>
+      <dt>Dimensions</dt><dd>1920 × 967</dd>
+      <dt>Type</dt><dd>JPEG image (.jpg)</dd>
+      <dt>Uploaded</dt><dd>7 Aug 2024, 14:30 by —</dd>
+      <dt>Last updated</dt><dd>7 Aug 2024, 14:30</dd>
+      <dt>Asset ID</dt><dd>38</dd>
+    </dl>
+    <label>File name</label><div class="row"><div class="input" style="flex:1">LaunchPad</div><span class="muted">.jpg</span></div>
+    <div class="muted">The extension can't be changed here (ours).</div>
+    <label>Alternative text</label><div class="input">The LaunchPad home page</div>
+    <div class="muted">This text will be displayed if the asset can't be shown.</div>
+    <label>Caption</label><div class="input"></div>
+    <label>Location</label><div class="input">Home › meta-images ▾</div>
+    <h4>Used in (1)</h4>
+    <ul><li><a href="#">Global · English · SEO › Meta image</a> · published</li></ul>
+    <h4>Sizes made (ours)</h4>
+    <table><tr><td>thumbnail</td><td>245 × 123</td><td>5.7 KB</td></tr><tr><td>small</td><td>500 × 252</td><td>20 KB</td></tr>
+      <tr><td>medium</td><td>750 × 378</td><td>39 KB</td></tr><tr><td>large</td><td>1000 × 504</td><td>61 KB</td></tr></table>
+    <div class="row" style="margin-top:12px;flex-wrap:wrap">
+      <span class="btn primary">Save</span><span class="btn">Replace file</span><span class="btn">Download</span><span class="btn">Copy link</span>
+      <span class="btn disabled" title="Used in 1 entry">Delete</span>
+    </div>
+    <div class="muted">Delete is off while the file is used (Q4); the reason shows on hover and under the button for keyboard users.</div>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 2 -->
+<div class="state-label">State 2: a PDF, unused, missing alternative text; no sizes made.</div>
+<div class="wrap">
+  <div class="grid"></div>
+  <div class="panel">
+    <header><span>File details</span><span>✕</span></header>
+    <div class="preview">📄 PDF · <span class="btn">Open</span></div>
+    <dl><dt>Size</dt><dd>88 KB</dd><dt>Type</dt><dd>PDF document (.pdf)</dd><dt>Uploaded</dt><dd>today, 10:02 by Ed Editor</dd></dl>
+    <div class="warn">This asset is missing metadata (caption or alternative text).</div>
+    <label>File name</label><div class="row"><div class="input" style="flex:1">terms</div><span class="muted">.pdf</span></div>
+    <label>Alternative text</label><div class="input"></div>
+    <label>Caption</label><div class="input"></div>
+    <label>Location</label><div class="input">Home ▾</div>
+    <h4>Used in</h4><div class="muted">Not used anywhere.</div>
+    <div class="row" style="margin-top:12px"><span class="btn primary">Save</span><span class="btn">Replace file</span><span class="btn">Download</span><span class="btn">Copy link</span><span class="btn">Delete</span></div>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 3 -->
+<div class="state-label">State 3: read only (a reviewer, or an author on someone else's file): fields shown as text, only Download and Copy link.</div>
+<div class="wrap">
+  <div class="grid"></div>
+  <div class="panel">
+    <header><span>File details</span><span>Read only · ✕</span></header>
+    <div class="preview">dashboard.png</div>
+    <dl><dt>File name</dt><dd>dashboard.png</dd><dt>Alternative text</dt><dd>dashboard.png</dd><dt>Caption</dt><dd>—</dd><dt>Location</dt><dd>Home</dd></dl>
+    <div class="muted">Only its uploader or an editor can change this file.</div>
+    <div class="row" style="margin-top:12px"><span class="btn">Download</span><span class="btn">Copy link</span></div>
+  </div>
+</div>
+
+<!-- ============================================================ STATE 4 -->
+<div class="state-label">State 4: Replace file: confirm, then the upload row (upload.html) in the panel; the file keeps every place it is used.</div>
+<div class="wrap">
+  <div class="grid"></div>
+  <div class="panel">
+    <header><span>Replace this media file?</span><span>✕</span></header>
+    <p style="font-size:13px">Current content will be permanently replaced. The new file shows everywhere LaunchPad.jpg is used (1 entry), with a new address. <i class="muted">(ours: the address)</i></p>
+    <div class="muted">Accepted here: images only (it is used in an images-only field).</div>
+    <div class="row" style="margin-top:10px"><span class="btn">Cancel</span><span class="btn primary">Choose file…</span></div>
+    <h4>Replacing</h4>
+    <div class="row"><span style="flex:1">LaunchPad-2025.jpg · 412 KB</span><span class="muted">62%</span><span class="btn">Cancel</span></div>
+    <div style="height:6px;border:1px solid #555;margin-top:4px"><div style="width:62%;height:100%;background:#555"></div></div>
+  </div>
+</div>
+<span class="toast">File replaced.</span>
+<span class="toast">File updated</span>
+
+<!-- ============================================================ STATE 5 -->
+<div class="state-label">State 5: save refused by the server, under the field.</div>
+<div class="wrap">
+  <div class="grid"></div>
+  <div class="panel">
+    <header><span>File details</span><span>✕</span></header>
+    <label>File name</label><div class="row"><div class="input" style="flex:1"></div><span class="muted">.png</span></div>
+    <div class="err">Name is required</div>
+    <div class="row" style="margin-top:12px"><span class="btn primary">Save</span></div>
+  </div>
+</div>
+
+</body>
+</html>

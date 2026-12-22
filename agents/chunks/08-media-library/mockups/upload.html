@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe 08: Upload</title>
+<style>
+  /* Wireframe only: layout, no styling work. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #222; background: #fff; }
+  .state-label { background: #ffe; border: 1px dashed #aa8; padding: 6px 10px; margin: 24px 16px 0; font-size: 12px; }
+  .note { font-size: 12px; color: #555; margin: 4px 16px; }
+  .dialog { border: 2px solid #555; margin: 8px 16px 24px; width: 560px; }
+  .dialog header { border-bottom: 1px solid #999; padding: 10px 14px; font-weight: bold; display: flex; }
+  .dialog header span:last-child { margin-left: auto; font-weight: normal; }
+  .dialog section { padding: 10px 14px; border-bottom: 1px solid #ddd; }
+  .dialog footer { padding: 10px 14px; display: flex; gap: 8px; justify-content: flex-end; }
+  .btn { border: 1px solid #555; padding: 3px 10px; background: #f4f4f4; font-size: 12px; }
+  .btn.primary { background: #333; color: #fff; }
+  .muted { color: #777; font-size: 12px; } .err { color: #a00; font-size: 12px; } .ok { color: #070; font-size: 12px; }
+  .drop { border: 2px dashed #555; padding: 30px; text-align: center; }
+  .item { display: grid; grid-template-columns: 40px 1fr 90px 60px; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid #eee; font-size: 13px; }
+  .t { width: 40px; height: 30px; background: #ddd; }
+  .bar { height: 5px; border: 1px solid #555; } .bar div { height: 100%; background: #555; }
+  textarea { width: 100%; height: 70px; font: 12px monospace; }
+  .tray { border: 2px solid #333; width: 360px; margin: 8px 16px 24px; font-size: 13px; }
+  .tray header { padding: 6px 10px; border-bottom: 1px solid #999; display: flex; font-weight: bold; } .tray header span:last-child { margin-left: auto; }
+  .tray div.r { padding: 4px 10px; display: flex; gap: 6px; }
+</style>
+</head>
+<body>
+
+<p class="note">Wireframe for approval (08). "Upload ▾" on the library opens these; the same rows appear in the picker
+(picker.html) and on a media field when files are dropped on it. Each file: <code>start_upload</code> → PUT to the bucket
+(progress from the browser) → <code>confirm_upload</code> (type check, sizes made). Strapi's words except where marked.</p>
+
+<!-- ============================================================ STATE 1 -->
+<div class="state-label">State 1: Upload from device: pick or drop, into the folder being viewed.</div>
+<div class="dialog">
+  <header><span>Upload to meta-images</span><span>✕</span></header>
+  <section>
+    <div class="drop">Drag &amp; drop files here, or <span class="btn">Browse files</span><br>
+      <span class="muted">Images, videos, audio, PDFs and documents · up to 20 MB each (Q2)</span></div>
+  </section>
+  <footer><span class="btn">Import from URL</span><span style="margin-left:auto" class="btn">Cancel</span></footer>
+</div>
+
+<!-- ============================================================ STATE 2 -->
+<div class="state-label">State 2: three files on their way (Strapi: "Uploading 3 items", a progress dialog per file with cancel and retry).
+  The dialog can be closed: uploads go on in the tray (State 5).</div>
+<div class="dialog">
+  <header><span>Uploading 3 items</span><span>✕</span></header>
+  <section>
+    <div class="item"><div class="t"></div><div>Team photo.jpg<div class="bar"><div style="width:100%"></div></div></div><div class="muted">Making sizes…</div><span class="btn">—</span></div>
+    <div class="item"><div class="t"></div><div>Office.png<div class="bar"><div style="width:45%"></div></div></div><div class="muted">45% · 2.1 MB</div><span class="btn" title="Cancel upload of Office.png">Cancel</span></div>
+    <div class="item"><div class="t"></div><div>notes.pdf<div class="bar"><div style="width:0"></div></div></div><div class="muted">Queued</div><span class="btn">Cancel</span></div>
+  </section>
+  <footer><span class="btn">Cancel all</span></footer>
+</div>
+<p class="note">"Making sizes…" (ours) is the confirm step: the type check and the formats, about a second per photo.</p>
+
+<!-- ============================================================ STATE 3 -->
+<div class="state-label">State 3: finished with failures (Strapi: "{successCount} uploaded, {errorCount} failed").</div>
+<div class="dialog">
+  <header><span>2 uploaded, 2 failed</span><span>✕</span></header>
+  <section>
+    <div class="item"><div class="t"></div><div>Team photo.jpg</div><div class="ok">Uploaded</div><span></span></div>
+    <div class="item"><div class="t"></div><div>Office.png</div><div class="ok">Uploaded</div><span></span></div>
+    <div class="item"><div class="t"></div><div>film.mp4<div class="err">film.mp4 is larger than 20 MB</div></div><div class="err">Upload failed</div><span></span></div>
+    <div class="item"><div class="t"></div><div>fake.png<div class="err">This type of file isn't accepted</div></div><div class="err">Upload failed</div><span class="btn">Retry</span></div>
+  </section>
+  <footer><span class="btn primary">Done</span></footer>
+</div>
+
+<!-- ============================================================ STATE 4 -->
+<div class="state-label">State 4: Import from URL (Q6 a: the browser fetches each address; refused when the other site doesn't allow it).</div>
+<div class="dialog">
+  <header><span>File upload from URL</span><span>✕</span></header>
+  <section>
+    <label style="font-size:12px">URL(s)</label>
+    <textarea>https://example.com/brand/logo.png
+https://intranet.local/secret.png</textarea>
+    <div class="muted">Separate your URL links by a carriage return.</div>
+    <div class="err">intranet.local/secret.png: the site doesn't allow other sites to download this file. Save it and upload it from your computer. <i>(ours)</i></div>
+  </section>
+  <footer><span class="btn">Cancel</span><span class="btn primary">Upload</span></footer>
+</div>
+
+<!-- ============================================================ STATE 5 -->
+<div class="state-label">State 5: the dialog closed while uploads go on: a tray at the bottom right of every page (Strapi 5.66's global upload progress).</div>
+<div class="tray"><header><span>Uploading 1 of 3</span><span>▾ ✕</span></header>
+  <div class="r">Office.png <span class="muted">62%</span></div><div class="r">notes.pdf <span class="muted">Queued</span></div></div>
+
+<!-- ============================================================ STATE 6 -->
+<div class="state-label">State 6: an interrupted upload found later in the library (browser closed between upload and confirm; no background worker).</div>
+<div class="dialog">
+  <header><span>Upload interrupted</span><span>✕</span></header>
+  <section>holiday.jpg didn't finish uploading on 21 Dec. <span class="btn">Upload again</span> <span class="btn">Delete</span></section>
+</div>
+
+</body>
+</html>

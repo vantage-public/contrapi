@@ -1,0 +1,96 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/testimonials?locale=en&populate[user][populate][image]=true&pagination[pageSize]=2"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 2,
+        "documentId": "d8w83hagb4ay3ajmk5zrb2d8",
+        "text": "LaunchPad transformed our content delivery. It's like having a personal space shuttle for our website!",
+        "createdAt": "2024-08-07T10:04:29.669Z",
+        "updatedAt": "2024-08-07T10:04:31.072Z",
+        "publishedAt": "2024-08-07T10:04:31.079Z",
+        "locale": "en",
+        "user": {
+          "id": 26,
+          "firstname": "Jane",
+          "lastname": "Doe",
+          "job": "Content Manager",
+          "image": {
+            "id": 8,
+            "documentId": "b9fa9ewd9nu4nn2lup76a994",
+            "name": "jane.jpeg",
+            "alternativeText": null,
+            "caption": null,
+            "focalPoint": null,
+            "width": 150,
+            "height": 150,
+            "formats": null,
+            "hash": "jane_f553821308",
+            "ext": ".jpeg",
+            "mime": "image/jpeg",
+            "size": 4.79,
+            "url": "/uploads/jane_f553821308.jpeg",
+            "previewUrl": null,
+            "provider": "local",
+            "provider_metadata": null,
+            "createdAt": "2024-08-07T10:04:26.116Z",
+            "updatedAt": "2025-04-07T15:22:11.030Z",
+            "publishedAt": "2024-08-07T10:04:26.117Z"
+          }
+        }
+      },
+      {
+        "id": 4,
+        "documentId": "ny2c7b5g5pa3i8h4b7vi79a0",
+        "text": "Using LaunchPad is too easy. Our content is delivered at warp speed!",
+        "createdAt": "2024-08-07T10:05:22.495Z",
+        "updatedAt": "2024-08-07T10:05:23.161Z",
+        "publishedAt": "2024-08-07T10:05:23.166Z",
+        "locale": "en",
+        "user": {
+          "id": 28,
+          "firstname": "Alfred",
+          "lastname": "Pecker",
+          "job": "Developer",
+          "image": {
+            "id": 9,
+            "documentId": "k4vuftjiil2kel218s32td27",
+            "name": "alfred.jpeg",
+            "alternativeText": null,
+            "caption": null,
+            "focalPoint": null,
+            "width": 150,
+            "height": 150,
+            "formats": null,
+            "hash": "alfred_7432e6015c",
+            "ext": ".jpeg",
+            "mime": "image/jpeg",
+            "size": 4.93,
+            "url": "/uploads/alfred_7432e6015c.jpeg",
+            "previewUrl": null,
+            "provider": "local",
+            "provider_metadata": null,
+            "createdAt": "2024-08-07T10:05:07.534Z",
+            "updatedAt": "2025-04-07T15:22:11.032Z",
+            "publishedAt": "2024-08-07T10:05:07.534Z"
+          }
+        }
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 2,
+        "pageCount": 4,
+        "total": 7
+      }
+    }
+  }
+}

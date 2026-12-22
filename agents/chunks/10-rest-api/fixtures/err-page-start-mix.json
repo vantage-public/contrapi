@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/faqs?pagination[page]=1&pagination[start]=0"
+  },
+  "status": 400,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": null,
+    "error": {
+      "status": 400,
+      "name": "PaginationError",
+      "message": "Cannot use both page & offset pagination in the same query",
+      "details": {}
+    }
+  }
+}

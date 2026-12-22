@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/global?locale=de"
+  },
+  "status": 404,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": null,
+    "error": {
+      "status": 404,
+      "name": "NotFoundError",
+      "message": "Not Found",
+      "details": {}
+    }
+  }
+}

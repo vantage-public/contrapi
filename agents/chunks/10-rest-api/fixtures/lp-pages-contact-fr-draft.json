@@ -1,0 +1,348 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/pages?filters[slug][$eq]=contact&filters[locale]=fr&status=draft"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 6,
+        "documentId": "sklmmefiyatesgq8r473lkzh",
+        "slug": "contact",
+        "createdAt": "2024-09-10T16:36:12.256Z",
+        "updatedAt": "2024-09-16T12:38:18.089Z",
+        "publishedAt": null,
+        "locale": "fr",
+        "localizations": [
+          {
+            "id": 3,
+            "documentId": "sklmmefiyatesgq8r473lkzh",
+            "slug": "contact",
+            "createdAt": "2024-09-05T12:23:34.804Z",
+            "updatedAt": "2024-09-16T12:38:36.872Z",
+            "publishedAt": null,
+            "locale": "en"
+          }
+        ],
+        "seo": {
+          "id": 12,
+          "metaTitle": "Contactez-nous – Demandes de renseignements sur LaunchPad",
+          "metaDescription": "Besoin d'aide ou avez-vous des questions ? Contactez l'équipe d'assistance de LaunchPad pour obtenir de l'aide. Nous sommes là pour vous aider en cas de questions, d'informations sur les produits ou d'assistance technique.",
+          "keywords": null,
+          "metaRobots": null,
+          "structuredData": null,
+          "metaViewport": null,
+          "canonicalURL": null,
+          "metaImage": {
+            "id": 43,
+            "documentId": "yfigj4qq9wk0nu0eh8f0fi1x",
+            "name": "Contact.jpg",
+            "alternativeText": null,
+            "caption": null,
+            "focalPoint": null,
+            "width": 1920,
+            "height": 966,
+            "formats": {
+              "large": {
+                "ext": ".jpg",
+                "url": "/uploads/large_Contact_ccff6af752.jpg",
+                "hash": "large_Contact_ccff6af752",
+                "mime": "image/jpeg",
+                "name": "large_Contact.jpg",
+                "path": null,
+                "size": 12.11,
+                "width": 1000,
+                "height": 503,
+                "sizeInBytes": 12107
+              },
+              "small": {
+                "ext": ".jpg",
+                "url": "/uploads/small_Contact_ccff6af752.jpg",
+                "hash": "small_Contact_ccff6af752",
+                "mime": "image/jpeg",
+                "name": "small_Contact.jpg",
+                "path": null,
+                "size": 3.61,
+                "width": 500,
+                "height": 252,
+                "sizeInBytes": 3609
+              },
+              "medium": {
+                "ext": ".jpg",
+                "url": "/uploads/medium_Contact_ccff6af752.jpg",
+                "hash": "medium_Contact_ccff6af752",
+                "mime": "image/jpeg",
+                "name": "medium_Contact.jpg",
+                "path": null,
+                "size": 7.51,
+                "width": 750,
+                "height": 377,
+                "sizeInBytes": 7513
+              },
+              "thumbnail": {
+                "ext": ".jpg",
+                "url": "/uploads/thumbnail_Contact_ccff6af752.jpg",
+                "hash": "thumbnail_Contact_ccff6af752",
+                "mime": "image/jpeg",
+                "name": "thumbnail_Contact.jpg",
+                "path": null,
+                "size": 1.31,
+                "width": 245,
+                "height": 123,
+                "sizeInBytes": 1306
+              }
+            },
+            "hash": "Contact_ccff6af752",
+            "ext": ".jpg",
+            "mime": "image/jpeg",
+            "size": 32.67,
+            "url": "/uploads/Contact_ccff6af752.jpg",
+            "previewUrl": null,
+            "provider": "local",
+            "provider_metadata": null,
+            "createdAt": "2024-09-16T12:37:28.711Z",
+            "updatedAt": "2025-04-07T15:22:13.762Z",
+            "publishedAt": "2024-09-16T12:37:28.711Z"
+          }
+        },
+        "dynamic_zone": [
+          {
+            "id": 2,
+            "heading": "Contactez-nous",
+            "sub_heading": "N'hésitez pas à nous contacter et nous vous répondrons à la vitesse de la lumière.",
+            "form": {
+              "id": 2,
+              "inputs": [
+                {
+                  "id": 6,
+                  "type": "text",
+                  "name": "Nom & Prénom",
+                  "placeholder": "Manu Arora"
+                },
+                {
+                  "id": 7,
+                  "type": "email",
+                  "name": "Adresse email",
+                  "placeholder": "hello@strapi.io"
+                },
+                {
+                  "id": 8,
+                  "type": "text",
+                  "name": "Entreprise",
+                  "placeholder": "Strapi"
+                },
+                {
+                  "id": 9,
+                  "type": "textarea",
+                  "name": "Message",
+                  "placeholder": "Enter your message here"
+                },
+                {
+                  "id": 10,
+                  "type": "submit",
+                  "name": "Envoyer",
+                  "placeholder": ""
+                }
+              ]
+            },
+            "social_media_icon_links": [
+              {
+                "id": 2,
+                "image": null,
+                "link": []
+              }
+            ],
+            "section": {
+              "id": 2,
+              "heading": "Des milliers d'Astropreneurs font confiance à LaunchPad",
+              "sub_heading": "Rejoignez les rangs des entrepreneurs à succès qui ont utilisé LaunchPad pour transformer leurs idées en réalité.",
+              "users": [
+                {
+                  "id": 7,
+                  "firstname": "John",
+                  "lastname": "Doe",
+                  "job": "Software Engineer",
+                  "image": {
+                    "id": 22,
+                    "documentId": "w46bniot3uqeba0v6d3i59q9",
+                    "name": "john-doe.jpg",
+                    "alternativeText": null,
+                    "caption": null,
+                    "focalPoint": null,
+                    "width": 128,
+                    "height": 128,
+                    "formats": null,
+                    "hash": "john_doe_1792821758",
+                    "ext": ".jpg",
+                    "mime": "image/jpeg",
+                    "size": 2.97,
+                    "url": "/uploads/john_doe_1792821758.jpg",
+                    "previewUrl": null,
+                    "provider": "local",
+                    "provider_metadata": null,
+                    "createdAt": "2024-09-05T13:06:31.967Z",
+                    "updatedAt": "2025-04-07T15:22:11.678Z",
+                    "publishedAt": "2024-09-05T13:06:31.967Z"
+                  }
+                },
+                {
+                  "id": 8,
+                  "firstname": "Robert",
+                  "lastname": "Johnson",
+                  "job": "Product Manager",
+                  "image": {
+                    "id": 25,
+                    "documentId": "zhkaop3sog59o73h80ldyu3q",
+                    "name": "robert-johnson.jpg",
+                    "alternativeText": null,
+                    "caption": null,
+                    "focalPoint": null,
+                    "width": 128,
+                    "height": 128,
+                    "formats": null,
+                    "hash": "robert_johnson_93b45a1112",
+                    "ext": ".jpg",
+                    "mime": "image/jpeg",
+                    "size": 4.49,
+                    "url": "/uploads/robert_johnson_93b45a1112.jpg",
+                    "previewUrl": null,
+                    "provider": "local",
+                    "provider_metadata": null,
+                    "createdAt": "2024-09-05T13:06:32.028Z",
+                    "updatedAt": "2025-04-07T15:22:11.764Z",
+                    "publishedAt": "2024-09-05T13:06:32.030Z"
+                  }
+                },
+                {
+                  "id": 9,
+                  "firstname": "Jane",
+                  "lastname": "Smith",
+                  "job": "Data Scientist",
+                  "image": {
+                    "id": 24,
+                    "documentId": "uzwq54j5t2k43s6fybzmc2zo",
+                    "name": "jane-smith.jpg",
+                    "alternativeText": null,
+                    "caption": null,
+                    "focalPoint": null,
+                    "width": 128,
+                    "height": 128,
+                    "formats": null,
+                    "hash": "jane_smith_5b7b8e75ef",
+                    "ext": ".jpg",
+                    "mime": "image/jpeg",
+                    "size": 4.46,
+                    "url": "/uploads/jane_smith_5b7b8e75ef.jpg",
+                    "previewUrl": null,
+                    "provider": "local",
+                    "provider_metadata": null,
+                    "createdAt": "2024-09-05T13:06:31.983Z",
+                    "updatedAt": "2025-04-07T15:22:11.734Z",
+                    "publishedAt": "2024-09-05T13:06:31.983Z"
+                  }
+                },
+                {
+                  "id": 10,
+                  "firstname": "Emily",
+                  "lastname": "Davis",
+                  "job": "UX Designer",
+                  "image": {
+                    "id": 23,
+                    "documentId": "p3frromxgvegiunzgqwnby0d",
+                    "name": "enily-davis.jpg",
+                    "alternativeText": null,
+                    "caption": null,
+                    "focalPoint": null,
+                    "width": 128,
+                    "height": 128,
+                    "formats": null,
+                    "hash": "enily_davis_44973ee0a0",
+                    "ext": ".jpg",
+                    "mime": "image/jpeg",
+                    "size": 4.82,
+                    "url": "/uploads/enily_davis_44973ee0a0.jpg",
+                    "previewUrl": null,
+                    "provider": "local",
+                    "provider_metadata": null,
+                    "createdAt": "2024-09-05T13:06:31.973Z",
+                    "updatedAt": "2025-04-07T15:22:11.707Z",
+                    "publishedAt": "2024-09-05T13:06:31.973Z"
+                  }
+                },
+                {
+                  "id": 11,
+                  "firstname": "Tyler",
+                  "lastname": "Durden",
+                  "job": "Soap Developer",
+                  "image": {
+                    "id": 26,
+                    "documentId": "okelb88b6eppwzj3jplv2k5n",
+                    "name": "tyler-durden.jpg",
+                    "alternativeText": null,
+                    "caption": null,
+                    "focalPoint": null,
+                    "width": 128,
+                    "height": 128,
+                    "formats": null,
+                    "hash": "tyler_durden_77d84b929a",
+                    "ext": ".jpg",
+                    "mime": "image/jpeg",
+                    "size": 2.72,
+                    "url": "/uploads/tyler_durden_77d84b929a.jpg",
+                    "previewUrl": null,
+                    "provider": "local",
+                    "provider_metadata": null,
+                    "createdAt": "2024-09-05T13:06:32.055Z",
+                    "updatedAt": "2025-04-07T15:22:11.793Z",
+                    "publishedAt": "2024-09-05T13:06:32.055Z"
+                  }
+                },
+                {
+                  "id": 12,
+                  "firstname": "Dora",
+                  "lastname": "Mirta",
+                  "job": "Explorer",
+                  "image": {
+                    "id": 21,
+                    "documentId": "nj37ryj8y86uj6skx3lm93m2",
+                    "name": "dora-mirta.jpg",
+                    "alternativeText": null,
+                    "caption": null,
+                    "focalPoint": null,
+                    "width": 128,
+                    "height": 128,
+                    "formats": null,
+                    "hash": "dora_mirta_fb6c81be88",
+                    "ext": ".jpg",
+                    "mime": "image/jpeg",
+                    "size": 4.07,
+                    "url": "/uploads/dora_mirta_fb6c81be88.jpg",
+                    "previewUrl": null,
+                    "provider": "local",
+                    "provider_metadata": null,
+                    "createdAt": "2024-09-05T13:06:31.954Z",
+                    "updatedAt": "2025-04-07T15:22:11.646Z",
+                    "publishedAt": "2024-09-05T13:06:31.955Z"
+                  }
+                }
+              ]
+            },
+            "__component": "dynamic-zone.form-next-to-section"
+          }
+        ]
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 25,
+        "pageCount": 1,
+        "total": 1
+      }
+    }
+  }
+}

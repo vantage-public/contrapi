@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/plans?locale=en&fields[0]=name&fields[1]=price&filters[price][$between][0]=1&filters[price][$between][1]=1000"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 11,
+        "documentId": "sltcgbanxa3rmlgj6zob1ex9",
+        "name": "Starter Shuttle",
+        "price": 100
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 25,
+        "pageCount": 1,
+        "total": 1
+      }
+    }
+  }
+}

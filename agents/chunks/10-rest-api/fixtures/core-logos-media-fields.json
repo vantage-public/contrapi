@@ -1,0 +1,44 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/logos?fields[0]=company&populate[image][fields][0]=url&populate[image][fields][1]=alternativeText&pagination[pageSize]=2"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 1,
+        "documentId": "kh24n4eag4oklb676rgcb28d",
+        "company": "Facebook",
+        "image": {
+          "id": 1,
+          "documentId": "frmcr02185wpujgx7macf6gy",
+          "url": "/uploads/facebook_a2f158a34a.svg",
+          "alternativeText": null
+        }
+      },
+      {
+        "id": 2,
+        "documentId": "ypvin20yujwwok0j0vddsi3p",
+        "company": "YouTube",
+        "image": {
+          "id": 7,
+          "documentId": "obzp9yqm65j2nrr50wigpocg",
+          "url": "/uploads/youtube_42df1b73a9.svg",
+          "alternativeText": null
+        }
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 2,
+        "pageCount": 8,
+        "total": 16
+      }
+    }
+  }
+}

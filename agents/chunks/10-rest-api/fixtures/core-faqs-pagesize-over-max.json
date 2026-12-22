@@ -1,0 +1,57 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/faqs?locale=en&pagination[pageSize]=500&fields[0]=question"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 1,
+        "documentId": "jj6saqw6qnszawsvalcc7uqz",
+        "question": "What is LaunchPad"
+      },
+      {
+        "id": 2,
+        "documentId": "alz9e38srinjeb3qelg9shxs",
+        "question": "How do I get started with LaunchPad?"
+      },
+      {
+        "id": 3,
+        "documentId": "gjgi3rlniru9rsx6xdt1pxwa",
+        "question": "What are the different pricing plans available?"
+      },
+      {
+        "id": 4,
+        "documentId": "hvudc0q3ykes3dklhth5amr6",
+        "question": "What happens if I exceed the content item limit for my plan?"
+      },
+      {
+        "id": 5,
+        "documentId": "fiakgut1yf97lr2utkicjwka",
+        "question": "Is there a way to track the performance of my launched content?"
+      },
+      {
+        "id": 6,
+        "documentId": "usv3te47a9xpr2w18no95ttj",
+        "question": "What support options are available if I encounter issues?"
+      },
+      {
+        "id": 7,
+        "documentId": "n91o8tzvokmu3zfpqxfahec4",
+        "question": "Can I integrate LaunchPad with other tools and platforms?"
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 100,
+        "pageCount": 1,
+        "total": 7
+      }
+    }
+  }
+}

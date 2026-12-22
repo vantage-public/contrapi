@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/faqs?sort=question:sideways"
+  },
+  "status": 400,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": null,
+    "error": {
+      "status": 400,
+      "name": "ValidationError",
+      "message": "Invalid order. order can only be one of asc|desc|ASC|DESC",
+      "details": {}
+    }
+  }
+}

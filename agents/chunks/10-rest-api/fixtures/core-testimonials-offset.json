@@ -1,0 +1,36 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/testimonials?locale=en&pagination[start]=2&pagination[limit]=3&fields[0]=text"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 6,
+        "documentId": "kr7r5q2iza2vzlajh2i938j7",
+        "text": "LaunchPad revolutionized the way we deliver content. The speed and reliability are unmatched, making our campaigns more effective and reaching our audience faster than ever."
+      },
+      {
+        "id": 8,
+        "documentId": "tbao7dw1fgbph9imuzmsooeg",
+        "text": "Using LaunchPad has been a game-changer for our team. The intuitive interface and powerful features allow us to focus on creating great content while knowing it will be delivered flawlessly."
+      },
+      {
+        "id": 10,
+        "documentId": "wvo6g0jw5594u8cx590yqxdk",
+        "text": "Integrating LaunchPad into our workflow was seamless. The advanced analytics and reporting tools give us valuable insights, helping us to continuously improve our content strategy."
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "start": 2,
+        "limit": 3,
+        "total": 7
+      }
+    }
+  }
+}

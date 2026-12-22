@@ -1,0 +1,186 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/plans?locale=en&populate[perks]=true&populate[CTA]=true&populate[product][fields][0]=name&populate[product][fields][1]=slug&fields[0]=name"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 5,
+        "documentId": "ysf6c3nbf9n2ik07vr572kve",
+        "name": "Pro Rocket",
+        "perks": [
+          {
+            "id": 28,
+            "text": "Launch up to 100,000 content items"
+          },
+          {
+            "id": 29,
+            "text": "Advanced Mission Control Dashboard"
+          },
+          {
+            "id": 30,
+            "text": "High Speed Delivery"
+          },
+          {
+            "id": 31,
+            "text": "Advanced analytics"
+          },
+          {
+            "id": 32,
+            "text": "Priority Support"
+          }
+        ],
+        "CTA": {
+          "id": 37,
+          "text": "Get Started",
+          "URL": null,
+          "target": null,
+          "variant": "primary"
+        },
+        "product": {
+          "id": 14,
+          "documentId": "gqw7wwpeuf4lisyaubf4dtxm",
+          "name": "Mission Control Plus",
+          "slug": "mission-control-plus"
+        }
+      },
+      {
+        "id": 6,
+        "documentId": "rdvhrmnjyh1phnxur3yw9wk2",
+        "name": "Team Explorer",
+        "perks": [
+          {
+            "id": 34,
+            "text": "Launch up to 1,000,000 content items"
+          },
+          {
+            "id": 35,
+            "text": "Collaborative Mission Control Dashboard"
+          },
+          {
+            "id": 36,
+            "text": "High-Speed Delivery"
+          },
+          {
+            "id": 37,
+            "text": "Advanced analytics and reporting"
+          },
+          {
+            "id": 38,
+            "text": "Priority Support"
+          },
+          {
+            "id": 39,
+            "text": "Team collaboration tools"
+          }
+        ],
+        "CTA": {
+          "id": 38,
+          "text": "Get Started",
+          "URL": null,
+          "target": null,
+          "variant": "primary"
+        },
+        "product": {
+          "id": 8,
+          "documentId": "qa8nr6db29sixxeh0c9vwmyl",
+          "name": "Payload Manager Pro",
+          "slug": "payload-manager-pro"
+        }
+      },
+      {
+        "id": 7,
+        "documentId": "dnz7ts4ymiwdmvemtbebn4k6",
+        "name": "Enterprise Shuttle",
+        "perks": [
+          {
+            "id": 42,
+            "text": "Unlimited content items per launch"
+          },
+          {
+            "id": 43,
+            "text": "Customizable Mission Control Dashboard"
+          },
+          {
+            "id": 44,
+            "text": "Ultra-Speed Delivery"
+          },
+          {
+            "id": 45,
+            "text": "Comprehensive analytics and reporting"
+          },
+          {
+            "id": 46,
+            "text": "Dedicated Support Team"
+          },
+          {
+            "id": 47,
+            "text": "Custom Integrations and Solutions"
+          }
+        ],
+        "CTA": {
+          "id": 39,
+          "text": "Contact us",
+          "URL": null,
+          "target": null,
+          "variant": "primary"
+        },
+        "product": {
+          "id": 8,
+          "documentId": "qa8nr6db29sixxeh0c9vwmyl",
+          "name": "Payload Manager Pro",
+          "slug": "payload-manager-pro"
+        }
+      },
+      {
+        "id": 11,
+        "documentId": "sltcgbanxa3rmlgj6zob1ex9",
+        "name": "Starter Shuttle",
+        "perks": [
+          {
+            "id": 70,
+            "text": "Launch up to 1,000 content items"
+          },
+          {
+            "id": 71,
+            "text": "Basic Mission Control Dashboard"
+          },
+          {
+            "id": 72,
+            "text": "Standard Delivery"
+          },
+          {
+            "id": 73,
+            "text": "Basic analytics"
+          }
+        ],
+        "CTA": {
+          "id": 43,
+          "text": "Get Started",
+          "URL": null,
+          "target": null,
+          "variant": "primary"
+        },
+        "product": {
+          "id": 14,
+          "documentId": "gqw7wwpeuf4lisyaubf4dtxm",
+          "name": "Mission Control Plus",
+          "slug": "mission-control-plus"
+        }
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 25,
+        "pageCount": 1,
+        "total": 4
+      }
+    }
+  }
+}

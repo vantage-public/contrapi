@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/categories?locale=en&fields[0]=name&filters[documentId][$eq]=c2kr9hc89hd4rzfunvih66ct"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 7,
+        "documentId": "c2kr9hc89hd4rzfunvih66ct",
+        "name": "integration"
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 25,
+        "pageCount": 1,
+        "total": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+# Copy of the TEMPORARY api/zz_strapi_probe.yaml (chunk 10 analyst probe, 2026-12-22; removed).
+title: Strapi probe
+kind: rest
+path: /zzstrapi
+actions: [zz_strapi_probe]
+routes:
+  "GET /faqs": zz_strapi_probe
+  "GET /faqs/{documentId}": zz_strapi_probe
+auth:
+  local: none
+  ci: none
+  prod: none

@@ -1,106 +1,155 @@
-# Both sides, delete, duplicate, publish and locales
+# Both sides, and what every entry action does with relations
 
-Storage and rules: `storage.md`. Scenarios: `tests/scenarios/relations.yaml`.
+Keys, link components, hooks: `storage.md`. Component fields: `component-relations.md`.
+Scenarios: `../scenarios/relations.yaml`. Re-specced 2026-12-22 against what chunks 06, 07, 09,
+13 and 14 built (`lib/content.rhai`).
 
 ## What Vantage already does
 
-- Both sides of a relation read the same rows: `article.categories` and `category.articles` are
-  two has_many over one link table; `plan.product` and `product.plans` a has_one and a has_many
-  over one column. There is nothing to keep in sync: no second copy exists. Nothing to build.
-- Several writes landing together: `atomic: true` on an action (`delete_entries`,
-  `clone_entry`, chunk 06's publish). We add the relation writes to those actions.
+- Both sides read the same rows: `article.categories` / `category.articles` are two has_many
+  over one link table; `plan.product` / `product.plans` a has_one and a has_many over one column.
+  No second copy to keep in sync. Nothing to build.
+- Several writes landing together: `atomic: true` on every action below (they already are).
+- Links are link components (`storage.md`): every helper that walks an entry's tree
+  (`component_tree`, `copy_tree`, `delete_tree`, `snapshot_of`, `restore_snapshot`,
+  `entry_tree_row`) walks them. Most of this note is therefore "nothing to add"; the rest is
+  four small additions, named below.
 
-## Two-sided relations (product↔plan, product↔category, article↔category)
-
-Strapi keeps two-sided order by hand (each link carries both positions, and
-`bidirectional-relations.ts` restores the inverse order after a publish). Ours:
+## Two-sided relations
 
 - article↔category: one `article_category` row is the relation for both sides; it carries
-  `category_position` (the article's list) and `article_position` (the category's list).
-  Writing it from either edit view is the same write (scenarios `article-categories`,
-  `category-articles`).
+  `position` (the article's list) and `article_position` (the category's list). Writing it
+  from either edit view is the same write under the **article** row (scenarios
+  `article-categories`, `category-articles`).
 - product↔plan, product↔category: the column on the plan / category is the relation; the
-  product's list is the has_many over it, ordered by `product_position` (scenario `two-sided`).
-- Which version reads which: plans pair draft↔draft and published↔published; a category (no
-  D&P) points at the product's draft and both product versions list it; a category lists the
-  article drafts in its locale (`storage.md`, key scheme). Strapi's admin shows the same.
+  product's lists are has_many over it ordered by `product_position` (scenario `two-sided`).
+- Which version reads which: `storage.md`, "The key decision". Strapi's admin shows the same.
 
-## Delete (`action/delete_entries.yaml`, extend; `atomic: true`)
+## Publish (`publish_entries`, `release_publish` → `content::publish_draft`)
 
-Strapi: link rows cascade with the deleted row (both sides). Ours, in the same run, before the
-rows go:
+- Nothing to add. `publish_draft` copies `fields(t)` (now with `product_document_id`) and
+  `copy_tree` copies the draft's links under the published row with the same `position` and
+  `article_position`; `component_before_insert` stamps them `is_list_row = false` from the
+  published row. The published row keeps its id (06), so nothing pointing at it moves.
+- The published row's old links go with `delete_tree(component_tree(pub))` before the copy,
+  like its old components (the row is open with `publishing`, so the lock lets them through).
+- A link to a target with no published version reads nothing on the published side and appears
+  once the target is published, without republishing the source (Strapi gets the same through
+  `bidirectional-relations.ts`). `product_position` is copied too (`publish_draft` gains it with
+  the other relation position columns: `content::position_columns(t)` → `["product_position"]`
+  on plan and category, `[]` elsewhere; `restore_draft` and `clone_entry` use the same list).
+- **Addition 1, the warning (06's web.md):** read action `count_draft_relations(type,
+  document_ids, locale)` → `#{ count }`: over each draft's relation targets of D&P types
+  (`plan.product`, the article's categories are not D&P, component links to plans, articles,
+  products, testimonials), how many have no published row in that locale. The web shows Strapi's
+  dialog before `publish_entries` when `count > 0`: "This entry is related to N draft entries.
+  Those relations will not be included in the published version. After publishing the related
+  entries, republish this entry to include those relations." ours says, truthfully, "They will
+  appear on the live site once those entries are published." with **Publish** / **Cancel**
+  (Strapi's "Publish without relations" does the same as Publish in ours: nothing is dropped).
+  Bulk publish shows the total. Discard's confirm needs no line (discard restores the published
+  links, nothing goes public).
+- Q2 (open): a product-side change (adding a plan to a product, reordering its plans) is a change
+  of the plans; it goes public when the **plan** is published, not the product.
 
-- the deleted rows' own links: `article_category` rows whose `article_id` is a deleted article
-  row (the FK cascade does it too; scenario tests don't run cascades);
-- links pointing at a deleted category: `article_category` rows whose `category_key` is a
-  deleted category row's `entry_key`;
-- to-one pointers at a deleted product: plan and category rows whose `product_key` is a deleted
-  product row's `entry_key`, **draft and non-D&P rows only**: `patch(product_document_id: ())`.
-  A published plan row can't be edited; its pointer reads nothing (the product rows are gone)
-  until the plan is published again, which copies the cleared draft. Allowed whoever owns the
-  plan (`storage.md`, "Who may change").
+## Unpublish (`unpublish_entries` → `content::unpublish_version`)
 
-Scenarios `delete-cleans-relations`, `author-deletes-own-product`.
+- Nothing to add: the published row's tree, links included, is deleted with it.
+- Sources pointing at the unpublished target: nothing happens. Their published rows read no
+  target until it is published again (Strapi drops those links and its bidirectional sync
+  re-creates them on republish; the visible result is the same).
 
-## Duplicate (`action/clone_entry.yaml`, extend; becomes `atomic: true`)
+## Discard draft (`discard_draft` → `content::restore_draft`)
 
-Strapi (`controllers/utils/clone.ts`, `document-service/utils/clone-relations.ts`): copies
-relations, except two-sided oneToOne / oneToMany, which would take the related entries away from
-the original (those make the "This entry can't be duplicated directly" dialog of chunk 02).
+- Nothing to add: the draft's tree (links included) is replaced by copies of the published tree
+  with their stamps, and `fields(t)` + `position_columns(t)` are copied back, so the status
+  reads Published again (relations included).
 
-- article: its draft's `article_category` rows are copied to the new row, same
-  `category_position`, `article_position` = last of each category's list + 1.
-- category: `product_document_id` copied (`product_position` = last + 1); the links of the
-  **drafts** that list the source category are copied with the new category document id, each
-  at the end of its article's list (`category_position`) and in the source's order in the new
-  category's list.
-- plan: `product_document_id` copied, `product_position` = last + 1.
-- product: plans and categories **not** copied (one-to-many from the product).
+## Delete (`delete_entries`, `delete_locale`)
 
-Scenario `clone-relations`.
+- The deleted rows' own links: in their trees (`component_tree` → `delete_tree`), nothing to add.
+- **Addition 2, links pointing at deleted targets:** `content::unlink_target(h, t,
+  document_id, locale)` runs after the target rows are gone, in the same atomic run, for every
+  link table and to-one column whose target type is `t`: deletes the link rows with that
+  target document **in that locale** (any locale when the target type isn't localized), on every
+  version; clears `product_document_id` / `logo_document_id` (and `product_position`) on the
+  rows that point at it. Returns how many it changed (the actions add it to their counts).
+  - The published-row lock: the link `before_delete` lets a link whose target is gone go, and
+    the content and component validates let a patch through whose only change is clearing a
+    pointer at a gone target (`storage.md`). Integrity cleanups, like component rows whose entry
+    is gone; nothing else passes.
+  - Rights: editors and super admins pass the editorial rule in the target's language (a link
+    has its source's locale, the same as the target's). An author deleting their own category
+    clears links under other people's articles; `delete_entries` already runs with the author
+    exception (its body is the boundary: `delete_scope` limits what the author may delete, and
+    the cleanup touches only links to what was deleted). `delete_locale` is super admin only.
+  - A deleted locale of a target (French "contenu" deleted) removes French links only; links to
+    other locales of the document stay.
+- Why clean up at all, when a link to a missing row reads nothing anyway: a later translation
+  of the target into that locale would revive old links (the document id returns); Strapi's
+  cascade drops them. Scenarios `delete-cleans-relations`, `author-deletes-own-category`.
 
-## Publish, unpublish, discard (chunk 06; scenarios `publish-carries-relations`,
-`modified-by-relations`, `publish-warns-draft-relations`, all `skip:` until 06)
+## Duplicate (`clone_entry`)
 
-What publishing must carry, so chunk 06 builds it:
+- Storing side: nothing to add. `copy_components` copies the draft's links (article categories,
+  component links) under the copy, same positions; the copy's `article_position` goes last in
+  each category's list (the link `before_insert` default: `clone_entry` doesn't send it, so
+  `copy_columns` for `article_category` leaves `article_position` out when `keep_stamps` is
+  false; publish and discard copy it). `product_document_id` is a field: copied, with
+  `product_position` = last + 1.
+- Strapi refuses to clone a product whose plans or categories would leave it (one-to-many
+  inverse): ours copies `fields(product)` only, so the copy has no plans or categories and the
+  originals keep theirs; no dialog needed (chunk 02's "can't be duplicated directly" dialog
+  stays for components only, as built).
+- **Addition 3, category clone:** Strapi copies the many-to-many inverse side too
+  (`clone-relations.ts`): the article **drafts** that list the source category in its locale get
+  a link to the copy, last in each article's list, and in the source's order in the copy's
+  list. `clone_entry` adds this for `category` only (one loop over `category.articles`).
+- Scenario `clone-relations`.
 
-- article: the published row's links are replaced by copies of the draft's links (same
-  category document ids and positions; `category_list_key` becomes `:published`). The published
-  row keeps its id (06's decision), so nothing else is re-linked.
-- plan, category: `product_document_id` and `product_position` are columns of the row: the
-  draft-to-published copy carries them; the hook recomputes `product_key` with the published
-  version.
-- A published plan pointing at a product that has no published row reads no product (Strapi
-  drops the link on publish); once the product is published it appears without publishing the
-  plan again. Strapi gets the same effect through `bidirectional-relations.ts`; ours falls out of
-  the key.
-- The link hook refuses writes on a published article row. Publishing must still write them:
-  06 decides how (recommended: move that check to a datasource rule script on `article_category`
-  for the `admin` API, with an `exceptions:` entry for the publish action, so the desktop and the
-  publish action pass).
-- "Modified": a relation-only change to a published entry should read Modified (Q3). For to-one
-  it does already (`product_document_id` moves `updated_at`). For to-many, recommended: compute
-  it (draft links differ from published links, a relation expression in `status`), not a stored
-  stamp.
-- Warning when publishing an entry whose related entries are drafts or modified (Strapi's
-  "relations not published" confirm): 06.
-- Unpublish deletes the published row; its links go with it (as delete). Discard draft copies
-  the published row's links back to the draft.
+## Translations (chunk 07: `create_translation`, `save_filled_translation`, `delete_locale`)
 
-## Locales (chunk 07)
+- A new translation starts with no relations (Strapi), the default.
+- "Fill in from another locale" (`from_locale`): `copy_tree(h, t, source.id, new_id, false)`
+  already copies the links; `component_before_insert` re-stamps them with the new locale, so
+  they point at the same documents in the new locale. **Addition 4:** `copy_tree` gains an
+  option `#{ drop_missing_targets: true }` (07's create_translation passes it): a link whose
+  target has no row in the destination locale is skipped, a to-one field pointing at one is
+  left empty, and `copy_tree` returns `#{ rows, dropped_links }`; the action returns
+  `dropped_links` as 07 specced, and the web says "N related entries have no <Locale> version
+  and were left out". (Without the option the link hook would refuse the copy.)
+- The translation worklist's "outdated" (07): a relation change isn't text to translate. The
+  translation walk (`translation_walk` / `tree_items`, which also gives 07's stamp) skips link
+  places and kind `relation` fields, so adding a category to the English article doesn't mark
+  the French one outdated. The status (`entry_tree_row`) and history still count them.
+- Side by side (07): relation fields are not shown in the translation editor (nothing to
+  translate); the target locale's own relation field is edited in its edit view.
 
-Relations are per locale in Strapi 5 (separate link rows per locale row; the schema's
-relations carry no i18n option). Ours too: the keys hold the locale. Creating a translation
-starts with no relations (Strapi), or "fill in from another locale" copies them mapped to the
-same documents (07 decides; a target missing in the new locale is dropped with a note).
+## Content history (chunk 13: `snapshot_version`, `restore_version`, `version_preview`)
 
-## Components (chunk 04)
+- Snapshots: link rows are tree items (`table`, `column`, `parent`, `position`, `fields` =
+  `copy_columns`: the target document id, and `article_position`); to-one relations are in
+  `fields`. The `links: []` key stays empty (kept for old versions' shape). Nothing to add.
+- Restore (`restore_snapshot`): links come back as tree rows. A target that no longer exists in
+  the draft's locale is skipped and counted (`missing_relations`, as 13 specced); a to-one
+  pointing at one is restored empty and counted. `restore_snapshot` returns `#{ rows,
+  missing_relations }`.
+- `version_preview`: `missing_relations` counted the same way; relation items show the target's
+  title (one read per relation field, `content::link_titles(h, items, locale)`), "Untitled" for
+  a target without one, "(deleted)" when missing.
+- Labels: `Categories 2`, `Dynamic zone 3 (Pricing) › Plans 1` (the tree item paths as 13
+  builds them).
 
-The nine component relations (`storage.md`) are all one-way and to-many (plus two
-to-one logos). With the decided "one table per component type, parent column per place", a
-component row is a source like an entry: chunk 04 gives each its link table
-(`<component>_<target>`, with `<target>_position`) or, for the to-one logos, a
-`logo_document_id` column, and the key from `relation_key()` using the parent entry's locale and
-version. Names in chunks.md (`social_media_card_logo`, `brands_logo`, `faq_block_faq`,
-`pricing_plan`, `related_articles_article`, `related_products_product`,
-`testimonials_testimonial`) stand.
+## Releases (chunk 14)
+
+- Nothing to add. Strapi orders a release's publishes by relation dependency
+  (`publish-order.ts`, a relation's target before its source) because its links point at row
+  ids that publishing replaces. Ours point at documents and published rows keep their ids, so
+  the order changes nothing: `release::run_order` stays as built; its comment "arrives with
+  chunk 03" becomes "not needed: links point at documents (03 consistency.md)".
+- `release_readiness` doesn't warn about draft relations (Strapi neither).
+
+## Review workflows (chunk 12) and roles (chunk 09)
+
+- Linking is editing the storing entry: the same rights, the same stage rules. Nothing to add.
+- Q1 (open): whether the owner of the **other** side may also link (`questions.md`).

@@ -1,0 +1,42 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/categories?locale=en&filters[product][slug][$eq]=content-rocket-booster&fields[0]=name&populate[product][fields][0]=name"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "data": [
+      {
+        "id": 1,
+        "documentId": "qwsvenbtmt0l7qkzuyiw56uo",
+        "name": "rocket",
+        "product": {
+          "id": 6,
+          "documentId": "ivpx8l7v0rxegp4qs74xatkx",
+          "name": "Content Rocket Booster"
+        }
+      },
+      {
+        "id": 2,
+        "documentId": "vbjx3uaqr5u28n1tlcnl5a2w",
+        "name": "booster",
+        "product": {
+          "id": 6,
+          "documentId": "ivpx8l7v0rxegp4qs74xatkx",
+          "name": "Content Rocket Booster"
+        }
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 25,
+        "pageCount": 1,
+        "total": 2
+      }
+    }
+  }
+}

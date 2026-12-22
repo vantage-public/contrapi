@@ -1,0 +1,325 @@
+# PARKED (chunk 08 analyst, 2026-12-22): moves to tests/scenarios/media.yaml when the implementer
+# starts; names are binding (notes/upload-and-formats.md "Test seams", usage-and-delete.md,
+# folders.md, file-details in library-screens.md, media-fields.md). Messages follow the notes;
+# Q1-Q5 answers may change the delete and rights steps.
+#
+# Fixtures:
+# - locales, two-articles, admin-users, components, editorial-people (as releases.yaml).
+# - media (new, ./fixtures/media.json): folders 1 "logos" (/1), 2 "users" (/2), 3 "meta-images"
+#   (/3), 4 "old" inside 1 (/1/4); files (state ready): 16 dashboard.png 1024x1024 in Home,
+#   38 LaunchPad.jpg 1920x967 in folder 3 with its 5 variants, 8 jane.jpeg 150x150 in folder 2
+#   (original only), 50 unused.png 300x200 in folder 4 created by Ann (usr_author0001);
+#   seo_t_01 (components fixture: the SEO of global row 1) meta_image_id = 38.
+fixtures: [locales, two-articles, admin-users, components, editorial-people, media]
+vars:
+  dashboard:  { record: file, id: 16 }
+  launchpad:  { record: file, id: 38 }
+  unused:     { record: file, id: 50 }
+  variants38: { vista: file_variant, where: { file_id: 38 } }
+  logos:      { record: folder, id: 1 }
+  users:      { record: folder, id: 2 }
+  photo:      { vista: file, where: { name: "Team photo.jpg" } }
+
+stub:
+  media_sign_upload: { url: "https://example.test/put", method: PUT, headers: {} }
+  media_forget_original: { ok: true }
+
+scenarios:
+  # ------------------------------------------------------------ upload: start and confirm
+  upload-jpeg:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ed starts uploading a 1920x967 photo into meta-images
+        do: { action: start_upload, args: { name: "Team photo.jpg", content_type: image/jpeg, size: 412000, folder_id: 3 } }
+        assert:
+          - result.url == "https://example.test/put"
+          - photo.first().state == "pending"
+          - photo.first().folder_id == 3
+          - photo.first().hash.starts_with("Team_photo_")
+      - step: The browser confirms after its PUT; formats follow Strapi's breakpoints
+        stub:
+          media_check_upload: { where: staged, size: 412000 }
+          media_keep_original: { size: 412000 }
+          media_identify: { kind: image, mime: image/jpeg, width: 1920, height: 967 }
+          media_derive:
+            outputs:
+              - { format: original, width: 1920, height: 967, bytes: 398000 }
+              - { format: thumbnail, width: 245, height: 123, bytes: 6100 }
+              - { format: large, width: 1000, height: 504, bytes: 61000 }
+              - { format: medium, width: 750, height: 378, bytes: 39000 }
+              - { format: small, width: 500, height: 252, bytes: 20000 }
+        do: |
+          actions.confirm_upload(#{ key: table("file").where("name", "Team photo.jpg").first().staged_key })
+        assert:
+          - result.state == "ready"
+          - photo.first().state == "ready"
+          - photo.first().width == 1920
+          - photo.first().url.starts_with("/uploads/Team_photo_")
+          - photo.first().pending == ()
+          - table("file_variant").where("file_id", photo.first().id).count() == 5
+          - table("file_variant").where("file_id", photo.first().id).where("state", "ready").count() == 5
+          - parse_json(photo.first().formats).thumbnail.width == 245
+          - parse_json(photo.first().formats).large.sizeInBytes == 61000
+        what_if: [confirm-twice, confirm-small-image, confirm-pdf, upload-not-an-image, upload-arrived-short, confirm-drops-unexpected]
+
+  confirm-twice:
+    steps:
+      - step: A second confirm of the same key finds nothing pending and changes nothing
+        before: |
+          set("file", 60, #{ name: "a.png", state: "ready", pending: (), hash: "a_0000000001", ext: ".png" });
+        do: { action: confirm_upload, args: { key: "60/oldtoken.png" } }
+        stub:
+          media_check_upload: { where: kept, size: 100 }
+        assert:
+          - result.state == "dropped"
+          - table("file").get(60).state == "ready"
+
+  confirm-small-image:
+    steps:
+      - step: A 150x150 avatar gets no formats (every breakpoint is larger), only our copy
+        before: |
+          set("file", 61, #{ name: "ann.jpeg", state: "pending", pending: "tok61", ext: ".jpeg", size_bytes: 5000, hash: "ann_0000000061" });
+        stub:
+          media_check_upload: { where: staged, size: 5000 }
+          media_keep_original: { size: 5000 }
+          media_identify: { kind: image, mime: image/jpeg, width: 150, height: 150 }
+          media_derive: { outputs: [ { format: original, width: 150, height: 150, bytes: 4800 } ] }
+        do: { action: confirm_upload, args: { key: "61/tok61.jpeg" } }
+        assert:
+          - table("file_variant").where("file_id", 61).count() == 1
+          - table("file").get(61).formats == ()
+
+  confirm-pdf:
+    steps:
+      - step: A PDF is kept as uploaded, with no formats and no dimensions
+        before: |
+          set("file", 62, #{ name: "terms.pdf", state: "pending", pending: "tok62", ext: ".pdf", size_bytes: 90000, hash: "terms_0000000062" });
+        stub:
+          media_check_upload: { where: staged, size: 90000 }
+          media_keep_original: { size: 90000 }
+          media_identify: { kind: file, mime: application/pdf, width: (), height: () }
+          media_derive: { outputs: [ { format: original, width: (), height: (), bytes: 90000 } ] }
+        do: { action: confirm_upload, args: { key: "62/tok62.pdf" } }
+        assert:
+          - table("file").get(62).mime == "application/pdf"
+          - table("file").get(62).width == ()
+          - table("file").get(62).formats == ()
+
+  upload-not-an-image:
+    steps:
+      - step: A .png that the tool can't read is refused and the row says why
+        before: |
+          set("file", 63, #{ name: "fake.png", state: "pending", pending: "tok63", ext: ".png", size_bytes: 700, hash: "fake_0000000063" });
+        stub:
+          media_check_upload: { where: staged, size: 700 }
+          media_keep_original: { size: 700 }
+          media_identify: { kind: unknown, mime: application/octet-stream, width: (), height: () }
+        do: { action: confirm_upload, args: { key: "63/tok63.png" } }
+        assert:
+          - result.state == "failed"
+          - table("file").get(63).state == "failed"
+          - table("file").get(63).error == "This type of file isn't accepted"
+          - table("file_variant").where("file_id", 63).count() == 0
+
+  upload-arrived-short:
+    steps:
+      - step: The bucket holds fewer bytes than announced
+        before: |
+          set("file", 64, #{ name: "big.jpg", state: "pending", pending: "tok64", ext: ".jpg", size_bytes: 500000, hash: "big_0000000064" });
+        stub:
+          media_check_upload: { where: staged, size: 120000 }
+        do: { action: confirm_upload, args: { key: "64/tok64.jpg" } }
+        assert:
+          - table("file").get(64).state == "failed"
+          - table("file").get(64).error == "The upload didn't arrive whole; try again"
+
+  confirm-drops-unexpected:
+    steps:
+      - step: A key whose token isn't the row's is dropped, the row untouched
+        before: |
+          set("file", 65, #{ name: "x.png", state: "pending", pending: "newtoken", ext: ".png", size_bytes: 10, hash: "x_0000000065" });
+        stub:
+          media_check_upload: { where: staged, size: 10 }
+        do: { action: confirm_upload, args: { key: "65/oldtoken.png" } }
+        assert:
+          - result.state == "dropped"
+          - table("file").get(65).pending == "newtoken"
+
+  upload-refusals:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    steps:
+      - step: An empty file
+        do: { action: start_upload, args: { name: "a.png", content_type: image/png, size: 0 } }
+        fails: "The file is empty"
+      - step: Over 20 MB
+        do: { action: start_upload, args: { name: "film.mp4", content_type: video/mp4, size: 30000000 } }
+        fails: "film.mp4 is larger than 20 MB"
+      - step: A slash in the name
+        do: { action: start_upload, args: { name: "a/b.png", content_type: image/png, size: 10 } }
+        fails: "File name contains invalid characters"
+      - step: A folder that is gone
+        do: { action: start_upload, args: { name: "a.png", content_type: image/png, size: 10, folder_id: 999 } }
+        fails: "This folder no longer exists"
+      - step: A reviewer can't upload
+        as: { app: admin, user_id: usr_reviewer0001, user_name: Rae Reviewer, roles: [reviewer], locales: [] }
+        do: { action: start_upload, args: { name: "a.png", content_type: image/png, size: 10 } }
+        fails: "isn't allowed for this session"
+
+  # ------------------------------------------------------------ replace
+  replace:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    steps:
+      - step: Ed replaces LaunchPad.jpg; the file keeps its id, the SEO component keeps pointing at it
+        do: { action: start_upload, args: { name: "LaunchPad.jpg", content_type: image/jpeg, size: 50000, replace_of: 38 } }
+        assert:
+          - result.id == 38
+          - launchpad.state == "ready"          # still served while the new bytes arrive
+      - step: Confirm swaps in a new hash, new variants, and forgets the old original
+        stub:
+          media_check_upload: { where: staged, size: 50000 }
+          media_keep_original: { size: 50000 }
+          media_identify: { kind: image, mime: image/jpeg, width: 800, height: 400 }
+          media_derive:
+            outputs:
+              - { format: original, width: 800, height: 400, bytes: 48000 }
+              - { format: thumbnail, width: 245, height: 123, bytes: 5000 }
+              - { format: small, width: 500, height: 250, bytes: 18000 }
+              - { format: medium, width: 750, height: 375, bytes: 30000 }
+        do: |
+          actions.confirm_upload(#{ key: table("file").get(38).staged_key })
+        assert:
+          - launchpad.width == 800
+          - launchpad.hash != "LaunchPad_9e8f3b2a11"
+          - variants38.count() == 4                 # no "large": 800 < 1000
+          - table("seo").get("seo_t_01").meta_image_id == 38
+
+  # ------------------------------------------------------------ details
+  details-save:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    steps:
+      - step: Alt text and caption are saved; the name may not lose its characters
+        do: |
+          table("file").patch(16, #{ alternative_text: "A dashboard", caption: "Analytics" })
+        assert:
+          - dashboard.alternative_text == "A dashboard"
+      - step: An empty name is refused
+        do: |
+          table("file").patch(16, #{ name: "" })
+        fails: "Name is required"
+
+  # ------------------------------------------------------------ delete
+  delete-refused-while-used:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    steps:
+      - step: LaunchPad.jpg is the SEO image of Global; deleting it is refused and nothing goes
+        do: { action: delete_media, args: { file_ids: [38], folder_ids: [] } }
+        fails: "This file is used in 1 entry"
+      - step: LaunchPad.jpg is still there
+        do: |
+          table("file").get(38).state
+        assert:
+          - launchpad.state == "ready"
+        what_if: [delete-unused, bulk-delete-all-or-nothing, delete-folder-with-used-file, delete-folder-recursive, author-deletes-others-file]
+
+  delete-unused:
+    steps:
+      - step: dashboard.png is used nowhere: the file and its variants go
+        do: { action: delete_media, args: { file_ids: [16], folder_ids: [] } }
+        assert:
+          - table("file").where("id", 16).count() == 0
+          - table("file_variant").where("file_id", 16).count() == 0
+
+  bulk-delete-all-or-nothing:
+    steps:
+      - step: One used file among three: none is deleted
+        do: { action: delete_media, args: { file_ids: [16, 38, 8], folder_ids: [] } }
+        fails: "LaunchPad.jpg"
+      - step: dashboard.png is still there
+        do: |
+          table("file").get(16).state
+        assert:
+          - table("file").where("id", 16).count() == 1
+
+  delete-folder-with-used-file:
+    steps:
+      - step: meta-images holds LaunchPad.jpg, which is used
+        do: { action: delete_media, args: { file_ids: [], folder_ids: [3] } }
+        fails: "This file is used in 1 entry"
+
+  delete-folder-recursive:
+    steps:
+      - step: logos with its subfolder old and the unused file inside go together
+        do: { action: delete_media, args: { file_ids: [], folder_ids: [1] } }
+        assert:
+          - table("folder").where("id", 1).count() == 0
+          - table("folder").where("id", 4).count() == 0
+          - table("file").where("id", 50).count() == 0
+
+  author-deletes-others-file:
+    steps:
+      - step: Ann (author) can't delete Ed's dashboard.png
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+        do: { action: delete_media, args: { file_ids: [16], folder_ids: [] } }
+        fails: "only its uploader or an editor can"
+
+  # ------------------------------------------------------------ folders
+  folders:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    steps:
+      - step: A second "logos" in Home is refused
+        do: { action: create_folder, args: { name: logos } }
+        fails: 'A folder named "logos" already exists here'
+      - step: A slash is refused
+        do: { action: create_folder, args: { name: "a/b" } }
+        fails: "Folder names can't contain /"
+      - step: Spaces around the name are refused
+        do: { action: create_folder, args: { name: " brand " } }
+        fails: "Folder names can't start or end with a space"
+      - step: A folder in logos gets the next path id and its parent's path
+        do: { action: create_folder, args: { name: brand, parent_id: 1 } }
+        assert:
+          - table("folder").where("name", "brand").first().parent_id == 1
+          - table("folder").where("name", "brand").first().path.starts_with("/1/")
+      - step: logos can't move into its own child
+        do: { action: move_media, args: { file_ids: [], folder_ids: [1], to_folder_id: 4 } }
+        fails: "A folder can't be moved inside itself"
+      - step: users moves into logos; its path follows, its files keep their folder
+        do: { action: move_media, args: { file_ids: [], folder_ids: [2], to_folder_id: 1 } }
+        assert:
+          - users.parent_id == 1
+          - users.path == "/1/2"
+          - table("file").get(8).folder_id == 2
+      - step: jane.jpeg moves to Home
+        do: { action: move_media, args: { file_ids: [8], folder_ids: [], to_folder_id: () } }
+        assert:
+          - table("file").get(8).folder_id == ()
+
+  # ------------------------------------------------------------ fields and copies
+  field-rules:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    steps:
+      - step: A logo accepts images only
+        before: |
+          set("file", 70, #{ name: "terms.pdf", state: "ready", mime: "application/pdf", ext: ".pdf", hash: "terms_0000000070" });
+        do: |
+          table("logo").patch(1, #{ image_id: 70 })
+        fails: "Image accepts images only"
+      - step: A file still uploading can't be chosen
+        before: |
+          set("file", 71, #{ name: "p.png", state: "pending", pending: "t", mime: "image/png", ext: ".png", hash: "p_0000000071" });
+        do: |
+          table("logo").patch(1, #{ image_id: 71 })
+        fails: "The chosen file is still uploading"
+
+  publish-copies-link:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    steps:
+      - step: Orbit's draft gets dashboard.png as its image and is published; both rows point at file 16, no file is copied
+        before: |
+          set("article", 1, #{ image_id: 16 });
+        do: { action: publish_entries, args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locales: [en] } }
+        assert:
+          - table("article").where("document_id", "doc0aaaaaaaaaaaaaaaaaaaaa").where("locale", "en").where("image_id", 16).count() == 2
+          - table("file").count() == 4
+          - table("file_variant").where("file_id", 16).count() == 1
