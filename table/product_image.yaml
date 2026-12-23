@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# product.images (Strapi: a multiple media field): one row per file, in order. A component place
+# like perk (lib/content.rhai all_places), so publish, discard, translation, history, releases and
+# clone copy it with the entry's tree; the file itself is never copied.
+# Spec: agents/chunks/08-media-library/notes/media-fields.md
+datasource: contrapi
+title: Product image
+columns:
+  id: { type: string, flags: [id, auto] }
+  product_id: { type: int, label: Product, references: { table: product, kind: has_one, name: product } }
+  file_id: { type: int, label: File, references: { table: file, kind: has_one, name: file } }
+  file.name: { type: string, flags: [title], label: File name }
+  file.url: { type: string, label: Address }
+  position: { type: int, label: Position }
+  updated_at: { type: timestamp, label: Updated }
+  # The entry row this belongs to and its creator and locale (chunks 06 and 09), stamped on insert.
+  entry_type: { type: string, label: Entry type }
+  entry_id: { type: int, label: Entry }
+  created_by_id: { type: string, label: Created by }
+  locale: { type: string, label: Locale }
+hook:
+  normalise: |
+    import "content" as content;
+    content::component_normalise("product_image", record, stored, op, now())
+  before_insert: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    content::component_before_insert("product_image", h, record)
+  before_patch: |
+    import "content" as content;
+    let refusal = content::component_moved("product_image", patch, stored);
+    if refusal != () { throw refusal; }
+    patch
+  validate: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_validate("product_image", h, record, stored, op, session);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_delete_refusal("product_image", h, id, row, session);
+    if refusal != () { throw refusal; }

@@ -1,0 +1,91 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Deletes files and folders of the Media Library (chunk 08), the row and the bulk delete. A folder
+# takes everything inside it. Checked before anything is deleted, all or nothing: the person may
+# delete each file and folder (an author their own; a folder only when every file inside is
+# theirs, Q7), and no file is used anywhere (Q4: refused, with where). Then the rows go in one
+# transaction, deepest folders last, and after it the stored objects (public copies, sizes,
+# originals); a failure there leaves extra objects, never a row pointing at a missing one.
+# Spec: agents/chunks/08-media-library/notes/usage-and-delete.md, access.md
+kind: script
+label: Delete
+icon: Trash2
+allow: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("author")'
+params:
+  file_ids: { type: array, required: false, label: Files }
+  folder_ids: { type: array, required: false, label: Folders }
+returns:
+  files: { type: int }
+  folders: { type: int }
+body: |
+  import "media" as media;
+  let files = table("file");
+  let folders = table("folder");
+  let desktop = session.is_desktop();
+  let roles = if desktop { ["super_admin"] } else { session.roles };
+  let me = if desktop { () } else { session.user_id };
+  let any = roles.contains("super_admin") || roles.contains("editor");
+  // Every folder inside the chosen ones, parents first.
+  let folder_rows = [];
+  let seen = #{};
+  let queue = if args.folder_ids == () { [] } else { args.folder_ids };
+  let i = 0;
+  while i < queue.len() {
+    let fid = queue[i];
+    i += 1;
+    if fid == () || fid.to_string() in seen { continue; }
+    seen[fid.to_string()] = true;
+    let fr = folders.get(fid);
+    if fr == () { fail("This folder no longer exists"); }
+    folder_rows.push(fr);
+    for c in folders.where("parent_id", fr.id).list() { queue.push(c.id); }
+  }
+  // Every file: the chosen ones and those inside the folders.
+  let file_rows = [];
+  let fseen = #{};
+  for fid in (if args.file_ids == () { [] } else { args.file_ids }) {
+    let r = files.get(fid);
+    if r == () { fail("This file no longer exists"); }
+    if !(r.id.to_string() in fseen) { fseen[r.id.to_string()] = true; file_rows.push(r); }
+  }
+  for fr in folder_rows {
+    for r in files.where("folder_id", fr.id).list() {
+      if !(r.id.to_string() in fseen) { fseen[r.id.to_string()] = true; file_rows.push(r); }
+    }
+  }
+  if file_rows.len() == 0 && folder_rows.len() == 0 { fail("Choose what to delete"); }
+  // Rights, before anything is deleted.
+  if !any {
+    for r in file_rows {
+      if r.created_by_id != me { fail(`You can't delete "${r.name}": only its uploader or an editor can`); }
+    }
+    for fr in folder_rows {
+      if fr.created_by_id != me { fail(`You can't delete the folder "${fr.name}": only the person who created it or an editor can`); }
+    }
+  }
+  // Used files: nothing is deleted.
+  let h = #{ file_usage: table("file_usage") };
+  for t in media::field_tables() { h[t] = table(t); }
+  let refusal = media::delete_refusal(h, file_rows);
+  if refusal != () { fail(refusal); }
+  // The stored objects to forget afterwards.
+  let keys = [];
+  let originals = [];
+  let staged = [];
+  for r in file_rows {
+    if r.key != () { keys.push(r.key); }
+    for x in table("file_format").where("file_id", r.id).list() { keys.push(x.key); }
+    if r.original_key != () { originals.push(r.original_key); }
+    if r.staged_key != () { staged.push(r.staged_key); }
+  }
+  // Deepest folders first.
+  let depth = |f| if f.path == () { 0 } else { f.path.split("/").len() };
+  folder_rows.sort(|a, b| depth.call(b) - depth.call(a));
+  atomic {
+    for r in file_rows {
+      for x in table("file_format").where("file_id", r.id).list() { table("file_format").delete(x.id); }
+      files.delete(r.id);
+    }
+    for fr in folder_rows { folders.delete(fr.id); }
+  }
+  actions.media_forget(#{ keys: keys, original_keys: originals, staged_keys: staged });
+  #{ files: file_rows.len(), folders: folder_rows.len() }

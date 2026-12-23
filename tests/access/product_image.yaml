@@ -1,0 +1,21 @@
+# tests/access/product_image.yaml (chunk 08): product.images rows are components: stamped with
+# their product's creator and locale, guarded as the product is.
+# Record: the first image of product 1 (English draft).
+app: admin
+table: product_image
+cases:
+  - name: Edna reorders a product's images                         # intended: allowed
+    as: staff.editor
+    record: { id: "product_image:000000000000001e" }
+    patch: { position: 1 }
+    expect: allowed
+  - name: Rita changes no product image                            # intended: refused
+    as: staff.reviewer
+    record: { id: "product_image:000000000000001e" }
+    patch: { position: 1 }
+    expect: refused
+  - name: Fran reorders no English product's images                # intended: refused (not her language)
+    as: staff.translator
+    record: { id: "product_image:000000000000001e" }
+    patch: { position: 1 }
+    expect: refused

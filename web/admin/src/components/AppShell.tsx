@@ -9,6 +9,8 @@ import { useConnection } from "@vantage-ui/client/react";
 import { useDb, setToken } from "../db";
 import { CommandPalette, openPalette } from "./CommandPalette";
 import { Toaster } from "./Toaster";
+import { UploadTray } from "./media/uploads";
+import { uploads } from "../media";
 
 type RailItem = { to: string; label: string; icon: LucideIcon; disabled?: boolean; end?: boolean };
 
@@ -16,7 +18,7 @@ const RAIL: RailItem[] = [
   // Home first, Strapi's place (chunk 09: each person's worklists).
   { to: "/", label: "Home", icon: House, end: true },
   { to: "/content-manager", label: "Content Manager", icon: PenLine },
-  { to: "/media", label: "Media Library (coming)", icon: Image, disabled: true },
+  { to: "/media", label: "Media Library", icon: Image },
 ];
 
 const base = "flex h-9 w-9 items-center justify-center rounded-md transition-colors";
@@ -26,6 +28,8 @@ export function AppShell() {
   const db = useDb();
   const { principal } = useConnection();
   const person = usePerson();
+  // Chunk 08: the upload store talks to this connection.
+  uploads.bind(db);
   const signedIn = principal !== null && principal !== "dev" && principal !== "anonymous";
 
   async function signOut() {
@@ -65,6 +69,7 @@ export function AppShell() {
       </div>
       <CommandPalette />
       <Toaster />
+      <UploadTray />
     </div>
   );
 }

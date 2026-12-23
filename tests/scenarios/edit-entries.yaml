@@ -112,7 +112,7 @@ scenarios:
       - step: A type without draft & publish and without locales gets one published row, no locale
         do:
           action: create_entry
-          args: { type: logo, locale: en, values: { company: Zenith } }
+          args: { type: logo, locale: en, values: { company: Zenith, image_id: 1 } }
         assert:
           - table("logo").where("document_id", result.document_id).count() == 1
           - table("logo").get(result.id).locale == ()
@@ -356,7 +356,7 @@ scenarios:
           - table("article").get(result).document_id.len() == 24
       - step: A logo written with a locale is stored without one (logos aren't translated)
         do: |
-          table("logo").record().set(#{ document_id: "doc0hhhhhhhhhhhhhhhhhhhhh", locale: "en", company: "Halo", published_at: now() }).flash()
+          table("logo").record().set(#{ document_id: "doc0hhhhhhhhhhhhhhhhhhhhh", locale: "en", company: "Halo", image_id: 1, published_at: now() }).flash()
         assert:
           - table("logo").get(result).locale == ()
 

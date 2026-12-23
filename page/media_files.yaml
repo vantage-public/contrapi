@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view of the Media Library (chunk 08): every file row with its address, its sizes and
+# where it is used (relation tabs). Details are edited in place; the address columns are the
+# media actions' (the desktop may hotfix them). Delete goes through delete_media (refused while
+# the file is used, and the stored objects go with the row).
+# Spec: agents/chunks/08-media-library/notes/library-screens.md ("What Vantage already does")
+title: Media files
+body:
+  - kind: binder
+    name: media_files
+    observe: file
+    params:
+      search: true
+      allow_add: false
+      allow_delete: false
+      columns: [name, kind, mime, width, height, size_bytes, folder.name, use_count, state, created_by.name, created_at, url]
+      default_sort: { column: created_at, direction: desc }
+      filter: [state, kind, folder_id, "~name", is_used]
+      row_actions:
+        - label: Open address
+          icon: ExternalLink
+          when: 'row.url != ()'
+          action: |
+            open_url(row.url);
+        - label: Delete file
+          icon: Trash2
+          action: |
+            if !actions.confirm_delete_media(row) { return; }
+            let r = actions.delete_media(#{ file_ids: [row.id], folder_ids: [] });
+            toast(`Deleted ${r.files} file(s)`, "success");
+      toolbar:
+        - label: Import LaunchPad media
+          icon: Download
+          action: |
+            let r = actions.import_media_seed(#{});
+            toast(`Copied ${r.objects} objects for ${r.files} files (${r.skipped} already there); ${r.addresses} addresses written`, "success");
+        - label: Rewrite addresses
+          icon: Link
+          action: |
+            let r = actions.media_fill_addresses(#{ force: true });
+            toast(`${r.files} addresses rewritten, ${r.missing} files missing in the bucket, ${r.blocks} image blocks refreshed`, "success");

@@ -1,0 +1,63 @@
+# tests/access/file.yaml (chunk 08): the Media Library's files. Q5: every role reads every
+# file; authors and translators change only files they uploaded, reviewers none; editors any.
+# The address columns are written only by the media actions (the table's `url` rule).
+# Records: LaunchPad.jpg (seed, uploaded by Tester Testing, the super admin).
+# Spec: agents/chunks/08-media-library/notes/access.md, scenarios/media-access.md
+app: admin
+table: file
+cases:
+  - name: Arthur reads a file someone else uploaded                # intended: visible (Q5 A)
+    as: staff.author
+    record: { name: LaunchPad.jpg }
+    read: { visible: true }
+  - name: Arthur can't change someone else's file                  # intended: refused
+    as: staff.author
+    record: { name: LaunchPad.jpg }
+    patch: { alternative_text: Rocket (test) }
+    expect: refused
+  - name: Arthur uploads a file of his own                         # intended: allowed
+    as: staff.author
+    insert: { name: access-test.png, state: pending }
+    expect: allowed
+  - name: Rita reads the file                                      # intended: visible
+    as: staff.reviewer
+    record: { name: LaunchPad.jpg }
+    read: { visible: true }
+  - name: Rita changes no file                                     # intended: refused
+    as: staff.reviewer
+    record: { name: LaunchPad.jpg }
+    patch: { alternative_text: Rocket (test) }
+    expect: refused
+  - name: Rita uploads nothing                                     # intended: refused
+    as: staff.reviewer
+    insert: { name: access-test.png, state: pending }
+    expect: refused
+  - name: Fran uploads a file of her own                           # intended: allowed
+    as: staff.translator
+    insert: { name: access-test.png, state: pending }
+    expect: allowed
+  - name: Fran can't change someone else's file                    # intended: refused
+    as: staff.translator
+    record: { name: LaunchPad.jpg }
+    patch: { alternative_text: Rocket (test) }
+    expect: refused
+  - name: Theo (author and translator) can't change someone else's file   # intended: refused
+    as: staff.writer
+    record: { name: LaunchPad.jpg }
+    patch: { alternative_text: Rocket (test) }
+    expect: refused
+  - name: Edna edits any file's details                            # intended: allowed
+    as: staff.editor
+    record: { name: LaunchPad.jpg }
+    patch: { alternative_text: Rocket (test), caption: Launch (test) }
+    expect: allowed
+  - name: Edna can't change a file's address by a write            # intended: refused (media actions only)
+    as: staff.editor
+    record: { name: LaunchPad.jpg }
+    patch: { url: "https://example.invalid/x.jpg" }
+    expect: refused
+  - name: nobody with no role changes a file                       # intended: refused
+    as: odd.no_roles
+    record: { name: LaunchPad.jpg }
+    patch: { alternative_text: Rocket (test) }
+    expect: refused

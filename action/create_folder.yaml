@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# A new folder of the Media Library, in Home or in `parent_id` (chunk 08). The folder hooks check
+# the name (no /, no space at either end, unique among its siblings) and set its path.
+# Spec: agents/chunks/08-media-library/notes/folders.md
+kind: script
+label: New folder
+icon: FolderPlus
+allow: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("author") || session.roles.contains("translator")'
+params:
+  name: { type: string, label: Name }
+  parent_id: { type: int, required: false, label: Inside }
+returns:
+  id: { type: int }
+body: |
+  let name = if args.name == () { "" } else { args.name };
+  if name == "" { fail("Name is required"); }
+  let t = name;
+  t.trim();
+  if t != name { fail("Folder names can't start or end with a space"); }
+  if name.contains("/") { fail("Folder names can't contain /"); }
+  let folders = table("folder");
+  if args.parent_id != () && folders.get(args.parent_id) == () { fail("This folder no longer exists"); }
+  let same = if args.parent_id == () { folders.where("parent_id", "is", null()) } else { folders.where("parent_id", args.parent_id) };
+  if same.where("name", name).count() > 0 { fail(`A folder named "${name}" already exists here`); }
+  let id = folders.insert(#{ name: name, parent_id: args.parent_id });
+  #{ id: id }

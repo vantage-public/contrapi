@@ -304,8 +304,61 @@ fn field(name, kind, label) {
     }
 }
 
-// The editable scalar fields of a type, as a map by name. Relations, media, components and
-// dynamic zones arrive with chunks 03, 08, 04 and 05.
+// Chunk 08: a media field, one file id in a column (`<name>_id`), or (multiple) the rows of a
+// component place (product.images → product_image). `accepts`: the kinds it takes ("image",
+// "video", "audio", "file"; Strapi's allowedTypes). Publish, discard, restore, translation and
+// clone copy the id like any field: the file is never copied.
+// Spec: agents/chunks/08-media-library/notes/media-fields.md
+fn media_field(name, label, kinds, multiple) {
+    let f = field(name, "media", label);
+    f.max_length = ();
+    f.accepts = kinds;
+    f.multiple = multiple;
+    f
+}
+
+// Strapi's four kinds of a file by its type (utils/typeFromMime).
+fn media_kind(mime) {
+    if mime == () { return "file"; }
+    let m = mime.to_string();
+    if m.starts_with("image/") { "image" } else if m.starts_with("video/") { "video" }
+    else if m.starts_with("audio/") { "audio" } else { "file" }
+}
+
+// "images only", "images, videos and files": the field's kinds in words.
+fn accepts_text(kinds) {
+    let words = kinds.map(|k| if k == "image" { "images" } else if k == "video" { "videos" } else if k == "audio" { "audio" } else { "files" });
+    if words.len() == 1 { return words[0] + " only"; }
+    let head = words.extract(0, words.len() - 1).reduce(|s, x| if s == "" { x } else { s + ", " + x }, "");
+    head + " and " + words[words.len() - 1]
+}
+
+// A file chosen for a media field, refused as the message, or (). `files`: the file table.
+fn media_value_problem(files, f, id) {
+    if id == () { return (); }
+    let file = files.get(id);
+    if file == () { return "The chosen file no longer exists"; }
+    if file.state != "ready" { return "The chosen file is still uploading"; }
+    if !f.accepts.contains(media_kind(file.mime)) { return `${f.label} accepts ${accepts_text(f.accepts)}`; }
+    ()
+}
+
+// The media fields of `list` whose value changed (every set one on an insert), checked against
+// the file table: the first refusal, or ().
+fn media_problem(files, list, record, stored) {
+    for f in list {
+        if f.kind != "media" { continue; }
+        let v = record[f.name];
+        if v == () { continue; }
+        if stored != () && stored[f.name] == v { continue; }
+        let p = media_value_problem(files, f, v);
+        if p != () { return p; }
+    }
+    ()
+}
+
+// The editable scalar fields of a type, as a map by name. Relations, components and dynamic
+// zones arrive with chunks 03, 04 and 05; media fields (chunk 08) are `media_field`s.
 fn fields(t) {
     let list = [];
     if t == "article" {
@@ -318,6 +371,7 @@ fn fields(t) {
         s.target = "title";
         list.push(s);
         list.push(field("content", "blocks", "Content"));
+        list.push(media_field("image_id", "Image", ["image", "file", "video", "audio"], false));
     } else if t == "blog_page" {
         list.push(field("heading", "string", "Heading"));
         list.push(field("sub_heading", "string", "Sub heading"));
@@ -333,6 +387,9 @@ fn fields(t) {
         list.push(field("buy_now", "string", "Buy now"));
     } else if t == "logo" {
         list.push(field("company", "string", "Company"));
+        let i = media_field("image_id", "Image", ["image"], false);
+        i.required = true;
+        list.push(i);
     } else if t == "page" {
         let s = field("slug", "uid", "Slug");
         s.required = true;
@@ -616,6 +673,8 @@ fn fields_problem(list, record, draft) {
             }
         } else if f.kind == "json" {
             if !json_parse(v.to_string()).ok { return `${f.label} isn't valid JSON`; }
+        } else if f.kind == "media" {
+            if type_of(v) != "i64" { return `${f.label} must be a file of the Media Library`; }
         }
     }
     ()
@@ -692,6 +751,11 @@ fn validate(type_key, h, record, stored, op, session) {
     }
     let p = check(type_key, record);
     if p != () { return p; }
+    // Chunk 08: a chosen file exists, is ready and is of a kind the field accepts.
+    if "file" in h {
+        let m = media_problem(h.file, fields(type_key), record, if op == "insert" { () } else { stored });
+        if m != () { return m; }
+    }
     uid_problem(h, type_key, record)
 }
 
@@ -881,13 +945,14 @@ fn unpublish_version(h, t, document_id, locale, history) {
 // only inside dynamic zones (the 12 block components and the 12 nested under them).
 fn component_types() {
     ["seo", "navbar", "footer", "link", "button", "perk", "person", "block"]
-        + block_components() + zone_nested_components()
+        + block_components() + zone_nested_components() + ["product_image"]
 }
 fn is_component(k) { component_types().contains(k) }
 
 // Every table a walk from a component row to its entry may read.
 // Chunk 07: also `locale` and `locale_settings`, which the locale helpers read.
-fn walk_tables() { types() + component_types() + ["locale", "locale_settings"] }
+// Chunk 08: also `file`, which the media fields' checks read.
+fn walk_tables() { types() + component_types() + ["locale", "locale_settings", "file"] }
 
 // ---------------------------------------------------------------- dynamic zones (chunk 05)
 // Spec: agents/chunks/05-dynamic-zones/notes/storage.md. A zone is the `block` rows of its
@@ -947,7 +1012,7 @@ fn component_label(k) {
                globe_card: "Globe card", ray_card: "Ray card", graph_card: "Graph card",
                social_media_card: "Social media card", step: "Step", launch: "Launch", form: "Form",
                section: "Section", social_icon_link: "Social icon link", form_input: "Input",
-               graph_top_item: "Top item", ray_items: "Ray items" };
+               graph_top_item: "Top item", ray_items: "Ray items", product_image: "Image" };
     let l = m[k];
     if l == () { k } else { l }
 }
@@ -959,7 +1024,8 @@ fn component_entity(k) {
                globe_card: "globe_cards", ray_card: "ray_cards", graph_card: "graph_cards",
                social_media_card: "social_media_cards", step: "steps", launch: "launches",
                form: "forms", section: "sections", social_icon_link: "social_icon_links",
-               form_input: "form_inputs", graph_top_item: "graph_top_items", ray_items: "ray_items" };
+               form_input: "form_inputs", graph_top_item: "graph_top_items", ray_items: "ray_items",
+               product_image: "product_images" };
     let e = m[k];
     if e == () && is_block_component(k) { k + "s" } else { e }
 }
@@ -990,6 +1056,7 @@ fn component_fields(k) {
         list.push(field("structured_data", "json", "Structured data"));
         list.push(field("meta_viewport", "string", "Meta viewport"));
         list.push(field("canonical_url", "string", "Canonical URL"));
+        list.push(media_field("meta_image_id", "Meta image", ["image", "file", "video"], false));
     } else if k == "footer" {
         list.push(field("description", "string", "Description"));
         list.push(field("copyright", "string", "Copyright"));
@@ -1012,6 +1079,7 @@ fn component_fields(k) {
         list.push(field("firstname", "string", "First name"));
         list.push(field("lastname", "string", "Last name"));
         list.push(field("job", "string", "Job"));
+        list.push(media_field("image_id", "Image", ["image"], false));
     } else if is_block_component(k) || k == "section" {
         list.push(field("heading", "string", "Heading"));
         list.push(field("sub_heading", "string", "Sub heading"));
@@ -1035,6 +1103,13 @@ fn component_fields(k) {
         list.push(t);
         list.push(field("name", "string", "Name"));
         list.push(field("placeholder", "string", "Placeholder"));
+    } else if k == "social_icon_link" {
+        list.push(media_field("image_id", "Image", ["image", "file", "video", "audio"], false));
+    } else if k == "product_image" {
+        // One file of product.images (a multiple media field: images, files, videos).
+        let f = media_field("file_id", "Image", ["image", "file", "video"], false);
+        f.required = true;
+        list.push(f);
     } else if k == "graph_top_item" {
         list.push(field("number", "string", "Number"));
         list.push(field("text", "string", "Text"));
@@ -1092,6 +1167,8 @@ fn all_places() {
         zone_place("product_page"),
         place("seo", "product_page_id", "product_page", "seo", "SEO", true),
         place("perk", "product_id", "product", "perks", "Perks", false),
+        // Chunk 08: product.images, one row per file in order (media-fields.md).
+        place("product_image", "product_id", "product", "images", "Images", false),
         zone_place("product"),
         place("person", "testimonial_id", "testimonial", "user", "User", true),
         place("link", "navbar_left_navbar_items_id", "navbar", "left_navbar_items", "Left navbar items", false),
@@ -1167,6 +1244,16 @@ fn form_fields(t) {
             }
             z.components = comps;
             nested.push(z);
+            continue;
+        }
+        // Chunk 08: a multiple media field is a place of file rows; the form shows it as one
+        // media field (the files in order), not as a repeatable component.
+        if p.table == "product_image" {
+            let m = media_field(p.field, p.label, ["image", "file", "video"], true);
+            m.component = p.table;
+            m.entity = component_entity(p.table);
+            m.column = p.column;
+            nested.push(m);
             continue;
         }
         let f = field(p.field, "component", p.label);
@@ -1335,7 +1422,19 @@ fn component_validate(k, h, record, stored, op, session) {
     let refusal = entry_refusal(entry, session);
     if refusal != () { return refusal; }
     let draft = has_draft_and_publish(entry.type) && entry.row.published_at == ();
-    component_check(k, record, draft)
+    let c = component_check(k, record, draft);
+    if c != () { return c; }
+    // Chunk 08: chosen files exist, are ready and of an accepted kind; a file once per list.
+    if "file" in h {
+        let m = media_problem(h.file, component_fields(k), record, if op == "insert" { () } else { stored });
+        if m != () { return m; }
+    }
+    if k == "product_image" && record.file_id != () {
+        let same = h.product_image.where(p.column, as_parent_id(p.parent, record[p.column])).where("file_id", record.file_id);
+        if record.id != () { same = same.where("id", "ne", record.id); }
+        if same.count() > 0 { return "This file is already in the list"; }
+    }
+    ()
 }
 
 // The `before_delete` hook: children go first; a row whose entry is gone may always go
@@ -2156,6 +2255,10 @@ fn restore_snapshot(h, t, draft, data, user_id, now) {
     let fm = if data.fields == () { #{} } else { data.fields };
     let rec = #{};
     for f in fields(t) { rec[f.name] = fm[f.name]; }
+    // Chunk 08: a file deleted since the version is left out (the field becomes empty).
+    for f in fields(t) {
+        if f.kind == "media" && rec[f.name] != () && "file" in h && h.file.get(rec[f.name]) == () { rec[f.name] = (); }
+    }
     rec.updated_at = now;
     if user_id != () { rec.updated_by_id = user_id; }
     h[t].patch(draft.id, rec);
@@ -2174,6 +2277,14 @@ fn restore_snapshot(h, t, draft, data, user_id, now) {
         for col in copy_columns(it.table) {
             if col in src { r[col] = src[col]; }
         }
+        // Chunk 08: a file deleted since is left out; a file row without its file is skipped.
+        let gone = false;
+        for f in component_fields(it.table) {
+            if f.kind == "media" && r[f.name] != () && "file" in h && h.file.get(r[f.name]) == () {
+                if f.required { gone = true; } else { r[f.name] = (); }
+            }
+        }
+        if gone { continue; }
         r.position = it.position;
         r[it.column] = parent;
         ids[i.to_string()] = h[it.table].insert(r);

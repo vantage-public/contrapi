@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# What the web's upload screens say about limits (chunk 08): the largest upload in MB (MAX_IMAGE
+# through app.media_max_mb; start_upload refuses bigger files whatever the page says).
+kind: script
+label: Media settings
+returns:
+  max_mb: { type: int }
+body: |
+  import "media" as media;
+  #{ max_mb: media::max_bytes(app.media_max_mb) / 1048576 }

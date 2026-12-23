@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Starts an upload (chunk 08): checks the name, size and folder, writes the file row (pending,
+# with a fresh token) and answers a PUT link to the private bucket's `uploads/` for exactly
+# `size` bytes. The browser PUTs the file there and calls confirm_upload with `key`.
+# `replace_of`: a ready file gets the new upload when it is confirmed (same id, every entry keeps
+# it); until then it keeps its current address.
+# Spec: agents/chunks/08-media-library/notes/upload-and-formats.md, library-screens.md ("Replace")
+kind: script
+label: Upload
+icon: Upload
+allow: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("author") || session.roles.contains("translator")'
+params:
+  name: { type: string, label: File name }
+  content_type: { type: string, required: false, label: Type }
+  size: { type: int, label: Size in bytes }
+  folder_id: { type: int, required: false, label: Folder }
+  replace_of: { type: int, required: false, label: Replace file }
+body: |
+  import "media" as media;
+  let p = media::name_problem(args.name);
+  if p != () { fail(p); }
+  if args.size == () || args.size <= 0 { fail("The file is empty"); }
+  let limit = media::max_bytes(app.media_max_mb);
+  if args.size > limit { fail(`${args.name} is larger than ${media::mb_text(limit)}`); }
+  if args.folder_id != () && table("folder").get(args.folder_id) == () { fail("This folder no longer exists"); }
+  let content_type = if args.content_type == () || args.content_type == "" { "application/octet-stream" } else { args.content_type };
+  let ext = media::ext_of(args.name);
+  if ext == "" { ext = media::ext_for(content_type, ""); }
+  let token = random_string(24, "abcdefghijklmnopqrstuvwxyz0123456789");
+  let files = table("file");
+  let id = ();
+  if args.replace_of != () {
+    let f = files.get(args.replace_of);
+    if f == () { fail("This file no longer exists"); }
+    if f.state != "ready" { fail("This file is still uploading; wait for it to finish first"); }
+    id = f.id;
+    // The expected size travels with the token: the row's size_bytes stays the current file's.
+    files.patch(id, #{ pending: `${token}:${args.size}`, staged_key: `${id}/${token}${ext}`, error: () });
+  } else {
+    id = files.insert(#{
+      name: args.name, state: "pending", folder_id: args.folder_id, mime: content_type,
+      size_bytes: args.size, ext: ext, pending: token
+    });
+    files.patch(id, #{ staged_key: `${id}/${token}${ext}` });
+  }
+  let key = `${id}/${token}${ext}`;
+  let put = actions.media_sign_upload(#{ key: key, content_type: content_type, size: args.size });
+  #{ id: id, key: key, url: put.url, method: put.method, headers: put.headers }

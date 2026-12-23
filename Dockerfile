@@ -17,6 +17,15 @@ RUN node /opt/vantage/entrypoint/main.mjs build --out /app/out
 
 FROM ${SERVER}
 ARG API=admin
+# Chunk 08: the Media Library's image tool (scripts/media-tool, datasource/media_tool.yaml) runs
+# ImageMagick and file(1). The base image is Debian bookworm running as `vantage`: install as
+# root, then back to `vantage`.
+USER root
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends imagemagick file \
+ && rm -rf /var/lib/apt/lists/*
+USER vantage
+COPY --chmod=755 scripts/media-tool /app/project/scripts/media-tool
 # What the server reads. No page/ (the API exposes no page actions), no script/ or policy/
 # (none in the project); add a COPY line when one appears.
 COPY application.yaml /app/project/application.yaml

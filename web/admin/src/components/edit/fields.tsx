@@ -6,7 +6,10 @@ import { SimpleSelect } from "../ui";
 /** A field's rules as the server describes them (`describe_fields`, lib/content.rhai). */
 export type FieldRule = {
   name: string;
-  kind: "string" | "text" | "uid" | "int" | "bool" | "blocks" | "enum" | "json" | "component" | "dynamic_zone";
+  kind: "string" | "text" | "uid" | "int" | "bool" | "blocks" | "enum" | "json" | "component" | "dynamic_zone" | "media";
+  /** a media field (chunk 08): the kinds it accepts, and whether it holds several files (in order). */
+  accepts?: string[];
+  multiple?: boolean;
   label: string;
   required: boolean;
   max_length: number | null;

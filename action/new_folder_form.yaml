@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The desktop Media folders page's "New folder" dialog (chunk 08); create_folder checks and writes.
+kind: form
+dialog:
+  title: New folder
+  description: "A name, and the folder it goes in (empty: Home)."
+  confirm_label: Create
+form:
+  fields:
+    - { name: name, label: Name, type: string, required: true }
+    - { name: parent_id, label: Inside, type: int, required: false }

@@ -19,6 +19,13 @@ items:
       - { page: blog_page, label: /blog, icon: FileText }
       - { page: product_page, label: /products, icon: FileText }
       - { page: global, label: Global, icon: Globe }
+  # Media Library (chunk 08): the files and folders (the web has the library screens).
+  - section: Media Library
+    icon: Images
+    children:
+      - { page: media_files, label: Files, icon: Image }
+      - { page: media_folders, label: Folders, icon: Folder }
+      - { page: product_image_components, label: Product images, icon: Images }
   # Releases (chunk 14): publish several entries together.
   - section: Releases
     icon: Send

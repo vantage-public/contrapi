@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+type: object-store
+description: >-
+  The private media bucket: browser uploads land under uploads/ (the bucket expires them after a
+  day) and the uploaded originals are kept under files/. Never served; only the media actions
+  read it.
+url: ${profile.media_bucket_url}
+auth: identity
+tables:
+  media_staged: { prefix: uploads/ }
+  media_original: { prefix: files/ }

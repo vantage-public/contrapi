@@ -1,0 +1,108 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One file of the Media Library (Strapi's `files`). The bytes are in the buckets
+# (datasource/media.yaml keeps the original, media_public.yaml the public copy and its sizes);
+# this row holds their keys and the full public address as plain data, so pages and the API
+# never read a bucket. `locale` is always NULL: the editorial rule's key (chunk 09).
+# Spec: agents/chunks/08-media-library/notes/storage.md, upload-and-formats.md, access.md
+datasource: contrapi
+title: File
+columns:
+  id: { type: int, flags: [id, auto] }
+  document_id: { type: string, label: Document ID }
+  name: { type: string, flags: [title, searchable], label: File name }
+  alternative_text: { type: string, label: Alternative text }
+  caption: { type: string, label: Caption }
+  focal_point: { type: string, label: Focal point }
+  width: { type: int, label: Width }
+  height: { type: int, label: Height }
+  # Strapi's `formats` object as JSON text, every size with its full public address.
+  formats: { type: string, label: Formats }
+  hash: { type: string, label: Hash }
+  ext: { type: string, label: Extension }
+  mime: { type: string, label: Type }
+  # KB with 2 decimals (Strapi's unit), of the public copy.
+  size: { type: decimal, label: Size (KB) }
+  size_bytes: { type: bytes, label: Size }
+  # The public copy's key in `public_file` (media/ prefix) and its full address.
+  key: { type: string, label: Key }
+  url: { type: string, label: Address }
+  # The upload as it came, in `media_original` (never served).
+  original_key: { type: string, label: Original key }
+  # While an upload is awaited: its key in `media_staged` and its token.
+  staged_key: { type: string, label: Staged key }
+  pending: { type: string, label: Upload token }
+  state: { type: string, enum: [pending, ready, failed], default: pending, label: State }
+  error: { type: string, label: Error }
+  preview_url: { type: string, label: Preview address }
+  provider: { type: string, label: Provider }
+  folder_id: { type: int, label: Folder, references: { table: folder, kind: has_one, name: folder } }
+  folder.name: { type: string, label: Folder name }
+  # The folder, 0 for Home: a client's `where` compares with `=`, which never matches NULL.
+  folder_key: { type: int, label: Folder key, expr: 'sql::expr("coalesce(\"file\".\"folder_id\", 0)")' }
+  locale: { type: string, label: Locale }
+  created_at: { type: timestamp, label: Uploaded }
+  updated_at: { type: timestamp, label: Updated }
+  published_at: { type: timestamp, label: Published }
+  created_by_id: { type: string, references: { table: admin_name, kind: has_one, name: created_by }, label: Uploaded by }
+  updated_by_id: { type: string, references: { table: admin_name, kind: has_one, name: updated_by }, label: Updated by }
+  created_by.name: { type: string, label: Uploaded by name }
+  # Strapi's four kinds (utils/typeFromMime): image, video, audio, file.
+  kind:
+    type: string
+    label: Kind
+    expr: 'sql::expr("CASE WHEN \"file\".\"mime\" LIKE ''image/%'' THEN ''image'' WHEN \"file\".\"mime\" LIKE ''video/%'' THEN ''video'' WHEN \"file\".\"mime\" LIKE ''audio/%'' THEN ''audio'' ELSE ''file'' END")'
+  # How many places use it (the view file_usage_flat): the Used / Unused filter, the delete check.
+  use_count:
+    type: int
+    label: Used in
+    expr: 'sql::expr("(SELECT count(*)::int FROM file_usage_flat u WHERE u.file_id = \"file\".\"id\")")'
+  # 1 when the file is used, 0 when not: a client's `where` filters on it ("Used" / "Unused").
+  is_used:
+    type: int
+    label: Used
+    expr: 'sql::expr("CASE WHEN EXISTS (SELECT 1 FROM file_usage_flat u WHERE u.file_id = \"file\".\"id\") THEN 1 ELSE 0 END")'
+  # Search: the name and the alternative text.
+  search_text:
+    type: string
+    label: Search text
+    expr: 'sql::concat_ws(" ", [sql::ident("name"), sql::ident("alternative_text")])'
+references:
+  file_formats: { table: file_format, kind: has_many, foreign_key: file_id }
+  usages: { table: file_usage, kind: has_many, foreign_key: file_id }
+postgres:
+  listen: [file, file_format, article, logo, seo, person, social_icon_link, product_image]
+# The address columns are written only by the media actions (agents/chunks/08-media-library/
+# notes/storage.md): a web or script write of them is refused. The API entity's `writable:` keeps
+# clients to the four details fields as well; the desktop admin (full access) passes.
+invariants:
+  url:
+    script: |
+      let fixed = ["hash", "key", "url", "formats", "original_key", "staged_key", "pending", "state", "width", "height", "mime", "ext", "size", "size_bytes"];
+      table.before_save(|record, stored| {
+        if stored == () {
+          if record.url != () || record.key != () || record.formats != () { throw "The address of a file is set by its upload"; }
+          return;
+        }
+        for c in fixed {
+          if record[c] != stored[c] { throw "The address of a file is set by its upload"; }
+        }
+      });
+    exceptions:
+      # These write the upload's state, keys and addresses (notes/upload-and-formats.md, import.md).
+      - { type: action, name: start_upload, when: 'true' }
+      - { type: action, name: confirm_upload, when: 'true' }
+      - { type: action, name: media_fill_addresses, when: 'true' }
+hook:
+  normalise: |
+    import "media" as media;
+    media::file_normalise(record, stored, op, session, now())
+  validate: |
+    import "media" as media;
+    let refusal = media::file_problem(#{ folder: table("folder") }, record, stored, op);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "media" as media;
+    let h = #{ file: table("file"), file_usage: table("file_usage") };
+    for t in media::field_tables() { h[t] = table(t); }
+    let refusal = media::delete_refusal(h, [row]);
+    if refusal != () { throw refusal; }

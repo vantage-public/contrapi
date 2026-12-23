@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Where each file is used: one row per (file, place, entry row), over the Postgres view
+# file_usage_flat (tests/schema.sql; a query table can't UNION). Read with where("file_id", n).
+# Narrowed like the worklists: an author sees the uses in their own entries (the editorial rule,
+# by the entry's `created_by_id` and `locale`). Read-only.
+# Spec: agents/chunks/08-media-library/notes/usage-and-delete.md
+datasource: contrapi
+title: File usage
+table: file_usage_flat
+deny: { actions: [insert, update, delete] }
+columns:
+  id: { type: string, flags: [id] }
+  file_id: { type: int, label: File, references: { table: file, kind: has_one, name: file } }
+  entry_type: { type: string, label: Content type }
+  entry_id: { type: int, label: Entry }
+  entry_document_id: { type: string, label: Document ID }
+  locale: { type: string, label: Locale }
+  entry_status: { type: string, enum: [draft, published], label: Status }
+  entry_title: { type: string, flags: [title], label: Entry }
+  field: { type: string, label: Field }
+  created_by_id: { type: string, label: Created by }
+postgres:
+  listen: [article, logo, seo, person, social_icon_link, product_image, product]

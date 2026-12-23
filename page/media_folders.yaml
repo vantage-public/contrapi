@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view of the Media Library's folders (chunk 08): rename in place (the hook checks
+# the name), the files of each folder on its tab. New folders and moves keep their paths through
+# create_folder and move_media (the web's Media Library).
+# Spec: agents/chunks/08-media-library/notes/folders.md
+title: Media folders
+body:
+  - kind: binder
+    name: media_folders
+    observe: folder
+    params:
+      search: true
+      allow_add: false
+      allow_delete: false
+      columns: [name, path, parent.name, child_count, file_count, created_by.name, updated_at]
+      default_sort: { column: path, direction: asc }
+      toolbar:
+        - label: New folder
+          icon: FolderPlus
+          action: |
+            let f = actions.new_folder_form();
+            if f == () { return; }
+            actions.create_folder(f);
+            toast(`Folder "${f.name}" created`, "success");

@@ -3,8 +3,9 @@
 ## What Vantage already does
 
 - `put_file` on an object-store table reads a file from the desktop's files folder (Project
-  menu → Reveal Files Folder) and writes the object; on a binary column it reads only a run's
-  temp files. A desktop action can run the same confirm/derive steps the web uses.
+  menu → Reveal Files Folder) and writes the object with the table's `cache_control`; the
+  public table's `url` gives the address to store (file-stores.md). A server has no files
+  folder.
 - `ingress.sh` loads `tests/schema.sql` and `tests/seed.sql` (Postgres skill); `make_seed.py`
   already writes the seed SQL from each chunk's `seed/` JSON.
 
@@ -30,26 +31,36 @@ Exported read-only by `seed/export_media.py` (docker exec into `launchpad-postgr
 
 ## Our design
 
-Two parts, so CI and every fresh local database get the rows without touching the bucket:
+No bytes in Postgres (owner's design). Three parts; the bytes stay in `refs/` and are copied at
+setup (Q9 answer: generated, not committed):
 
-1. **Rows and served copies in the seed** (every profile): `make_seed.py` gains the media
-   tables: `folder`, `file` (ids 1-43 kept, `document_id`, `hash`, `ext`, `url`, `formats` as
-   exported; `provider` `contrapi`; `created_by_id` from 09's seed owner of the entries, or the
-   seed admin), `file_variant` with the bytes **read from `refs/launchpad/strapi/public/uploads`**
-   as `decode('<base64>','base64')` (23 MB of SQL; or `\copy` from a generated file), the five
-   `*_id` columns and `product_image`. The seed serves Strapi's own format files as they are, so
-   chunk 10's contract tests compare byte for byte. The seed's `.sql` with bytes is generated,
-   not committed (`tests/seed_media.sql`, git-ignored; `make_seed.py --media` writes it), or
-   committed if the user accepts 23 MB in git (Q9).
-2. **Originals into the bucket** (once per bucket, by the coordinator): `action/import_media_originals.yaml`,
-   desktop only (`allow:` desktop; `session.is_desktop()` check), reads `seed/assets.json`, and
-   for each original `put_file` from the files folder (`launchpad-uploads/<hash><ext>`, copied
-   there by the coordinator from refs/) to `media_original` key `<file id>/seed<ext>`, then
-   patches `file.original_key`. Idempotent (`head` first). Run once for nonprod (local, ci share
-   it) and once against prod with the prod profile; nothing else ever writes the seed to a
-   bucket.
+1. **Rows in the seed** (every profile): `tests/make_seed.py` writes `folder`, `file` (ids 1-43
+   kept, `document_id`, `hash`, `ext`, `mime`, sizes, `provider` `contrapi`, `created_by_id` the
+   seed's super admin `usr_tester`, `original_key` `<id>/seed<ext>`), `file_format` rows, the five
+   `*_id` columns and `product_image` (stamped with its product's creator and locale).
+   `python3 -I tests/make_seed.py media` prints only these rows, for a database that has the rest.
+   Each file's public keys are Strapi's own names under our prefix: `key` = `<hash><ext>`, format
+   keys `<format>_<hash><ext>`. `url` and `formats` stay NULL in the seed: the address depends on
+   the profile's public bucket, so the import fills them.
+2. **Files into the buckets** (once per database and bucket pair, re-runnable):
+   `scripts/copy-launchpad-media.sh` copies the 115 files from
+   `refs/launchpad/strapi/public/uploads` into the desktop's files folder
+   (`~/Library/Caches/vantage-ui/files/launchpad-uploads/`); then the desktop action
+   `import_media_seed` (Media Library › Files › "Import LaunchPad media", or MCP
+   `actions.import_media_seed(#{})`; `allow: 'false'`, so only the desktop runs it) puts, for every
+   seeded file row, the original and Strapi's format files into `public_file` under their keys and
+   the original into `media_original`, skipping objects already there. Strapi's own format files
+   are published as they are, so chunk 10 compares sizes and dimensions exactly. Run 2026-12-23
+   into the test buckets: 158 objects for 43 files in about 40 s.
+   For a hosted database: deployment.md "The demo files in production".
+3. **Addresses**: `media_fill_addresses` (desktop only; `import_media_seed` calls it at the end):
+   for each ready `file` with `url` NULL (every file with `force`) whose key exists in
+   `public_file`, sets `url`, each size's `url` and Strapi's `formats`; then refreshes the image
+   blocks of `article.content` from the file row (matched by `id`, else once by the old
+   `/uploads/<name>` address's file name). With `force` it is the "rewrite stored addresses"
+   one-off for a public address change (desktop: Media Library › Files › "Rewrite addresses").
 
-Later uploads go through start/confirm and get our own formats; the seed keeps Strapi's.
+Later uploads go through start/confirm and get our own sizes; the seed keeps Strapi's.
 
 ## Anti-patterns left behind
 

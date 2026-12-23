@@ -1,0 +1,115 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Confirms an upload (chunk 08), called by the browser right after its PUT. In order: drop what
+# the row doesn't expect; check what arrived; keep the original (private `files/`); find what the
+# bytes are; plan the public keys (a fresh hash, never an existing key); make and publish the
+# cleaned original and the image sizes (public bucket, one-year immutable cache); then write the
+# row: its key, full address and Strapi's `formats`. A replace deletes the old public objects and
+# original after the row points at the new ones. The row is the truth: a failure leaves extra
+# objects, never a row pointing at a missing one. Safe to call twice.
+# Spec: agents/chunks/08-media-library/notes/upload-and-formats.md ("Our design")
+kind: script
+label: Confirm upload
+icon: Check
+allow: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("author") || session.roles.contains("translator")'
+params:
+  key: { type: string, label: Upload key }
+body: |
+  import "media" as media;
+  let parts = args.key.split("/");
+  if parts.len() != 2 { fail("Unknown upload"); }
+  let id = 0;
+  try { id = parse_int(parts[0]); } catch (e) { fail("Unknown upload"); }
+  let rest = parts[1];
+  let dot = rest.index_of(".");
+  let token = if dot < 0 { rest } else { rest.sub_string(0, dot) };
+  let files = table("file");
+  let f = files.get(id);
+  // 1. The row is gone, or a newer upload replaced this one: drop the staged object.
+  let expect = if f == () || f.pending == () { () } else { f.pending.split(":") };
+  if expect == () || expect[0] != token {
+    actions.media_forget(#{ staged_keys: [args.key] });
+    return #{ state: "dropped", id: id };
+  }
+  let replacing = f.state == "ready";
+  let expected_size = if expect.len() > 1 { parse_int(expect[1]) } else { f.size_bytes };
+  // A failed upload: the row says why; a replace keeps serving the file it had.
+  let give_up = |why, original| {
+    actions.media_forget(#{ staged_keys: [args.key], original_keys: if original { [args.key] } else { [] } });
+    if replacing {
+      table("file").patch(id, #{ pending: (), staged_key: (), error: why });
+    } else {
+      table("file").patch(id, #{ state: "failed", pending: (), staged_key: (), error: why });
+    }
+    #{ state: "failed", id: id, error: why }
+  };
+  // 2. What arrived.
+  let chk = actions.media_check_upload(#{ key: args.key });
+  if chk.where == "none" { return #{ state: "pending", id: id }; }
+  if chk.where == "staged" {
+    if expected_size != () && chk.size != expected_size {
+      return give_up.call("The upload didn't arrive whole; try again", false);
+    }
+    // 3. Keep the original (never served).
+    actions.media_keep_original(#{ key: args.key });
+  }
+  // 4. What the bytes are.
+  let found = actions.media_identify(#{ key: args.key });
+  if found.kind == "unknown" || !media::is_accepted(found.kind, found.mime) {
+    return give_up.call("This type of file isn't accepted", true);
+  }
+  if found.kind == "image" && found.mime != "image/svg+xml" && (found.valid == false || found.width == ()) {
+    return give_up.call("This file isn't a valid image", true);
+  }
+  // 5. The plan: a fresh hash; every public key free.
+  let ext = media::ext_for(found.mime, media::ext_of(f.name));
+  let plan = ();
+  let hash = ();
+  let tries = 0;
+  loop {
+    hash = media::new_hash(f.name);
+    plan = media::format_plan(found, hash, ext, app.media_formats);
+    let free = actions.media_key_free(#{ keys: plan.map(|o| o.key) });
+    if free.taken.len() == 0 { break; }
+    tries += 1;
+    if tries >= 3 { fail("Couldn't find a free address for this file"); }
+  }
+  // 6. Make and publish.
+  let made = actions.media_derive(#{ file_id: id, key: args.key, mime: found.mime, plan: plan });
+  let outputs = made.outputs;
+  let orig = outputs.filter(|o| o.format == "original");
+  if orig.len() == 0 { fail("The file couldn't be published"); }
+  let o = orig[0];
+  let fm = media::formats_of(outputs, hash, ext, f.name, found.mime);
+  // What the old version published (a replace forgets it after the row moves on).
+  let old_keys = [];
+  let old_original = ();
+  if replacing {
+    if f.key != () { old_keys.push(f.key); }
+    for r in table("file_format").where("file_id", id).list() { old_keys.push(r.key); }
+    old_original = f.original_key;
+  }
+  // 7. The row, in one transaction.
+  atomic {
+    files.patch(id, #{
+      state: "ready", pending: (), staged_key: (), error: (), original_key: args.key,
+      hash: media::base_of(o.key), mime: found.mime, ext: ext,
+      width: if o.width != () { o.width } else { found.width },
+      height: if o.height != () { o.height } else { found.height },
+      size: media::kb(o.bytes), size_bytes: o.bytes, key: o.key, url: o.url,
+      formats: if fm == () { () } else { fm.to_json() }
+    });
+    for r in table("file_format").where("file_id", id).list() { table("file_format").delete(r.id); }
+    if fm != () {
+      for name in fm.keys() {
+        let x = fm[name];
+        table("file_format").insert(#{
+          id: `${id}:${name}`, file_id: id, format: name, key: x.hash + ext, url: x.url,
+          width: x.width, height: x.height, size_bytes: x.sizeInBytes, mime: found.mime
+        });
+      }
+    }
+  }
+  if replacing {
+    actions.media_forget(#{ keys: old_keys, original_keys: if old_original == () || old_original == args.key { [] } else { [old_original] } });
+  }
+  #{ state: "ready", id: id, url: o.url, formats: if fm == () { () } else { fm.to_json() } }

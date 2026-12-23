@@ -41,6 +41,14 @@ Both buckets list empty. Nonprod: `EUROPE-WEST2`, uniform bucket-level access, p
 prevention `enforced`, lifecycle Delete `uploads/` at age 1, soft delete 7 days, **no `cors`**.
 Prod: the same soft delete, no `cors` (the user's account can read it too).
 
+## 4. `auth:` from a profile value (2026-12-22, later; reverted)
+
+`datasource/zz_media_probe.yaml` with `auth: ${profile.zz_media_auth}` → the reload failed:
+``schema validation failed: … "auth":"${profile.zz_media_auth}" … is not valid under any of the
+schemas listed in the 'oneOf' keyword``. The schema validates the raw text before any
+substitution, and `ObjectStoreAuth` is an enum of `keys` and `identity`. File removed at once;
+`git status datasource api` is clean.
+
 ## Not done (writes)
 
 `presign_put`, a browser PUT, `move`, `put_file`, `save_to_file` on the bucket: the implementer's

@@ -1,0 +1,33 @@
+# tests/access/folder.yaml (chunk 08): Media Library folders. Every role reads them; authors and
+# translators rename and create their own, editors any, reviewers none. Q7 (an author deletes a
+# folder only when every file inside is theirs) is delete_media's check: scenarios/media.yaml.
+# Records: logos (seed, created by Tester Testing).
+app: admin
+table: folder
+cases:
+  - name: Arthur reads someone else's folder                       # intended: visible
+    as: staff.author
+    record: { name: logos }
+    read: { visible: true }
+  - name: Arthur can't rename someone else's folder                # intended: refused
+    as: staff.author
+    record: { name: logos }
+    patch: { name: logos (test) }
+    expect: refused
+  - name: Arthur creates a folder                                  # intended: allowed
+    as: staff.author
+    insert: { name: access-test-arthur }
+    expect: allowed
+  - name: Rita creates no folder                                   # intended: refused
+    as: staff.reviewer
+    insert: { name: access-test-rita }
+    expect: refused
+  - name: Fran creates a folder                                    # intended: allowed
+    as: staff.translator
+    insert: { name: access-test-fran }
+    expect: allowed
+  - name: Edna renames any folder                                  # intended: allowed
+    as: staff.editor
+    record: { name: logos }
+    patch: { name: logos (test) }
+    expect: allowed

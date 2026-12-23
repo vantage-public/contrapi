@@ -1,0 +1,27 @@
+# tests/access/file_usage.yaml (chunk 08): where a file is used, narrowed like the worklists:
+# an author sees the uses in his own entries only; the others see them all. Read only.
+# Records: the image of article 1 (Arthur's), the SEO meta image of Global (nobody's).
+# No list counts: they change with every file put on an entry.
+app: admin
+table: file_usage
+cases:
+  - name: Arthur sees a use in his own entry                        # intended: visible
+    as: staff.author
+    record: { id: "article:1:image" }
+    read: { visible: true }
+  - name: Arthur doesn't see a use in someone else's entry          # intended: not visible
+    as: staff.author
+    record: { id: "seo:seo:0000000000000003" }
+    read: { visible: false }
+  - name: Edna sees a use in any entry                              # intended: visible
+    as: staff.editor
+    record: { id: "seo:seo:0000000000000003" }
+    read: { visible: true }
+  - name: Rita sees a use in any entry                              # intended: visible
+    as: staff.reviewer
+    record: { id: "seo:seo:0000000000000003" }
+    read: { visible: true }
+  - name: nobody writes a usage row                                 # intended: refused
+    as: staff.editor
+    insert: { file_id: 38, entry_type: article }
+    expect: refused

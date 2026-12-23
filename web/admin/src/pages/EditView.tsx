@@ -22,6 +22,7 @@ import { FieldFor, FormGrid, VALIDATION_TOAST, fieldErrorsOf, refusalText } from
 import { cachedRules, loadRules, useEditShortcuts, useFieldRules, useUnsavedGuard } from "../components/edit/hooks";
 import { ComponentDraft, ROOT, isComponentRule, isZoneRule, type RowModel, type Writer } from "../components/edit/componentDraft";
 import { ComponentArea, ComponentsProvider, useDraftVersion } from "../components/edit/components";
+import { MediaListArea, isMediaListRule } from "../components/media/field";
 import { DynamicZoneField } from "../components/edit/dynamicZone";
 import {
   ChangedElsewhereBanner, ClashNotice, EntryNavigator, EntryPanel, InformationPanel, ShortcutsSheet, UnsavedDialog,
@@ -449,18 +450,20 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
   const publishedAt = (row(t.draftAndPublish ? "published_version_at" : "published_at") as string | null) ?? null;
 
   const renderField = (rule: FieldRule) => {
-    if (fill && (isComponentRule(rule) || isZoneRule(rule))) {
+    if (fill && (isComponentRule(rule) || isZoneRule(rule) || isMediaListRule(rule))) {
       return (
         <PendingCopy from={name(fill.from)} onUndo={undoFill}>
           <ComponentsProvider draft={sourceDraft} readOnly>
             {isComponentRule(rule)
               ? <ComponentArea rule={rule} parentKey={ROOT} parentId={fill.sourceId} />
-              : <DynamicZoneField rule={rule} parentKey={ROOT} parentId={fill.sourceId} />}
+              : isMediaListRule(rule) ? <MediaListArea rule={rule} parentKey={ROOT} parentId={fill.sourceId} />
+                : <DynamicZoneField rule={rule} parentKey={ROOT} parentId={fill.sourceId} />}
           </ComponentsProvider>
         </PendingCopy>
       );
     }
     if (isComponentRule(rule)) return <ComponentArea rule={rule} parentKey={ROOT} parentId={String(model.id)} />;
+    if (isMediaListRule(rule)) return <MediaListArea rule={rule} parentKey={ROOT} parentId={String(model.id)} />;
     if (isZoneRule(rule)) return <DynamicZoneField rule={rule} parentKey={ROOT} parentId={String(model.id)} />;
     const theirs = theirFields.includes(rule.name) && clashes.includes(rule.name);
     const renamedTo = nav?.renamed?.[rule.name];
@@ -806,6 +809,7 @@ const PublishedVersion = observer(({ t, documentId, locale, rules }: {
   if (!pub) return loadState === "complete" ? <p className="text-neutral-600">Not published yet.</p> : <EditSkeleton />;
   const render = (rule: FieldRule) => {
     if (isComponentRule(rule)) return <ComponentArea rule={rule} parentKey={ROOT} parentId={String(pub.id)} />;
+    if (isMediaListRule(rule)) return <MediaListArea rule={rule} parentKey={ROOT} parentId={String(pub.id)} />;
     if (isZoneRule(rule)) return <DynamicZoneField rule={rule} parentKey={ROOT} parentId={String(pub.id)} />;
     return <FieldFor rule={rule} value={pub[rule.name] ?? null} onChange={() => undefined} disabled />;
   };
@@ -944,7 +948,7 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
     setFillOpen(false);
     if (!src || !rules) return;
     const filled: Record<string, unknown> = {};
-    for (const r of rules) if (!isComponentRule(r) && !isZoneRule(r)) filled[r.name] = src[r.name] ?? null;
+    for (const r of rules) if (!isComponentRule(r) && !isZoneRule(r) && !isMediaListRule(r)) filled[r.name] = src[r.name] ?? null;
     setValues(filled);
     // A copied slug stays as copied (it no longer follows the title).
     setUnlinked(Object.fromEntries(rules.filter((r) => r.kind === "uid").map((r) => [r.name, true])));
@@ -1002,16 +1006,19 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
     if (errors[name]) setErrors((e) => { const { [name]: _, ...rest } = e; return rest; });
   };
 
-  const renderField = (rule: FieldRule) => fill && (isComponentRule(rule) || isZoneRule(rule)) ? (
+  const renderField = (rule: FieldRule) => fill && (isComponentRule(rule) || isZoneRule(rule) || isMediaListRule(rule)) ? (
     <PendingCopy from={name(fill.from)} onUndo={undoFill}>
       <ComponentsProvider draft={sourceDraft} readOnly>
         {isComponentRule(rule)
           ? <ComponentArea rule={rule} parentKey={ROOT} parentId={fill.sourceId} />
-          : <DynamicZoneField rule={rule} parentKey={ROOT} parentId={fill.sourceId} />}
+          : isMediaListRule(rule) ? <MediaListArea rule={rule} parentKey={ROOT} parentId={fill.sourceId} />
+            : <DynamicZoneField rule={rule} parentKey={ROOT} parentId={fill.sourceId} />}
       </ComponentsProvider>
     </PendingCopy>
   ) : isComponentRule(rule) ? (
     <ComponentArea rule={rule} parentKey={ROOT} parentId={null} />
+  ) : isMediaListRule(rule) ? (
+    <MediaListArea rule={rule} parentKey={ROOT} parentId={null} />
   ) : isZoneRule(rule) ? (
     <DynamicZoneField rule={rule} parentKey={ROOT} parentId={null} />
   ) : (

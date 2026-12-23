@@ -11,6 +11,9 @@ columns:
   description: { type: string, flags: [searchable] }
   slug: { type: string, flags: [searchable] }
   content: { type: string }
+  # Chunk 08: the media field: a file of the Media Library (its address is the file row's `url`).
+  image_id: { type: int, label: Image, references: { table: file, kind: has_one, name: image } }
+  image.url: { type: string, label: Image address }
   published_at: { type: timestamp, label: Published }
   # True only inside publish_entries' transaction (notes/publish.md); never shown or written by clients.
   publishing: { type: bool, label: Being published, default: false }
@@ -109,7 +112,7 @@ invariants:
       - { type: action, name: release_publish, when: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("reviewer") || session.roles.contains("translator")' }
 # The status reads the tree tables: their changes re-read open lists and records (status.md).
 postgres:
-  listen: [article, seo, block, related_articles_block, cta_block, button, entry_review, review_stage, review_workflow_type]
+  listen: [article, file, seo, block, related_articles_block, cta_block, button, entry_review, review_stage, review_workflow_type]
 # Every writer (web saves, actions, the desktop, scripts): ids, stamps and the field rules,
 # in lib/content.rhai (agents/chunks/02-edit-view/notes/save-and-create.md, validation.md).
 hook:
@@ -118,5 +121,5 @@ hook:
     content::normalise("article", record, stored, op, session, now())
   validate: |
     import "content" as content;
-    let refusal = content::validate("article", #{ article: table("article"), locale: table("locale") }, record, stored, op, session);
+    let refusal = content::validate("article", #{ article: table("article"), locale: table("locale"), file: table("file") }, record, stored, op, session);
     if refusal != () { throw refusal; }

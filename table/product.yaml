@@ -89,6 +89,8 @@ references:
   translations: { table: product, kind: has_many, keys: { document_id: document_id } }
   # The draft and published row of this entry in this locale (a localized type always has one).
   locale_versions: { table: product, kind: has_many, keys: { document_id: document_id, locale: locale } }
+  # Chunk 08: product.images, in order (a component place, lib/content.rhai all_places).
+  images: { table: product_image, kind: has_many, foreign_key: product_id }
   # Component fields (chunk 04): the component rows whose parent column is this row's id.
   perks: { table: perk, kind: has_many, foreign_key: product_id }
   # Dynamic zone (chunk 05): its blocks, ordered by `position` (the block table, storage.md).
@@ -110,7 +112,7 @@ invariants:
       - { type: action, name: release_publish, when: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("reviewer") || session.roles.contains("translator")' }
 # The status reads the tree tables: their changes re-read open lists and records (status.md).
 postgres:
-  listen: [product, perk, block, related_products_block, cta_block, button, entry_review, review_stage, review_workflow_type]
+  listen: [product, perk, product_image, block, related_products_block, cta_block, button, entry_review, review_stage, review_workflow_type]
 # Every writer (web saves, actions, the desktop, scripts): ids, stamps and the field rules,
 # in lib/content.rhai (agents/chunks/02-edit-view/notes/save-and-create.md, validation.md).
 hook:

@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One image size of a file (thumbnail, small, medium, large): its public key and address. Written
+# by confirm_upload (and the seed); lets delete and replace find every public object of a file.
+# `formats` on the file row stays what pages and the API read.
+# Spec: agents/chunks/08-media-library/notes/storage.md
+datasource: contrapi
+title: File format
+columns:
+  id: { type: string, flags: [id] }
+  file_id: { type: int, label: File, references: { table: file, kind: has_one, name: file } }
+  format: { type: string, enum: [thumbnail, small, medium, large], flags: [title], label: Format }
+  key: { type: string, label: Key }
+  url: { type: string, label: Address }
+  width: { type: int, label: Width }
+  height: { type: int, label: Height }
+  size_bytes: { type: bytes, label: Size }
+  mime: { type: string, label: Type }

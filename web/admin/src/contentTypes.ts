@@ -45,20 +45,20 @@ const f = (name: string, size = 6): LayoutCell => ({ name, size });
 /** Edit layouts per type (agents/chunks/02-edit-view/notes/edit-form.md). */
 const EDIT: Record<string, LayoutCell[][]> = {
   article: [[f("title"), f("slug")], [f("description"), rel("categories", "Categories")], [f("content", 12)],
-    [media("image", "Image")], [zone], [comp("seo", "SEO")]],
+    [f("image_id")], [zone], [comp("seo", "SEO")]],
   blog_page: [[f("heading"), f("sub_heading")], [zone], [comp("seo", "SEO")]],
   category: [[f("name"), rel("product", "Product")], [rel("articles", "Articles")]],
   faq: [[f("question"), f("answer")]],
   global: [[comp("navbar", "Navbar")], [comp("footer", "Footer")], [comp("seo", "SEO")],
     [f("admin_title"), f("add_to_cart")], [f("your_cart"), f("buy_now")]],
-  logo: [[media("image", "Image"), f("company")]],
+  logo: [[f("image_id"), f("company")]],
   page: [[f("slug")], [zone], [comp("seo", "SEO")]],
   plan: [[f("name"), f("price", 4)], [comp("perks", "Perks")], [rel("product", "Product"), f("sub_text")],
     [f("featured", 4)], [comp("cta", "CTA")], [comp("additional_perks", "Additional perks")]],
   product_page: [[f("heading"), f("sub_heading")], [zone], [f("featured_heading"), f("featured_sub_heading")],
     [f("popular_heading"), f("popular_sub_heading")], [comp("seo", "SEO")]],
   product: [[f("name"), f("slug")], [f("description"), f("price", 4)], [comp("perks", "Perks")],
-    [rel("plans", "Plans"), f("featured", 4)], [media("images", "Images"), rel("categories", "Categories")], [zone]],
+    [rel("plans", "Plans"), f("featured", 4)], [media("images", "Images", 12)], [rel("categories", "Categories")], [zone]],
   redirection: [[f("source"), f("destination")]],
   testimonial: [[f("text")], [comp("user", "User")]],
 };

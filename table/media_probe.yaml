@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# What a file is, from its bytes: where("input", <path from save_to_file>) answers one row.
+# Spec: agents/chunks/08-media-library/notes/upload-and-formats.md ("The tool")
+datasource: media_tool
+title: Media probe
+columns:
+  - { name: input, type: string, flags: [id] }
+  - { name: kind, type: string, flags: [title] }
+  - { name: mime, type: string }
+  - { name: width, type: int }
+  - { name: height, type: int }
+  - { name: frames, type: int }
+  - { name: valid, type: bool }
+cmd:
+  rhai: |
+    let input = ();
+    for c in conditions { if c.field == "input" { input = c.value; } }
+    if input == () { return []; }
+    let out = run(["probe", input]);
+    if out.exit_code != 0 { throw `media-tool probe failed: ${out.stdout}${out.stderr}`; }
+    let r = parse_json(out.stdout);
+    r.input = input;
+    [r]

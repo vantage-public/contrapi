@@ -7,6 +7,7 @@ import { ComponentDraft, ROOT, isComponentRule, listKey, type ComponentRule, typ
 import { FieldFor } from "./form";
 import { FieldPlaceholder, type FieldRule } from "./fields";
 import { useFieldRules } from "./hooks";
+import { MediaListArea, isMediaListRule } from "../media/field";
 
 /*
  * Component fields in the edit form (agents/chunks/04-components/notes/web-form.md):
@@ -43,8 +44,8 @@ export const useDraftVersion = (draft: ComponentDraft) => useSyncExternalStore(d
 const WAITING: Record<string, { name: string; label: string; kind: "relation" | "media"; after: string | null }[]> = {
   navbar: [{ name: "logo", label: "Logo", kind: "relation", after: "left_navbar_items" }],
   footer: [{ name: "logo", label: "Logo", kind: "relation", after: null }],
-  seo: [{ name: "meta_image", label: "Meta image", kind: "media", after: "meta_description" }],
-  person: [{ name: "image", label: "Image", kind: "media", after: "job" }],
+  // Chunk 08: media fields are real fields now (seo.meta_image_id, person.image_id,
+  // social_icon_link.image_id), described by the server like any other.
   // Inside dynamic-zone blocks (chunk 05): relations wait for 03, media for 08.
   brands_block: [{ name: "logos", label: "Logos", kind: "relation", after: "sub_heading" }],
   social_media_card: [{ name: "logos", label: "Logos", kind: "relation", after: "span" }],
@@ -53,7 +54,6 @@ const WAITING: Record<string, { name: string; label: string; kind: "relation" | 
   related_articles_block: [{ name: "articles", label: "Articles", kind: "relation", after: "sub_heading" }],
   related_products_block: [{ name: "products", label: "Products", kind: "relation", after: "sub_heading" }],
   testimonials_block: [{ name: "testimonials", label: "Testimonials", kind: "relation", after: "sub_heading" }],
-  social_icon_link: [{ name: "image", label: "Image", kind: "media", after: null }],
 };
 
 const span = (n: number) => ({ "--span": `span ${n} / span ${n}` }) as CSSProperties;
@@ -82,7 +82,7 @@ export function ComponentArea({ rule, parentKey, parentId }: { rule: ComponentRu
 }
 
 /** Reads one list from the API (live, sorted by position) into the draft. Renders nothing. */
-const LiveRows = observer(({ rule, parentKey, parentId }: { rule: ComponentRule; parentKey: string; parentId: string }) => {
+export const LiveRows = observer(({ rule, parentKey, parentId }: { rule: ComponentRule; parentKey: string; parentId: string }) => {
   const db = useDb();
   const { draft } = useCtx();
   const id = parentKey === ROOT ? Number(parentId) : parentId;
@@ -365,6 +365,13 @@ export const ComponentFields = observer(({ table, rowKey }: { table: string; row
             return (
               <div key={r.name} className="col-span-12 min-w-0">
                 <ComponentArea rule={r} parentKey={rowKey} parentId={savedId} />
+              </div>
+            );
+          }
+          if (isMediaListRule(r)) {
+            return (
+              <div key={r.name} className="col-span-12 min-w-0">
+                <MediaListArea rule={r} parentKey={rowKey} parentId={savedId} />
               </div>
             );
           }

@@ -12,9 +12,9 @@ entities:
   - name: articles
     observe: article
     deny: { actions: [insert, delete] }
-    writable: [title, description, slug, content]
+    writable: [title, description, slug, content, image_id]
     params:
-      columns: [title, description, slug, content, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      columns: [title, description, slug, content, image_id, image.url, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
       filter: [title, description, slug, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
       default_sort: title
       row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
@@ -39,9 +39,9 @@ entities:
   - name: logos
     observe: logo
     deny: { actions: [insert, delete] }
-    writable: [company]
+    writable: [company, image_id]
     params:
-      columns: [company, document_id, locale, published_at, created_at, updated_at, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      columns: [company, image_id, image.url, document_id, locale, published_at, created_at, updated_at, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
       filter: [company, document_id, locale, created_at, updated_at, is_list_row, search_text, review_stage_id, assignee_id]
       default_sort: company
       row_actions: [save_entry, clone_entry, delete_entries]
@@ -125,9 +125,9 @@ entities:
   # the parents' has_many. Spec: agents/chunks/04-components/notes/storage.md, "API".
   - name: seos
     observe: seo
-    writable: [meta_title, meta_description, keywords, meta_robots, structured_data, meta_viewport, canonical_url, article_id, blog_page_id, global_id, page_id, product_page_id, position]
+    writable: [meta_title, meta_description, keywords, meta_robots, structured_data, meta_viewport, canonical_url, meta_image_id, article_id, blog_page_id, global_id, page_id, product_page_id, position]
     params:
-      columns: [meta_title, meta_description, keywords, meta_robots, structured_data, meta_viewport, canonical_url, article_id, blog_page_id, global_id, page_id, product_page_id, position, updated_at]
+      columns: [meta_title, meta_description, keywords, meta_robots, structured_data, meta_viewport, canonical_url, meta_image_id, article_id, blog_page_id, global_id, page_id, product_page_id, position, updated_at]
       filter: [article_id, blog_page_id, global_id, page_id, product_page_id]
       default_sort: position
   - name: navbars
@@ -165,11 +165,19 @@ entities:
       columns: [text, plan_perks_id, plan_additional_perks_id, product_id, position, updated_at]
       filter: [plan_perks_id, plan_additional_perks_id, product_id]
       default_sort: position
+  # Chunk 08: product.images, one row per file in order (a component place like perks).
+  - name: product_images
+    observe: product_image
+    writable: [file_id, product_id, position]
+    params:
+      columns: [file_id, product_id, position, updated_at, file.name, file.url]
+      filter: [product_id, file_id]
+      default_sort: position
   - name: people
     observe: person
-    writable: [firstname, lastname, job, testimonial_id, section_id, position]
+    writable: [firstname, lastname, job, image_id, testimonial_id, section_id, position]
     params:
-      columns: [firstname, lastname, job, testimonial_id, section_id, position, updated_at]
+      columns: [firstname, lastname, job, image_id, testimonial_id, section_id, position, updated_at]
       filter: [testimonial_id, section_id]
       default_sort: position
   # Dynamic zones (chunk 05): a zone is its owner's `blocks` (one owner column per zone type),
@@ -328,9 +336,9 @@ entities:
       default_sort: position
   - name: social_icon_links
     observe: social_icon_link
-    writable: [form_section_block_id, position]
+    writable: [image_id, form_section_block_id, position]
     params:
-      columns: [form_section_block_id, position, updated_at]
+      columns: [image_id, form_section_block_id, position, updated_at]
       filter: [form_section_block_id]
       default_sort: position
   - name: form_inputs
@@ -480,13 +488,43 @@ entities:
 # set_release_action_type (entries, per language), release_publish (the run), release_from_skipped;
 # check_release and release_readiness (readiness, read-time) and release_rights (which buttons).
 # Every one checks the caller's rights in its body (rights.md).
+  # Chunk 08: the Media Library. Files and folders are read here and their details written
+  # (`writable:`); uploads, deletes, moves and new folders go through the actions below. The
+  # addresses are plain data (`url`, `formats`): no media route, no bucket entity
+  # (agents/chunks/08-media-library/notes/storage.md). `folder_key` / `parent_key` are 0 for
+  # Home (a client's `where` can't match NULL).
+  - name: files
+    observe: file
+    deny: { actions: [insert, delete] }
+    writable: [name, alternative_text, caption, folder_id]
+    params:
+      columns: [name, alternative_text, caption, width, height, formats, hash, ext, mime, size, size_bytes, url, state, error, folder_id, folder_key, folder.name, document_id, created_at, updated_at, created_by_id, created_by.name, kind, use_count, is_used]
+      filter: [folder_id, folder_key, kind, is_used, state, search_text, created_by_id, created_at, updated_at, name, mime]
+      default_sort: -created_at
+  - name: folders
+    observe: folder
+    deny: { actions: [insert, delete] }
+    writable: [name]
+    params:
+      columns: [name, parent_id, parent_key, path, path_id, child_count, file_count, created_by_id, created_at, updated_at]
+      filter: [parent_id, parent_key, name]
+      default_sort: name
+  - name: file_usages
+    observe: file_usage
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [file_id, entry_type, entry_id, entry_document_id, locale, entry_status, entry_title, field]
+      filter: [file_id]
+      default_sort: entry_title
+
 actions: [sign_in, sign_out, me, record_actions, delete_entries, check_delete, create_entry, clone_entry, generate_uid, check_uid, describe_fields,
           publish_entries, unpublish_entries, discard_draft, check_publish,
           create_translation, save_filled_translation, mark_translated, translation_diff,
           move_stage, assign_entry, review_options, assignee_options,
           snapshot_version, restore_version, version_preview,
           save_release, delete_release, add_to_release, remove_from_release, set_release_action_type,
-          release_publish, check_release, release_readiness, release_rights, release_from_skipped]
+          release_publish, check_release, release_readiness, release_rights, release_from_skipped,
+          start_upload, confirm_upload, delete_media, move_media, create_folder, media_settings]
 
 auth:
   local: session

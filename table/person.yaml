@@ -12,6 +12,8 @@ columns:
   firstname: { type: string, flags: [title, searchable], label: First name }
   lastname: { type: string, flags: [searchable], label: Last name }
   job: { type: string, flags: [searchable], label: Job }
+  # Chunk 08: the media field: a file of the Media Library (its address is the file row's `url`).
+  image_id: { type: int, label: Image, references: { table: file, kind: has_one, name: image } }
   updated_at: { type: timestamp, label: Updated }
   # The entry row this belongs to, stamped on insert and never changed (chunk 06 status.md).
   entry_type: { type: string, label: Entry type }

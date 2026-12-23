@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view: every product.images row (chunk 08), whichever product it belongs to. The file
+# is a dropdown in Details; the hooks refuse a file that isn't ready, isn't an accepted kind or is
+# already in that product's list.
+title: Product images
+body:
+  - kind: binder
+    name: product_images
+    observe: product_image
+    params:
+      search: true
+      columns: [file.name, product_id, position, file.url, updated_at]
+      default_sort: { column: product_id, direction: asc }

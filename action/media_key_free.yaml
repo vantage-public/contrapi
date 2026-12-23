@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# A test seam of the Media Library (chunk 08): one outside step (a bucket or the image tool),
+# small enough that the scenarios stub it while start_upload / confirm_upload run for real.
+# Not served by any API: only the media actions call it.
+# Spec: agents/chunks/08-media-library/notes/upload-and-formats.md ("Test seams")
+# Which of the planned public keys exist already (a key is never overwritten: an address always
+# names the same bytes, so the year-long cache is safe).
+kind: script
+label: Check public keys
+allow: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("author") || session.roles.contains("translator")'
+params:
+  keys: { type: array }
+body: |
+  let pub = table("public_file");
+  let taken = [];
+  for k in args.keys { if pub.action("head", #{ key: k }) != () { taken.push(k); } }
+  #{ taken: taken }

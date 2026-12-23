@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+type: object-store
+description: >-
+  The public images bucket: the cleaned copy of every file and its image sizes, readable by
+  anyone at its address. Pages and the API never read it; they show the address stored in the
+  file row.
+url: ${profile.image_bucket}
+auth: identity
+tables:
+  public_file:
+    prefix: media/
+    public_url: ${profile.image_url}/media
+    cache_control: "public, max-age=31536000, immutable"

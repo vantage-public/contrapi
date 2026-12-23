@@ -200,6 +200,26 @@ within the script's operation budget, readiness skips re-parsing rich-text and J
 them again (a release with 41 entries checks in 0.46 s on the seed). `component_tree` now groups
 the place catalogue once per walk instead of once per node, which also speeds up 06's publish.
 
+## Chunk 08: Media Library (library page, media picker)
+
+Measured 2026-12-23, local profile, the 43 LaunchPad files imported into the test buckets plus
+two uploads, Chromium at 1440 px, signed in as Edna (editor), query log on; each screen opened
+fresh, then left 12 s. Counts are queries on `contrapi`. No screen reads a bucket: every picture
+is the row's stored public address (`url`, `formats`), fetched by the browser from the public
+bucket.
+
+| screen | queries on open | slowest query | settled | changed |
+|---|---|---|---|---|
+| Media Library, Home (`/media`, 9 files, 3 folders) | the shell (`locale`, stages, workflow types) + 1 `file` window (60, newest first; `kind`, `use_count` and `is_used` are subqueries over the view `file_usage_flat` in it) + 2 `folder` windows (every folder for the tree, and the folders in Home) + the `media_settings` run (no read) | 14.7 ms (the `file` window) | 244 ms to the first picture | — |
+| Media picker (logo Image: images only) | 1 `file` window (`kind = 'image'` in SQL) + the 2 `folder` windows, shared with an open library | 14.4 ms | 130 ms | the picker hid the folders while its type filter was preset; it shows them now (no extra query) |
+| File details panel | 1 `file` record + 1 `file_usages` window (where it is used) + the folder windows already open | under 15 ms | — | — |
+| Idle, library open (60 s) | 0 on `contrapi`; only the session re-checks on `people` | — | — | none |
+
+Uploads are measured in time, not queries: a 1600×900 JPEG (60 KB) took about 2 s from Browse to
+"Uploaded" (start_upload, the PUT to the private bucket, then confirm_upload: one download of the
+original, five ImageMagick runs and five `put_file`s to the public bucket). confirm writes every
+size beside the one downloaded original (one `save_to_file`), not one download per size.
+
 ## What is left, and why
 
 - **Each save re-reads every open collection of the table twice**: once after the API's own

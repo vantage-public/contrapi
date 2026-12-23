@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# A test seam of the Media Library (chunk 08): one outside step (a bucket or the image tool),
+# small enough that the scenarios stub it while start_upload / confirm_upload run for real.
+# Not served by any API: only the media actions call it.
+# Spec: agents/chunks/08-media-library/notes/upload-and-formats.md ("Test seams")
+# Deletes objects no row names any more: public copies (`keys`), kept originals and staged
+# uploads. Runs after the row write, so a failure leaves extra objects, never a row pointing at a
+# missing one (file-stores.md). Missing objects are skipped.
+kind: script
+label: Delete stored files
+allow: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("author") || session.roles.contains("translator")'
+params:
+  keys: { type: array, required: false }
+  original_keys: { type: array, required: false }
+  staged_keys: { type: array, required: false }
+body: |
+  let n = 0;
+  let pub = table("public_file");
+  for k in (if args.keys == () { [] } else { args.keys }) {
+    if k != () && pub.action("head", #{ key: k }) != () { pub.delete(k); n += 1; }
+  }
+  let orig = table("media_original");
+  for k in (if args.original_keys == () { [] } else { args.original_keys }) {
+    if k != () && orig.action("head", #{ key: k }) != () { orig.delete(k); n += 1; }
+  }
+  let staged = table("media_staged");
+  for k in (if args.staged_keys == () { [] } else { args.staged_keys }) {
+    if k != () && staged.action("head", #{ key: k }) != () { staged.delete(k); n += 1; }
+  }
+  #{ ok: true, deleted: n }
