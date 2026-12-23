@@ -45,6 +45,7 @@ jobs:
               - 'lib/**'
               - 'datasource/**'
               - 'tests/**'
+              - 'scripts/**'
               - 'application.yaml'
               - 'Dockerfile'
               - '.dockerignore'

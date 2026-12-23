@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+  <style>rect { background-image: image-set("http://127.0.0.1:8765/css-image-set-style" 1x) }</style>
+  <rect width="40" height="40" style="fill: image-set('http://127.0.0.1:8765/css-image-set-attr' 1x)"/>
+  <rect width="40" height="40" fill="image-set('http://127.0.0.1:8765/css-image-set-fill' 1x)"/>
+  <circle cx="20" cy="20" r="5" fill="rgb(10, 20, 30)" transform="translate(1 2) rotate(3)"/>
+</svg>

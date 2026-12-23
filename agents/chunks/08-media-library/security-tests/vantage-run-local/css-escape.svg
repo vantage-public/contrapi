@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+  <style>rect { fill: \75 rl(http://127.0.0.1:8765/css-escape-style) }</style>
+  <rect width="40" height="40" fill="\75 rl(http://127.0.0.1:8765/css-escape-fill)"/>
+  <rect width="40" height="40" fill="&#x75;rl(http://127.0.0.1:8765/css-entity-fill)"/>
+  <rect width="40" height="40" clip-path="URL( '#x' )"/>
+</svg>

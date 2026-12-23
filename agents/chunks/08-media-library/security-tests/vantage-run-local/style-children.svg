@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+  <style>.a { fill: red }<g><rect/></g>@import url(http://127.0.0.1:8765/style-child-import);</style>
+  <style><![CDATA[ @font-face { src: url(http://127.0.0.1:8765/style-cdata-font) } ]]></style>
+  <rect class="a" width="40" height="40"/>
+</svg>
