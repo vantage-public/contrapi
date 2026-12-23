@@ -193,7 +193,7 @@ jobs:
         run: docker build -t contrapi:ci .
 
       # The image tool's queue, with the hosted server's memory: three 48 MP photos made at once
-      # all finish (unqueued, two are killed), oldest ticket first, a killed holder lets go.
+      # all finish, one at a time and oldest ticket first, and a killed holder lets go.
       - name: Image tool, one at a time in 512 MB
         run: |
           docker run --rm --memory 512m --memory-swap 512m --network none --entrypoint sh \

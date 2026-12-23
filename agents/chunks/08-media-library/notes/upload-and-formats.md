@@ -217,7 +217,14 @@ headers).
 
 Three 48 MP photos uploaded at once ran the hosted server (512 MB) out of memory: re-encoding a
 48 MP JPEG at full size takes most of it, and the three confirms ran ImageMagick side by side.
-The memory limit stays; the tool queues instead.
+The memory limit stays; the tool queues instead, and keeps less of an image in memory.
+
+- `scripts/imagemagick/policy.xml` keeps the pixel cache in memory up to 128 MiB (16 MP) and puts
+  a bigger image's in a disk file. A 48 MP original took ~276 MiB of memory with the old limits
+  (256 MiB memory, 512 MiB map) and takes a few MiB now, no slower (2.3 s against 2.9 s on an
+  M-series Mac). The disk file needs temp space: ~370 MiB for 48 MP, removed when the command
+  ends (one at a time, so one file at once; the policy caps it at 1 GiB). Alone, one 48 MP photo was already near the edge on amd64 once the server's own
+  memory is counted.
 
 - `scripts/media-tool` runs every `probe` and `render` through `scripts/media-queue.py`: one
   command at a time per server (the queue is a folder in the temp directory, so per container),
@@ -234,8 +241,9 @@ The memory limit stays; the tool queues instead.
   takes about 10 s on an M-series Mac, so the third of three waits about 20 s; small images take
   well under a second.
 - Test: `tests/media-queue.sh`, run inside the image with `--memory 512m` by the `stack` check:
-  three 48 MP JPEG originals at once all finish (with `MEDIA_TOOL_TURN=1`, which skips the queue,
-  two of three are killed), smallest ticket first, and a killed holder lets the next one run.
+  three 48 MP JPEG originals at once all finish, smallest ticket first and never two at once, and
+  a killed holder lets the next one run. With the old policy and no queue (`MEDIA_TOOL_TURN=1`
+  skips it), two of the three were killed.
 
 ### Test seams (binding names)
 

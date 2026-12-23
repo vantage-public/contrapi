@@ -4,7 +4,8 @@
 #   docker run --rm --memory 512m --memory-swap 512m --entrypoint sh \
 #     -v "$PWD/tests/media-queue.sh:/t.sh:ro" contrapi:ci /t.sh
 # 1. Three 48 MP originals (re-encoded at full size, the step that needs the most memory) made at
-#    once all finish; unqueued (MEDIA_TOOL_TURN=1), two of the three are killed for memory.
+#    once all finish. Before the queue and the smaller pixel cache in policy.xml, two of the three
+#    were killed for memory.
 # 2. Waiting commands run one at a time, smallest ticket first, whatever order they arrived in.
 # 3. A holder killed mid-run doesn't keep the queue stuck.
 set -eu
