@@ -1565,8 +1565,12 @@ CREATE OR REPLACE VIEW file_usage_flat AS
          CASE WHEN e.published_at IS NULL THEN 'draft' ELSE 'published' END, e.title, 'Content › image block', e.created_by_id
     FROM article e
     CROSS JOIN LATERAL (
-      SELECT (x.v #>> '{}')::integer AS file_id, row_number() OVER () AS n
+      -- Only a plain whole number becomes an id (anything else, "abc" or 99999999999, is skipped,
+      -- never cast): the CASE guards the cast whatever order Postgres evaluates the filter in.
+      SELECT CASE WHEN (x.v #>> '{}') ~ '^[0-9]{1,9}$' THEN (x.v #>> '{}')::integer END AS file_id,
+             row_number() OVER () AS n
       FROM jsonb_path_query(CASE WHEN e.content LIKE '[%' THEN e.content::jsonb ELSE '[]'::jsonb END,
                             '$[*] ? (@.type == "image").image.id') AS x(v)
       WHERE jsonb_typeof(x.v) = 'number'
-    ) b;
+    ) b
+    WHERE b.file_id IS NOT NULL;

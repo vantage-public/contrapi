@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet href="https://example.com/evil.css" type="text/css"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="120" height="80" onload="alert(document.domain)">
+  <!-- a comment -->
+  <script>alert('xss')</script>
+  <script xlink:href="https://example.com/x.js"/>
+  <style>@import url(https://example.com/a.css); rect { fill: url(https://example.com/p.svg#x) }</style>
+  <style>.ok { fill: url(#grad) }</style>
+  <defs><linearGradient id="grad"><stop offset="0" stop-color="red"/></linearGradient></defs>
+  <rect class="ok" width="120" height="80" onclick="alert(1)" style="fill:url(#grad)"/>
+  <circle cx="10" cy="10" r="5" style="background:url('https://example.com/track.png')"/>
+  <image href="https://example.com/x" width="10" height="10"/>
+  <image xlink:href="file:///etc/passwd" width="10" height="10"/>
+  <image href="data:image/svg+xml;base64,PHN2Zy8+" width="10" height="10"/>
+  <image href="data:image/png;base64,iVBORw0KGgo=" width="10" height="10"/>
+  <use href="#grad"/>
+  <use href="https://example.com/sprite.svg#icon"/>
+  <a href="javascript:alert(1)"><text x="5" y="20">click</text></a>
+  <a xlink:href="jav&#x09;ascript:alert(2)"><text x="5" y="40">tab trick</text></a>
+  <foreignObject width="100" height="100"><iframe xmlns="http://www.w3.org/1999/xhtml" src="https://example.com"/></foreignObject>
+  <html:script xmlns:html="http://www.w3.org/1999/xhtml">alert(3)</html:script>
+  <iframe src="https://example.com"/>
+  <object data="https://example.com"/>
+  <embed src="https://example.com"/>
+  <set attributeName="href" to="javascript:alert(4)"/>
+  <animate attributeName="href" values="javascript:alert(5)"/>
+  <g filter="url(https://example.com/f.svg#f)" xml:base="https://example.com/"><path d="M0 0L10 10"/></g>
+  <![CDATA[ <script>alert(6)</script> ]]>
+</svg>

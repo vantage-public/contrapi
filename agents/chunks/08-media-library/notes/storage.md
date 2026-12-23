@@ -140,5 +140,9 @@ find every public object without parsing `formats`; `formats` stays the REST/web
 - Strapi's formats can be bigger than the original (`large_rocket-4.png` 2.1 MB vs 0.56 MB):
   ours skips such a size (Q3 answered).
 - Serving the uploader's bytes as they came (SVG scripts, EXIF positions): only the cleaned copy
-  is public; the upload stays private.
+  is public (rasters re-encoded; SVGs cleaned by `scripts/media-svg.py`, never ImageMagick; the
+  bucket being public, this is the protection on its own address: upload-and-formats.md
+  "Untrusted files"); the upload stays private.
+- Images handed to ImageMagick by guess: ours names the coder from the magic bytes, allows six
+  raster types only, and runs under a restrictive `policy.xml`.
 - A replaced file keeping its address (stale caches): ours changes address.

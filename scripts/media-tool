@@ -6,9 +6,16 @@
 #   media-tool render <input> <output> <spec> [<fit_w> <fit_h>] -> {width, height, bytes}
 #
 # <spec>: original (auto-orient, strip metadata, quality 80 or the upload's own when lower: the
-# upload's bytes are never published as they came), copy (bytes unchanged), or a size name with its
-# fit box (thumbnail 245 156, small 500 500, ...): oriented, stripped, resized to fit inside,
-# never enlarged; animated GIF and WebP keep every frame.
+# upload's bytes are never published as they came), svg (the cleaned SVG, scripts/media-svg.py),
+# copy (bytes unchanged; never for an image), or a size name with its fit box (thumbnail 245 156,
+# small 500 500, ...): oriented, stripped, resized to fit inside, never enlarged; animated GIF and
+# WebP keep every frame.
+#
+# Untrusted bytes: the type comes from the magic bytes (file(1)) first. Only the raster types of
+# fmt_of reach ImageMagick, always with the coder named (`PNG:<path>`), so ImageMagick never
+# guesses a format from the content; it runs under scripts/imagemagick/policy.xml (no URL, SVG,
+# MVG, MSL, PostScript, PDF, TEXT/LABEL coders, no delegates, no `@file` reads, resource caps).
+# SVG never reaches ImageMagick: media-svg.py reads its size and cleans it.
 # Only paths inside a run's temp folder are accepted (`/vantage-run-` in the path, no `..`), and
 # no value from the caller becomes an option: the arguments are fixed per spec.
 # Spec: agents/chunks/08-media-library/notes/upload-and-formats.md ("The tool")
@@ -16,6 +23,10 @@ set -eu
 # A desktop app started from the Dock has a short PATH; Homebrew's ImageMagick lives here.
 PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 export PATH
+HERE="$(cd "$(dirname "$0")" && pwd)"
+# Our policy first (the server image also installs it as the system policy).
+MAGICK_CONFIGURE_PATH="$HERE/imagemagick"
+export MAGICK_CONFIGURE_PATH
 
 die() { printf '{"error":"%s"}\n' "$1"; exit 1; }
 
@@ -34,7 +45,8 @@ else
   CONVERT="convert"; IDENTIFY="identify"
 fi
 
-# The ImageMagick format name for a type (the output is written as what the input is).
+# The ImageMagick coder for a type found from the bytes: the allow-list of what ImageMagick may
+# read. Anything else (SVG, PostScript, PDF, MVG, PSD, PPM, ...) gets "" and never reaches it.
 fmt_of() {
   case "$1" in
     image/jpeg) echo JPEG ;; image/png) echo PNG ;; image/webp) echo WEBP ;; image/gif) echo GIF ;;
@@ -42,25 +54,52 @@ fmt_of() {
   esac
 }
 
+# The type from the magic bytes, normalised.
+mime_of() {
+  m="$(file --mime-type -b -- "$1" 2>/dev/null || echo application/octet-stream)"
+  case "$m" in image/x-tiff) m=image/tiff ;; esac
+  # file(1) reads some SVGs as XML or text: an <svg> element in the first 4 KB makes it one, and
+  # media-svg.py then decides whether it really is.
+  case "$m" in
+    image/svg+xml) ;;
+    text/*|application/xml)
+      if head -c 4096 -- "$1" | grep -qi '<svg'; then m=image/svg+xml; fi ;;
+  esac
+  echo "$m"
+}
+
+svg() { python3 -I -S "$HERE/media-svg.py" "$@"; }
+
+# A JSON number or null.
+num() { case "$1" in ''|null|None|*[!0-9]*) echo null ;; *) echo "$1" ;; esac; }
+
 bytes_of() { wc -c < "$1" | tr -d ' '; }
 
 cmd="${1:-}"
 case "$cmd" in
   probe)
     in="${2:-}"; check_path "$in"; [ -f "$in" ] || die "no such file"
-    mime="$(file --mime-type -b -- "$in" 2>/dev/null || echo application/octet-stream)"
-    case "$mime" in image/x-tiff) mime=image/tiff ;; image/heif|image/heic) ;; esac
+    mime="$(mime_of "$in")"
+    fmt="$(fmt_of "$mime")"
     kind=file
     case "$mime" in image/*) kind=image ;; video/*) kind=video ;; audio/*) kind=audio ;; esac
-    # file(1) reads some SVGs as text: look for the element.
-    if [ "$kind" = file ] && head -c 4096 -- "$in" | grep -qi '<svg'; then mime=image/svg+xml; kind=image; fi
-    if [ "$kind" = image ]; then
+    if [ "$mime" = image/svg+xml ]; then
+      # {"valid": true|false, "width", "height"}; a refused SVG (DOCTYPE, unreadable) is invalid.
+      r="$(svg probe "$in")" || die "svg probe failed"
+      valid="$(printf '%s' "$r" | grep -q '"valid": true' && echo true || echo false)"
+      w="$(num "$(printf '%s' "$r" | sed -n 's/.*"width": \([0-9]*\).*/\1/p')")"
+      h="$(num "$(printf '%s' "$r" | sed -n 's/.*"height": \([0-9]*\).*/\1/p')")"
+      printf '{"kind":"image","mime":"image/svg+xml","width":%s,"height":%s,"frames":1,"valid":%s}\n' "$w" "$h" "$valid"
+    elif [ "$kind" = image ] && [ -z "$fmt" ]; then
+      # An image type off the allow-list: not read at all; confirm refuses it.
+      printf '{"kind":"image","mime":"%s","width":null,"height":null,"frames":0,"valid":false}\n' "$mime"
+    elif [ "$kind" = image ]; then
       # One line per frame: "<width> <height>". An unreadable image answers valid=false.
-      if dims="$($IDENTIFY -format '%w %h\n' -- "$in" 2>/dev/null)" && [ -n "$dims" ]; then
+      if dims="$($IDENTIFY -format '%w %h\n' "$fmt:$in" 2>/dev/null)" && [ -n "$dims" ]; then
         frames="$(printf '%s\n' "$dims" | grep -c .)"
         w="$(printf '%s\n' "$dims" | head -n 1 | cut -d' ' -f1)"
         h="$(printf '%s\n' "$dims" | head -n 1 | cut -d' ' -f2)"
-        printf '{"kind":"image","mime":"%s","width":%s,"height":%s,"frames":%s,"valid":true}\n' "$mime" "$w" "$h" "$frames"
+        printf '{"kind":"image","mime":"%s","width":%s,"height":%s,"frames":%s,"valid":true}\n' "$mime" "$(num "$w")" "$(num "$h")" "$frames"
       else
         printf '{"kind":"image","mime":"%s","width":null,"height":null,"frames":0,"valid":false}\n' "$mime"
       fi
@@ -71,13 +110,25 @@ case "$cmd" in
   render)
     in="${2:-}"; out="${3:-}"; spec="${4:-}"; fw="${5:-}"; fh="${6:-}"
     check_path "$in"; check_path "$out"; [ -f "$in" ] || die "no such file"
-    mime="$(file --mime-type -b -- "$in" 2>/dev/null || echo application/octet-stream)"
+    mime="$(mime_of "$in")"
     fmt="$(fmt_of "$mime")"
     frames=1
-    if [ -n "$fmt" ]; then frames="$($IDENTIFY -format '%n\n' -- "$in" 2>/dev/null | head -n 1 || echo 1)"; fi
+    if [ -n "$fmt" ]; then frames="$($IDENTIFY -format '%n\n' "$fmt:$in" 2>/dev/null | head -n 1 || echo 1)"; fi
+    case "$frames" in ''|*[!0-9]*) frames=1 ;; esac
+    w=null; h=null
     case "$spec" in
       copy)
+        # Images are never published as they came (raster: re-encoded; SVG: cleaned).
+        case "$mime" in image/*) die "images are not copied" ;; esac
         [ "$in" = "$out" ] || cp -- "$in" "$out"
+        ;;
+      svg)
+        [ "$mime" = image/svg+xml ] || die "not an SVG image"
+        tmp="$out.tmp"
+        r="$(svg clean "$in" "$tmp")" || { rm -f -- "$tmp"; die "SVG refused"; }
+        mv -f -- "$tmp" "$out"
+        w="$(num "$(printf '%s' "$r" | sed -n 's/.*"width": \([0-9]*\).*/\1/p')")"
+        h="$(num "$(printf '%s' "$r" | sed -n 's/.*"height": \([0-9]*\).*/\1/p')")"
         ;;
       original)
         [ -n "$fmt" ] || die "not a raster image"
@@ -86,13 +137,13 @@ case "$cmd" in
         # only makes it bigger).
         q=80
         if [ "$fmt" = JPEG ] || [ "$fmt" = WEBP ]; then
-          iq="$($IDENTIFY -format '%Q' -- "$in[0]" 2>/dev/null || echo 80)"
+          iq="$($IDENTIFY -format '%Q' "$fmt:$in[0]" 2>/dev/null || echo 80)"
           case "$iq" in ''|*[!0-9]*) ;; *) [ "$iq" -gt 0 ] && [ "$iq" -lt 80 ] && q="$iq" ;; esac
         fi
         if [ "$frames" -gt 1 ]; then
-          $CONVERT "$in" -coalesce -auto-orient -strip -quality "$q" -layers optimize "$fmt:$tmp"
+          $CONVERT "$fmt:$in" -coalesce -auto-orient -strip -quality "$q" -layers optimize "$fmt:$tmp"
         else
-          $CONVERT "$in[0]" -auto-orient -strip -quality "$q" "$fmt:$tmp"
+          $CONVERT "$fmt:$in[0]" -auto-orient -strip -quality "$q" "$fmt:$tmp"
         fi
         mv -f -- "$tmp" "$out"
         ;;
@@ -101,18 +152,16 @@ case "$cmd" in
         case "$fw$fh" in ''|*[!0-9]*) die "bad size" ;; esac
         tmp="$out.tmp"
         if [ "$frames" -gt 1 ]; then
-          $CONVERT "$in" -coalesce -auto-orient -strip -resize "${fw}x${fh}>" -quality 80 -layers optimize "$fmt:$tmp"
+          $CONVERT "$fmt:$in" -coalesce -auto-orient -strip -resize "${fw}x${fh}>" -quality 80 -layers optimize "$fmt:$tmp"
         else
-          $CONVERT "$in[0]" -auto-orient -strip -resize "${fw}x${fh}>" -quality 80 "$fmt:$tmp"
+          $CONVERT "$fmt:$in[0]" -auto-orient -strip -resize "${fw}x${fh}>" -quality 80 "$fmt:$tmp"
         fi
         mv -f -- "$tmp" "$out"
         ;;
       *) die "unknown spec" ;;
     esac
-    if [ -n "$fmt" ] && dims="$($IDENTIFY -format '%w %h\n' -- "$out" 2>/dev/null | head -n 1)" && [ -n "$dims" ]; then
-      w="$(echo "$dims" | cut -d' ' -f1)"; h="$(echo "$dims" | cut -d' ' -f2)"
-    else
-      w=null; h=null
+    if [ -n "$fmt" ] && [ "$spec" != copy ] && dims="$($IDENTIFY -format '%w %h\n' "$fmt:$out" 2>/dev/null | head -n 1)" && [ -n "$dims" ]; then
+      w="$(num "$(echo "$dims" | cut -d' ' -f1)")"; h="$(num "$(echo "$dims" | cut -d' ' -f2)")"
     fi
     printf '{"width":%s,"height":%s,"bytes":%s}\n' "$w" "$h" "$(bytes_of "$out")"
     ;;

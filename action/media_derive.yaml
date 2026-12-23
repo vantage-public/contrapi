@@ -3,7 +3,8 @@
 # small enough that the scenarios stub it while start_upload / confirm_upload run for real.
 # Not served by any API: only the media actions call it.
 # Spec: agents/chunks/08-media-library/notes/upload-and-formats.md ("Test seams")
-# Makes and publishes every output of the plan: one download of the original, the tool writes
+# Makes and publishes every output of the plan (an SVG's is the copy scripts/media-svg.py
+# cleaned, never the upload): one download of the original, the tool writes
 # each output beside it in the run's temp folder, `put_file` into the public table (which writes
 # its one-year immutable Cache-Control), typed with the type found from the bytes. A size that
 # comes out bigger than the cleaned original is not published (Q3). Answers each output with its
@@ -17,6 +18,11 @@ params:
   mime: { type: string }
   plan: { type: array }
 body: |
+  // An image is never published as uploaded: rasters are re-encoded, SVGs cleaned ("svg").
+  for o in args.plan {
+    if o.spec == "copy" && args.mime.starts_with("image/") { fail("An image is never published as uploaded"); }
+    if o.spec == "svg" && args.mime != "image/svg+xml" { fail("Only an SVG is cleaned as one"); }
+  }
   let pub = table("public_file");
   let input = table("media_original").action("save_to_file", #{ key: args.key });
   let outputs = [];

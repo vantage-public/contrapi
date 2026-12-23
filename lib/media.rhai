@@ -312,11 +312,18 @@ fn resizable(mime) {
     ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/tiff"].contains(mime)
 }
 
+// What the tool makes of the original: a raster image is re-encoded ("original"), an SVG is
+// cleaned ("svg": scripts, handlers and outside references removed), anything else is copied.
+// An image is never published as it was uploaded.
+fn original_spec(mime) {
+    if resizable(mime) { "original" } else if mime == "image/svg+xml" { "svg" } else { "copy" }
+}
+
 // The outputs confirm writes to the public table: the cleaned original, then each size the image
 // is larger than (fit inside, never enlarged; Strapi's rule `bp < width || bp < height`).
 // Each: #{ format, key, spec, width, height } (`spec` tells the tool what to make).
 fn format_plan(found, hash, ext, setting) {
-    let out = [#{ format: "original", key: hash + ext, spec: if resizable(found.mime) { "original" } else { "copy" },
+    let out = [#{ format: "original", key: hash + ext, spec: original_spec(found.mime),
                   fit_w: (), fit_h: () }];
     if found.kind != "image" || !resizable(found.mime) || found.width == () || found.height == () { return out; }
     for bp in breakpoints(setting) {

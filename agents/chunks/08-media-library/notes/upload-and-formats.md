@@ -82,8 +82,11 @@ check, keep the original, make and publish the copies, then write the row.
    again`.
 3. `media_keep_original`: `move` to `media_original` under the same key (same bucket).
 4. `media_identify`: `save_to_file` from `media_original`, the tool answers `#{ kind, mime,
-   width, height, frames }` from the bytes (`magick identify` for images, `file --mime-type -b`
-   for the rest).
+   width, height, frames, valid }` from the bytes: the type always from `file --mime-type -b`
+   (magic bytes) first; `magick identify` only for the raster types on the tool's allow-list,
+   with the coder named; SVG read by `scripts/media-svg.py`, never ImageMagick ("Untrusted
+   files" below). An SVG the tool refuses answers `valid: false` → row `failed`, error `This
+   SVG file isn't accepted: it can't be read, or it declares a DOCTYPE or entities`.
 5. Allowed kinds: `image` (jpeg, png, webp, gif, avif, tiff, svg), `video` (mp4, webm,
    quicktime), `audio` (mpeg, ogg, wav, aac), `file` (pdf, plain text, csv, zip, office
    formats). Anything else, or an image the tool can't read → row `failed`, error
@@ -110,8 +113,12 @@ check, keep the original, make and publish the copies, then write the row.
    - raster image, sizes: same steps resized; a size that comes out **bigger than the cleaned
      original is dropped** (Q3 answer);
    - animated GIF or WebP: every frame (`-coalesce`, resize, `-layers optimize`), as Strapi;
-   - SVG: kept as the vector it is (Q12 answer), copied unchanged with `image/svg+xml`; the CDN
-     adds the sandbox headers (infrastructure.md "Response headers"); no sizes;
+   - SVG: kept as the vector it is (Q12 answer), but **cleaned, never copied** (spec `svg`,
+     security fix 2026-12-23): the published object is the tool's cleaned copy with
+     `image/svg+xml` ("Untrusted files" below); the CDN adds the sandbox headers as a second
+     layer (infrastructure.md "The CDN"); no sizes;
+   - `media_derive` refuses a plan that would copy an image (`copy` with an `image/*` type):
+     `An image is never published as uploaded`;
    - video, audio, file: the bytes copied unchanged, typed with the mime **found**, never the
      browser's; no sizes.
 8. Write the row (one `atomic` block after all puts): `file` `state: ready`, `pending`,
@@ -151,8 +158,52 @@ the script as an option.
 
 Local desktop: Homebrew `magick` on `PATH` (installed). Colima shares only `$HOME`, so a
 composer service would need the `docker cp` dance from files.md: not worth it while `magick`
-is local. The server image: `apt-get install -y --no-install-recommends imagemagick file` in
-the Dockerfile's server stage (Debian bookworm, user `vantage`; switch to root for the install).
+is local. The server image: `apt-get install -y --no-install-recommends imagemagick file
+python3` in the Dockerfile's server stage (Debian bookworm, user `vantage`; switch to root for
+the install), and our `policy.xml` copied over `/etc/ImageMagick-6/policy.xml` as well.
+
+#### Untrusted files (security fix, 2026-12-23)
+
+Every upload is hostile until the tool has read it. ImageMagick follows references inside some
+formats (SVG `<image href>`, MVG `url:`/`text:`/`@file`, PostScript) and would fetch URLs or read
+local files on the server (SSRF, file read); an SVG published as uploaded runs its scripts when
+someone opens its public address (stored XSS: the bucket is readable directly, without the CDN's
+headers).
+
+- **Type first, from the bytes.** `file --mime-type` decides; the file name and the browser's
+  type never do. Text/XML with `<svg` in its first 4 KB is treated as SVG.
+- **ImageMagick allow-list.** Only `image/jpeg`, `png`, `gif`, `webp`, `avif`, `tiff` reach
+  ImageMagick, and always as `JPEG:<path>` (the coder named, so content can't pick another).
+  Any other image type (MVG, PSD, PPM, EPS, ...) answers `valid: false` without being read and
+  confirm refuses it (`This type of file isn't accepted`); PostScript and PDF-as-image never get
+  near it (PDF is published as a plain copied file).
+- **`scripts/imagemagick/policy.xml`**, made active by the tool through
+  `MAGICK_CONFIGURE_PATH` (locally and in the image, where it also replaces the system policy):
+  every coder off but those six (and HEIC, AVIF's module); URL/HTTP/HTTPS/FTP, MVG, MSVG, SVG,
+  RSVG, MSL, TEXT, LABEL, CAPTION, EPHEMERAL, PS/EPS/PDF/XPS named off as well; every delegate
+  off; `@*` paths off; modules MSL/MVG/PS/PDF/XPS/SVG/URL/TEXT/LABEL off; limits memory 256 MiB,
+  map 512 MiB, area 128 MP, width/height 16K px, disk 1 GiB, time 60 s, list-length 1000.
+  `magick -list policy` (or `convert -list policy` in the image) shows it.
+- **SVG never reaches ImageMagick.** `scripts/media-svg.py` (`python3 -I -S`, standard library):
+  - refuses: over 5 MB, any `<!DOCTYPE`, `<!ENTITY`, `<!ELEMENT`, `<!ATTLIST` (so no entity can
+    expand and no external file or URL is read: XXE and billion laughs are impossible), XML that
+    doesn't parse, a root that isn't `<svg>`, more than 50 000 elements;
+  - cleans with allow-lists: SVG elements only (no `script`, `foreignObject`, `iframe`,
+    `object`, `embed`, `animate`, `set`, no element of another namespace, each removed with its
+    content); presentation and geometry attributes only (no `on*`, no `xml:base`, no attribute
+    of another namespace but `xlink:href`); `href`/`xlink:href` only as `#fragment` or
+    `data:image/png|jpeg|gif|webp`; any value or `<style>` text holding `javascript:`,
+    `vbscript:`, `@import`, `expression(`, a backslash (CSS escapes) or a `url(...)` that isn't
+    `url(#…)` or a raster data address is dropped; comments, processing instructions
+    (`<?xml-stylesheet?>`) and CDATA markers don't survive re-serialisation;
+  - `probe` answers `valid` and the size (`width`/`height`, else the `viewBox`); `render ...
+    svg` writes the cleaned bytes, and those are what `put_file` publishes.
+- `put_file` can't set `Content-Disposition` (file-stores.md: `key, path, content_type?`), so
+  the cleaned copy is the protection on the bucket's own address; the CDN headers (and an
+  `attachment` disposition on SVG objects, if the owner adds one: infrastructure.md) are a
+  second layer.
+- Crafted-file checks: `agents/chunks/08-media-library/security-tests/run.sh` (a canary HTTP
+  listener on 127.0.0.1:8765 logs any fetch; run it locally and inside the image).
 
 ### Test seams (binding names)
 
@@ -194,4 +245,7 @@ bytes like a picked file, (b) a guarded `fetch` spec in `media-tool`.
 `scenarios/media.yaml`: `upload-jpeg` (a 1920×967 JPEG → original + 4 sizes, full addresses in
 `url` and `formats`), `confirm-twice`, `confirm-small-image` (150×150: original only),
 `confirm-pdf` (no sizes), `upload-not-an-image`, `upload-arrived-short`,
-`confirm-drops-unexpected`, `size-bigger-than-original-dropped`, `upload-refusals`, `replace`.
+`confirm-drops-unexpected`, `size-bigger-than-original-dropped`, `upload-refusals`, `replace`;
+untrusted files: `upload-svg` (cleaned, plan spec `svg`, a copy of an image refused),
+`svg-doctype-refused`, `svg-named-png`, `type-not-allow-listed` (MVG), `postscript-refused`;
+`rich-text-image-ids` (an image block's id must be a whole number naming a ready file).

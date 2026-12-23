@@ -209,6 +209,133 @@ scenarios:
         do: { action: start_upload, args: { name: "a.png", content_type: image/png, size: 10 } }
         fails: "isn't allowed for this session"
 
+  # ------------------------------------------------------------ untrusted files (security)
+  # The tool can't run here: scripts/media-tool's own refusals (DOCTYPE, scripts, outside
+  # references, ImageMagick's policy) are checked on crafted files by
+  # agents/chunks/08-media-library/security-tests/run.sh. These check what confirm does with its
+  # answers, and that an image is never published as it came.
+  upload-svg:
+    stub: *media_stub
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    steps:
+      - step: An SVG (scripts and outside links inside) is cleaned, never copied; it gets no sizes
+        before: |
+          set("file", 80, #{ name: "logo.svg", state: "pending", pending: "tok80", ext: ".svg", size_bytes: 1500 });
+        stub:
+          media_check_upload: { where: staged, size: 1500 }
+          media_keep_original: { size: 1500 }
+          media_identify: { kind: image, mime: image/svg+xml, width: 120, height: 80, frames: 1, valid: true }
+          media_derive: { outputs: [ { format: original, key: "logo_5555555555555555.svg", url: "https://media.test/media/logo_5555555555555555.svg", width: 120, height: 80, bytes: 732 } ] }
+        do: { action: confirm_upload, args: { key: "80/tok80.svg" } }
+        assert:
+          - result.state == "ready"
+          - table("file").get(80).mime == "image/svg+xml"
+          - table("file").get(80).size_bytes == 732          # the cleaned copy's size, not the upload's
+          - table("file").get(80).formats == ()
+      - step: The plan asks the tool for the cleaned SVG ("svg"), not a copy of the upload
+        do: |
+          import "media" as media;
+          media::format_plan(#{ kind: "image", mime: "image/svg+xml", width: 120, height: 80 }, "logo_1", ".svg", ())
+        assert:
+          - result.len() == 1
+          - result[0].spec == "svg"
+      - step: Publishing an image's bytes as uploaded is refused before anything is downloaded
+        do: |
+          actions.media_derive(#{ file_id: 80, key: "80/tok80.svg", mime: "image/svg+xml",
+            plan: [#{ format: "original", key: "x.svg", spec: "copy", fit_w: (), fit_h: () }] })
+        fails: "An image is never published as uploaded"
+        what_if: [svg-doctype-refused, svg-named-png, type-not-allow-listed, postscript-refused]
+
+  svg-doctype-refused:
+    steps:
+      - step: The tool refuses an SVG with a DOCTYPE or ENTITY (valid false); the row fails, nothing is published
+        before: |
+          set("file", 81, #{ name: "xxe.svg", state: "pending", pending: "tok81", ext: ".svg", size_bytes: 300 });
+        stub:
+          media_check_upload: { where: staged, size: 300 }
+          media_keep_original: { size: 300 }
+          media_identify: { kind: image, mime: image/svg+xml, width: null, height: null, frames: 1, valid: false }
+          media_derive: { fails: "media_derive must not run for a refused SVG" }
+        do: { action: confirm_upload, args: { key: "81/tok81.svg" } }
+        assert:
+          - result.state == "failed"
+          - table("file").get(81).state == "failed"
+          - table("file").get(81).error.starts_with("This SVG file isn't accepted")
+          - table("file").get(81).url == ()
+
+  svg-named-png:
+    steps:
+      - step: SVG bytes named .png are typed by their bytes, cleaned as an SVG and published as .svg
+        before: |
+          set("file", 82, #{ name: "icon.png", state: "pending", pending: "tok82", ext: ".png", size_bytes: 200 });
+        stub:
+          media_check_upload: { where: staged, size: 200 }
+          media_keep_original: { size: 200 }
+          media_identify: { kind: image, mime: image/svg+xml, width: 64, height: 64, frames: 1, valid: true }
+          media_derive: { outputs: [ { format: original, key: "icon_6666666666666666.svg", url: "https://media.test/media/icon_6666666666666666.svg", width: 64, height: 64, bytes: 184 } ] }
+        do: { action: confirm_upload, args: { key: "82/tok82.png" } }
+        assert:
+          - table("file").get(82).mime == "image/svg+xml"
+          - table("file").get(82).ext == ".svg"
+
+  type-not-allow-listed:
+    steps:
+      - step: An MVG drawing named .png (an image type off the tool's list, never given to ImageMagick) is refused
+        before: |
+          set("file", 83, #{ name: "trick.png", state: "pending", pending: "tok83", ext: ".png", size_bytes: 150 });
+        stub:
+          media_check_upload: { where: staged, size: 150 }
+          media_keep_original: { size: 150 }
+          media_identify: { kind: image, mime: image/x-mvg, width: null, height: null, frames: 0, valid: false }
+          media_derive: { fails: "media_derive must not run for a refused type" }
+        do: { action: confirm_upload, args: { key: "83/tok83.png" } }
+        assert:
+          - result.state == "failed"
+          - table("file").get(83).error == "This type of file isn't accepted"
+
+  postscript-refused:
+    steps:
+      - step: A PostScript file named .png is refused by its type
+        before: |
+          set("file", 84, #{ name: "ps.png", state: "pending", pending: "tok84", ext: ".png", size_bytes: 80 });
+        stub:
+          media_check_upload: { where: staged, size: 80 }
+          media_keep_original: { size: 80 }
+          media_identify: { kind: file, mime: application/postscript, width: null, height: null, frames: 0, valid: true }
+          media_derive: { fails: "media_derive must not run for a refused type" }
+        do: { action: confirm_upload, args: { key: "84/tok84.png" } }
+        assert:
+          - table("file").get(84).state == "failed"
+          - table("file").get(84).error == "This type of file isn't accepted"
+
+  rich-text-image-ids:
+    stub: *media_stub
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    steps:
+      - step: An image block whose id is too large for a file id is refused on save
+        do: |
+          table("article").patch(1, #{ content: `[{"type":"image","image":{"id":99999999999},"children":[{"type":"text","text":""}]}]` })
+        fails: "block 1 is an image whose file id isn't a number of the Media Library"
+      - step: An image block whose id is text is refused on save
+        do: |
+          table("article").patch(1, #{ content: `[{"type":"image","image":{"id":"abc"},"children":[{"type":"text","text":""}]}]` })
+        fails: "block 1 is an image whose file id isn't a number of the Media Library"
+      - step: An image block naming a file that doesn't exist is refused
+        do: |
+          table("article").patch(1, #{ content: `[{"type":"image","image":{"id":12345},"children":[{"type":"text","text":""}]}]` })
+        fails: "image 1 names a file that doesn't exist"
+      - step: An image block naming a file still uploading is refused
+        before: |
+          set("file", 85, #{ name: "up.png", state: "pending", pending: "t", mime: "image/png", ext: ".png" });
+        do: |
+          table("article").patch(1, #{ content: `[{"type":"image","image":{"id":85},"children":[{"type":"text","text":""}]}]` })
+        fails: "image 1 is still uploading"
+      - step: An image block naming dashboard.png (ready) is saved
+        do: |
+          table("article").patch(1, #{ content: `[{"type":"image","image":{"id":16},"children":[{"type":"text","text":""}]}]` })
+        assert:
+          - table("article").get(1).content.contains("\"id\":16")
+
   # ------------------------------------------------------------ replace
   replace:
     stub: *media_stub
