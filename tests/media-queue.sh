@@ -16,22 +16,30 @@ rm -rf "$d"; mkdir -p "$d"
 export MEDIA_QUEUE_DIR="$d/queue"
 fail() { echo "FAIL: $1"; exit 1; }
 
-# A 48 MP image (8000 x 6000) of noisy rows, written as a PNG (Python's standard library can).
+# A 48 MP image (8000 x 6000) of noisy rows, written as a PNG (Python's standard library can),
+# row by row so the generator itself stays small; each row repeats a 240-byte noise run, so the
+# PNG compresses while the JPEG still has to hold every pixel.
 python3 -I -S - "$d/a.png" <<'EOF'
 import os, struct, sys, zlib
 w, h = 8000, 6000
-pool = [b"\x00" + os.urandom(w * 3) for _ in range(64)]
-z = zlib.compressobj(1)
-body = b"".join(z.compress(pool[(y * 7) % 64]) for y in range(h)) + z.flush()
-def chunk(t, b): return struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b))
+pool = [b"\x00" + os.urandom(240) * (w * 3 // 240) for _ in range(32)]
+def chunk(f, t, b): f.write(struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b)))
 with open(sys.argv[1], "wb") as f:
-    f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", body) + chunk(b"IEND", b""))
+    f.write(b"\x89PNG\r\n\x1a\n")
+    chunk(f, b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+    z = zlib.compressobj(6)
+    for y in range(h):
+        out = z.compress(pool[(y * 7) % 32])
+        if out: chunk(f, b"IDAT", out)
+    chunk(f, b"IDAT", z.flush())
+    chunk(f, b"IEND", b"")
 EOF
 # A photo is a JPEG, and re-encoding one at full size needs far more memory than a PNG.
 convert "PNG:$d/a.png" -quality 92 "JPEG:$d/a.jpg"
 rm -f "$d/a.png"
 cp "$d/a.jpg" "$d/b.jpg"; cp "$d/a.jpg" "$d/c.jpg"
+# Written out, so their pages don't count against the memory the renders get.
+sync
 
 echo "1. three 48 MP JPEG originals at once"
 for x in a b c; do
