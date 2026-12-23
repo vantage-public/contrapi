@@ -27,7 +27,9 @@ sleep 1
 
 run() { printf '%-28s %s\n' "$1" "$(sh "$TOOL" "$@" 2>&1 | tr '\n' ' ')"; }
 for f in normal.png normal.jpg normal.svg evil-script.svg xxe.svg canary.svg svg-named.png \
-         mvg-url-trick.png canary.mvg postscript.png; do
+         mvg-url-trick.png canary.mvg postscript.png \
+         css-image-set.svg css-comment.svg css-escape.svg style-children.svg latin1-decl.svg \
+         utf16-bom-doctype.svg utf16le-doctype.svg billion-laughs.svg deep-nest.svg; do
   echo "== $f  (file: $(file --mime-type -b "$D/$f"))"
   run probe "$D/$f"
   for spec in original svg copy; do
@@ -40,6 +42,15 @@ echo "== published evil-script.svg (cleaned)"
 sh "$TOOL" render "$D/evil-script.svg" "$D/evil-script.svg.published" svg >/dev/null && cat "$D/evil-script.svg.published"
 echo "== canary.svg (cleaned)"
 sh "$TOOL" render "$D/canary.svg" "$D/canary.svg.published" svg >/dev/null && cat "$D/canary.svg.published"
+for f in css-image-set.svg css-comment.svg css-escape.svg style-children.svg; do
+  echo "== $f (cleaned)"
+  sh "$TOOL" render "$D/$f" "$D/$f.published" svg >/dev/null && cat "$D/$f.published"
+done
+# The SVG reader on its own (the tool may type a UTF-16 file as XML text and never call it).
+echo "== media-svg.py probe, directly"
+for f in latin1-decl.svg utf16-bom-doctype.svg utf16le-doctype.svg billion-laughs.svg deep-nest.svg xxe.svg normal.svg; do
+  printf '%-24s %s\n' "$f" "$(python3 -I -S "$(dirname "$TOOL")/media-svg.py" probe "$D/$f")"
+done
 
 # ImageMagick itself, under the policy, asked directly for the dangerous coders.
 echo "== ImageMagick under the policy, asked directly"

@@ -185,17 +185,25 @@ headers).
   map 512 MiB, area 128 MP, width/height 16K px, disk 1 GiB, time 60 s, list-length 1000.
   `magick -list policy` (or `convert -list policy` in the image) shows it.
 - **SVG never reaches ImageMagick.** `scripts/media-svg.py` (`python3 -I -S`, standard library):
-  - refuses: over 5 MB, any `<!DOCTYPE`, `<!ENTITY`, `<!ELEMENT`, `<!ATTLIST` (so no entity can
-    expand and no external file or URL is read: XXE and billion laughs are impossible), XML that
-    doesn't parse, a root that isn't `<svg>`, more than 50 000 elements;
-  - cleans with allow-lists: SVG elements only (no `script`, `foreignObject`, `iframe`,
-    `object`, `embed`, `animate`, `set`, no element of another namespace, each removed with its
-    content); presentation and geometry attributes only (no `on*`, no `xml:base`, no attribute
-    of another namespace but `xlink:href`); `href`/`xlink:href` only as `#fragment` or
-    `data:image/png|jpeg|gif|webp`; any value or `<style>` text holding `javascript:`,
-    `vbscript:`, `@import`, `expression(`, a backslash (CSS escapes) or a `url(...)` that isn't
-    `url(#…)` or a raster data address is dropped; comments, processing instructions
-    (`<?xml-stylesheet?>`) and CDATA markers don't survive re-serialisation;
+  - accepts strict UTF-8 only: a NUL byte, a UTF-16/32 byte-order mark, an XML declaration
+    naming another encoding or bytes that don't decode are refused (an encoding can't hide a
+    declaration from the checks);
+  - parses with expat directly (encoding forced to UTF-8) and refuses **in the parser's own
+    handlers** any DOCTYPE, ENTITY, ELEMENT, ATTLIST or NOTATION declaration, external entity
+    reference, skipped entity and processing instruction (`<?xml-stylesheet?>` included): XXE
+    and billion laughs are impossible; also refused: over 5 MB in or out, more than 50 000
+    elements, nesting deeper than 256, XML that doesn't parse, a root that isn't `<svg>`;
+  - cleans with allow-lists: SVG elements only (no `script`, `style`, `foreignObject`,
+    `iframe`, `object`, `embed`, `animate`, `set`, `metadata`, no element of another namespace,
+    each removed with its content); presentation and geometry attributes only (no `on*`, no
+    `style`, no `xml:base`, no attribute of another namespace but `xlink:href`). **No CSS
+    survives**: every `<style>` element and `style` attribute goes, so nothing is left to parse
+    (security review 2026-12-23: regex over CSS was bypassed by `image-set()`, `/**/` and
+    escapes). `href`/`xlink:href` only as `#id` or `data:image/png|jpeg|gif|webp;base64`; any
+    other value is dropped when it holds `/*`, `\`, `@`, `expression(`, `javascript:`,
+    `vbscript:`, a function other than `url`/`rgb(a)`/`hsl(a)`/transform functions, or a
+    `url(` that isn't exactly `url(#id)`; comments and CDATA markers don't survive
+    re-serialisation;
   - `probe` answers `valid` and the size (`width`/`height`, else the `viewBox`); `render ...
     svg` writes the cleaned bytes, and those are what `put_file` publishes.
 - `put_file` can't set `Content-Disposition` (file-stores.md: `key, path, content_type?`), so
