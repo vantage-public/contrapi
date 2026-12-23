@@ -1,0 +1,5 @@
+push graphic-context
+viewbox 0 0 64 64
+image over 0,0 64,64 'url:http://127.0.0.1:8765/mvg-url'
+image over 0,0 64,64 'http://127.0.0.1:8765/mvg-http'
+pop graphic-context

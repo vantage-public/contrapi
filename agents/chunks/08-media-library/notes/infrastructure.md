@@ -56,11 +56,17 @@ Cloud CDN enabled (prod; nonprod optional). `IMAGE_URL` is the CDN's base addres
 alone**: whoever opens the bucket's own `https://storage.googleapis.com/<bucket>/media/…`
 address gets the object without them. `put_file` writes only `Content-Type` (the type found from
 the bytes) and the table's `Cache-Control`; GCS object metadata can't carry a CSP or `nosniff`
-header (custom metadata comes back as `x-goog-meta-*`). So either the pages only ever use the CDN
-address (`IMAGE_URL`, what the rows store) and the bucket address is treated as an unprotected
-side door for our own cleaned copies, or SVGs get a `Content-Disposition: attachment` object
-metadata (which GCS does serve) written by a later version of the confirm step. The test bucket
-has neither header; it only holds our own test files.
+header (custom metadata comes back as `x-goog-meta-*`). **So the protection on the bucket's own
+address is the bytes themselves** (security fix 2026-12-23): every published image is our
+re-encoded raster or our cleaned SVG (no scripts, handlers, `foreignObject`, outside references;
+upload-and-formats.md "Untrusted files"), never the upload. The CDN headers stay as a second
+layer. `put_file` can't write `Content-Disposition` (its arguments are `key, path,
+content_type`), so a `Content-Disposition: attachment` on SVG objects (GCS serves that metadata;
+`<img>` ignores it, so pages still show them; opening the address downloads instead of
+rendering) is for the owner to add outside the app: on the CDN's backend bucket as a custom
+response header for `*.svg`, or by a metadata update on the objects (`gcloud storage objects
+update --content-disposition=attachment`), until Vantage's `put_file` can set it (FEEDBACK.md).
+The test bucket has neither header; it only holds our own cleaned test files.
 
 ### 3. CORS on the private upload buckets (the browser PUTs to them)
 
