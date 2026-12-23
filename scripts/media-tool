@@ -68,7 +68,19 @@ mime_of() {
   echo "$m"
 }
 
-svg() { python3 -I -S "$HERE/media-svg.py" "$@"; }
+# The SVG reader under limits, failing closed: at most 10 s of CPU (ulimit -t) and 15 s of wall
+# clock (a watchdog kills it; macOS has no timeout(1), so the same shell code runs everywhere).
+# A reader that is killed or can't be limited answers non-zero; callers treat that as refused.
+svg() {
+  ( ulimit -t 10 || exit 70; exec python3 -I -S "$HERE/media-svg.py" "$@" ) &
+  svg_pid=$!
+  ( sleep 15; kill -9 "$svg_pid" ) >/dev/null 2>&1 &
+  svg_dog=$!
+  svg_rc=0
+  wait "$svg_pid" || svg_rc=$?
+  kill "$svg_dog" 2>/dev/null || true
+  return "$svg_rc"
+}
 
 # A JSON number or null.
 num() { case "$1" in ''|null|None|*[!0-9]*) echo null ;; *) echo "$1" ;; esac; }
@@ -84,8 +96,9 @@ case "$cmd" in
     kind=file
     case "$mime" in image/*) kind=image ;; video/*) kind=video ;; audio/*) kind=audio ;; esac
     if [ "$mime" = image/svg+xml ]; then
-      # {"valid": true|false, "width", "height"}; a refused SVG (DOCTYPE, unreadable) is invalid.
-      r="$(svg probe "$in")" || die "svg probe failed"
+      # {"valid": true|false, "width", "height"}; a refused SVG (DOCTYPE, unreadable) is invalid,
+      # and so is one the reader didn't finish (killed by its limits): fail closed.
+      r="$(svg probe "$in")" || r='{"valid": false}'
       valid="$(printf '%s' "$r" | grep -q '"valid": true' && echo true || echo false)"
       w="$(num "$(printf '%s' "$r" | sed -n 's/.*"width": \([0-9]*\).*/\1/p')")"
       h="$(num "$(printf '%s' "$r" | sed -n 's/.*"height": \([0-9]*\).*/\1/p')")"

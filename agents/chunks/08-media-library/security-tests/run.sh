@@ -52,6 +52,23 @@ for f in latin1-decl.svg utf16-bom-doctype.svg utf16le-doctype.svg billion-laugh
   printf '%-24s %s\n' "$f" "$(python3 -I -S "$(dirname "$TOOL")/media-svg.py" probe "$D/$f")"
 done
 
+# Denial of service: values and text built to be slow (make_dos_files.py), timed.
+[ -f "$D/redos-attr-pairs.svg" ] || python3 -I "$HERE/make_dos_files.py" >/dev/null
+echo "== slow-input files, timed"
+for f in redos-attr-pairs.svg redos-attr-run.svg redos-attr-noparen.svg redos-attr-1999.svg \
+         redos-path.svg text-newlines.svg text-elements.svg; do
+  s=$(date +%s); r="$(sh "$TOOL" render "$D/$f" "$D/$f.out" svg 2>&1)"; e=$(date +%s)
+  printf '%-24s %3ss %s\n' "$f" "$((e - s))" "$r"
+done
+# The limits: a copy of the tool beside a reader that never ends (failclosed/media-svg.py).
+echo "== reader that never finishes: killed, tool fails closed"
+cp "$TOOL" "$HERE/failclosed/media-tool"
+s=$(date +%s); r="$(sh "$HERE/failclosed/media-tool" probe "$D/normal.svg" 2>&1)"; e=$(date +%s)
+printf '%-24s %3ss %s\n' "probe (CPU loop)" "$((e - s))" "$r"
+s=$(date +%s); r="$(sh "$HERE/failclosed/media-tool" render "$D/normal.svg" "$D/normal.svg.out" svg 2>&1)"; e=$(date +%s)
+printf '%-24s %3ss %s\n' "render (sleeps)" "$((e - s))" "$r"
+rm -f "$HERE/failclosed/media-tool" "$D"/*.out
+
 # ImageMagick itself, under the policy, asked directly for the dangerous coders.
 echo "== ImageMagick under the policy, asked directly"
 export MAGICK_CONFIGURE_PATH="$(cd "$(dirname "$TOOL")" && pwd)/imagemagick"

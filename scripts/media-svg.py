@@ -20,6 +20,8 @@ Cleaned (allow-lists; the cleaned bytes are what gets published, never the uploa
     content. No <style> element and no style attribute survive: CSS isn't parsed at all;
   - attributes: only ALLOWED_ATTRS (no on*, no style, no xml:base, no other namespace but
     xlink:href); href and xlink:href only as `#fragment` or data:image/png|jpeg|gif|webp;
+  - values are capped before any check (2 000 characters; `d` and `points` 1 MB and checked
+    by their characters only; an href 5 MB), and every check is linear in the value's length;
   - any other value is dropped when it holds `/*`, `\\`, `@`, `javascript:`, `vbscript:`,
     a function other than url()/rgb()/hsl()/transform functions, or a `url(` that isn't exactly
     `url(#id)`;
@@ -94,7 +96,13 @@ ALLOWED_ATTRS = {
 ALLOWED_FUNCTIONS = {"url", "rgb", "rgba", "hsl", "hsla", "matrix", "translate", "scale",
                      "rotate", "skewx", "skewy"}
 FRAGMENT_URL = re.compile(r"^\s*url\(\s*#[A-Za-z0-9_.:-]+\s*\)\s*$")
-FUNCTION = re.compile(r"([A-Za-z_-][A-Za-z0-9_-]*)?\s*\(")
+# Value caps: a longer value is dropped before any check runs. Path data (d, points) gets a
+# larger cap and is checked by its characters only; an href may carry a raster data address.
+MAX_VALUE = 2000
+MAX_PATH_VALUE = 1024 * 1024
+PATH_ATTRS = {"d", "points"}
+PATH_CHARS = frozenset("0123456789eE.,+- \t\r\nMmZzLlHhVvCcSsQqTtAa")
+IDENT_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
 RASTER_DATA = re.compile(r"^data:image/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=\s]*$", re.I)
 CONTROL = re.compile(r"[\x00-\x20\x7f]+")
 XML_DECL = re.compile(rb"^<\?xml\s[^>]*?encoding\s*=\s*([\"'])([A-Za-z0-9._-]*)\1", re.S)
@@ -109,8 +117,29 @@ def compact(value):
     return CONTROL.sub("", value).lower()
 
 
-def safe_value(value):
+def functions_ok(value):
+    """Every `name(` in the value names an allowed function. Linear: each piece between two
+    "(" is looked at once, from its end back over the identifier (no regex, no backtracking)."""
+    if "(" not in value:
+        return True
+    pieces = value.split("(")
+    for before in pieces[:-1]:
+        s = before.rstrip()
+        i = len(s)
+        while i > 0 and s[i - 1] in IDENT_CHARS:
+            i -= 1
+        if s[i:].lower() not in ALLOWED_FUNCTIONS:
+            return False
+    return True
+
+
+def safe_value(value, name=""):
     """True when a presentation or geometry value can't run script or reach outside the file."""
+    if name in PATH_ATTRS:
+        # Numbers, separators and path commands only: nothing else to check.
+        return len(value) <= MAX_PATH_VALUE and set(value) <= PATH_CHARS
+    if len(value) > MAX_VALUE:
+        return False
     c = compact(value)
     if "/*" in value or "\\" in value or "@" in value or "expression(" in c:
         return False
@@ -118,14 +147,12 @@ def safe_value(value):
         return False
     if "url(" in c and not FRAGMENT_URL.match(value):
         return False
-    for m in FUNCTION.finditer(value):
-        name = (m.group(1) or "").lower()
-        if name not in ALLOWED_FUNCTIONS:
-            return False
-    return True
+    return functions_ok(value)
 
 
 def safe_href(value):
+    if len(value) > MAX_BYTES:
+        return False
     v = CONTROL.sub("", value)
     if v.startswith("#"):
         return re.fullmatch(r"#[A-Za-z0-9_.:-]+", v) is not None
@@ -154,7 +181,7 @@ def check_encoding(data):
         if data.startswith(bom):
             raise Refused("SVG files must be UTF-8 text")
     body = data[3:] if data.startswith(b"\xef\xbb\xbf") else data
-    m = XML_DECL.match(body)
+    m = XML_DECL.match(body[:256])
     if m and m.group(2).lower() not in (b"utf-8", b"utf8"):
         raise Refused("SVG files must be UTF-8 text")
     try:
@@ -189,44 +216,32 @@ def parse(path):
         uri, sep, loc = name.rpartition(" ")
         return "{%s}%s" % (uri, loc) if sep else loc
 
-    state = {"root": None, "stack": [], "count": 0}
+    # TreeBuilder keeps text as a list of pieces joined once per element boundary, so many tiny
+    # character-data events cost linear time.
+    tb = ET.TreeBuilder()
+    state = {"depth": 0, "count": 0}
 
     def start(name, attrs):
         state["count"] += 1
-        if state["count"] > MAX_ELEMENTS:
+        state["depth"] += 1
+        if state["count"] > MAX_ELEMENTS or state["depth"] > MAX_DEPTH:
             raise Refused("This SVG file is too complex")
-        if len(state["stack"]) >= MAX_DEPTH:
-            raise Refused("This SVG file is too complex")
-        el = ET.Element(qname(name), {qname(k): v for k, v in attrs.items()})
-        if state["stack"]:
-            state["stack"][-1].append(el)
-        else:
-            state["root"] = el
-        state["stack"].append(el)
+        tb.start(qname(name), {qname(k): v for k, v in attrs.items()})
 
-    def end(_name):
-        state["stack"].pop()
-
-    def chars(text):
-        if not state["stack"]:
-            return
-        cur = state["stack"][-1]
-        if len(cur):
-            last = cur[-1]
-            last.tail = (last.tail or "") + text
-        else:
-            cur.text = (cur.text or "") + text
+    def end(name):
+        state["depth"] -= 1
+        tb.end(qname(name))
 
     p.StartElementHandler = start
     p.EndElementHandler = end
-    p.CharacterDataHandler = chars
+    p.CharacterDataHandler = tb.data
     try:
         p.Parse(body, True)
+        root = tb.close()
     except Refused:
         raise
     except Exception:
         raise Refused("This SVG file can't be read")
-    root = state["root"]
     if root is None:
         raise Refused("This SVG file can't be read")
     ns, name = local(root.tag)
@@ -285,7 +300,7 @@ def clean_element(el, removed):
             elif ans == XML_NS and aname in ("space", "lang"):
                 keep = True
             if keep:
-                keep = safe_href(value) if aname == "href" else safe_value(value)
+                keep = safe_href(value) if aname == "href" else safe_value(value, aname)
             if not keep:
                 removed.append("@" + aname)
                 del node.attrib[key]
