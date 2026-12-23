@@ -17,13 +17,16 @@ import {
 import { withHistory, type HistoryEditor } from "slate-history";
 import { CODE_LANGUAGES, grammarOf, Prism } from "./languages";
 import { Tip } from "../ui";
+import { MediaPicker } from "../media/picker";
+import { useDb } from "../../db";
+import { strapiFile, type FileRow } from "../../media";
 
 /*
  * The Blocks rich-text editor (agents/chunks/02-edit-view/notes/blocks-editor.md), on Slate.
  * Slate's node shape is the JSON Strapi stores, so a value is read and written as it is:
  *   [{ "type": "heading", "level": 2, "children": [{ "type": "text", "text": "…", "bold": true }] }, …]
  * Blocks: paragraph, heading (1-6), quote, code (language), list (ordered/unordered) of
- * list-item, image (read-only until the Media Library, chunk 08); inline: link, text.
+ * list-item, image (chosen from the Media Library, chunk 08: the file object as Strapi embeds it); inline: link, text.
  */
 
 export type BlockElement = {
@@ -366,7 +369,7 @@ const BLOCK_OPTIONS: { value: BlockKind; label: string; disabled?: boolean }[] =
   { value: "code", label: "Code block" },
   { value: "list-ordered", label: "Numbered list" },
   { value: "list-unordered", label: "Bulleted list" },
-  { value: "image", label: "Image (arrives with the Media Library)", disabled: true },
+  { value: "image", label: "Image" },
 ];
 const blockCollection = createListCollection({ items: BLOCK_OPTIONS, isItemDisabled: (i) => Boolean(i.disabled) });
 
@@ -378,20 +381,44 @@ const MARKS: { mark: Mark; label: string; keys: string; icon: typeof Bold }[] = 
   { mark: "code", label: "Inline code", keys: "⌘E", icon: Code },
 ];
 
+/** Chunk 08: the Strapi file object of a chosen file, read once from the library. */
+function useFileObject() {
+  const db = useDb();
+  return async (id: string) => {
+    const f = await db.files.ref(id).load();
+    return f ? strapiFile(f as unknown as FileRow) : null;
+  };
+}
+
 function Toolbar({ expanded, onExpand }: { expanded: boolean; onExpand: () => void }) {
   const editor = useSlate();
+  const [picking, setPicking] = useState(false);
+  const fileObject = useFileObject();
+  async function insertImage(id: string) {
+    const image = await fileObject(id);
+    if (!image) return;
+    const at = lowestBlock(editor);
+    const node = { type: "image", image, children: [{ type: "text", text: "" }] } as unknown as Descendant;
+    if (at) Transforms.insertNodes(editor, node, { at: Path.next(at[1].slice(0, 1)) });
+    else Transforms.insertNodes(editor, node);
+  }
   const kind = currentKind(editor);
   const inList = Boolean(editor.selection && listItemAbove(editor));
   const btn = (active: boolean) =>
     `flex h-7 w-7 items-center justify-center rounded ${active ? "bg-primary-100 text-primary-600" : "text-neutral-600 hover:bg-neutral-150"}`;
   return (
     <div className="flex flex-wrap items-center gap-1 border-b border-neutral-150 bg-neutral-100 px-2 py-1">
+      {picking && (
+        <MediaPicker title="Choose Image" accepts={["image"]} multiple={false} onClose={() => setPicking(false)}
+          onChoose={(ids) => { setPicking(false); if (ids[0]) void insertImage(ids[0]); }} />
+      )}
       <Select.Root
         collection={blockCollection}
         value={kind ? [kind] : []}
         onValueChange={(d) => {
           const v = d.value[0] as BlockKind | undefined;
           if (!v) return;
+          if (v === "image") { setPicking(true); return; }
           ReactEditor.focus(editor);
           setBlockType(editor, v);
         }}
@@ -652,6 +679,16 @@ function CodeBlock({ element, attributes, children }: { element: BlockElement; a
 
 function ImageBlock({ element, attributes, children }: { element: BlockElement; attributes: RenderElementProps["attributes"]; children: ReactNode }) {
   const [failed, setFailed] = useState(false);
+  const editor = useSlateStatic();
+  const readOnly = useReadOnly();
+  const [picking, setPicking] = useState(false);
+  const fileObject = useFileObject();
+  async function replace(id: string) {
+    const image = await fileObject(id);
+    if (!image) return;
+    setFailed(false);
+    Transforms.setNodes(editor, { image } as Partial<BlockElement>, { at: ReactEditor.findPath(editor, element) });
+  }
   const img = element.image ?? {};
   const alt = (img.alternativeText as string | null) ?? (img.name as string | undefined) ?? "Image";
   return (
@@ -664,9 +701,19 @@ function ImageBlock({ element, attributes, children }: { element: BlockElement; 
         )}
         <span className="min-w-0 text-xs text-neutral-600">
           <span className="block truncate font-semibold text-neutral-800">{alt}</span>
-          Images can be changed once the Media Library arrives (chunk 08).
+          {img.id === undefined || img.id === null ? "Not matched to a library file yet" : `${String(img.ext ?? "").replace(".", "").toUpperCase()} · ${img.width ?? "?"}×${img.height ?? "?"}`}
         </span>
+        {!readOnly && (
+          <span className="ml-auto flex shrink-0 gap-1">
+            <button type="button" onClick={() => setPicking(true)} className="rounded border border-neutral-200 bg-neutral-0 px-2 py-0.5 text-xs font-semibold text-neutral-800 hover:border-neutral-500">Replace</button>
+            <button type="button" onClick={() => Transforms.removeNodes(editor, { at: ReactEditor.findPath(editor, element) })} className="rounded border border-neutral-200 bg-neutral-0 px-2 py-0.5 text-xs font-semibold text-neutral-800 hover:border-red-600 hover:text-red-600">Remove</button>
+          </span>
+        )}
       </div>
+      {picking && (
+        <MediaPicker title="Choose Image" accepts={["image"]} multiple={false} onClose={() => setPicking(false)}
+          onChoose={(ids) => { setPicking(false); if (ids[0]) void replace(ids[0]); }} />
+      )}
       {children}
     </div>
   );

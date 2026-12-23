@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Makes one output of a file: where("input", p).where("output", o).where("spec", "thumbnail")
+# .where("fit", "245x156") writes `o` (a path from save_to_file) and answers its size.
+# Spec: agents/chunks/08-media-library/notes/upload-and-formats.md ("The tool")
+datasource: media_tool
+title: Media render
+columns:
+  - { name: output, type: string, flags: [id] }
+  - { name: input, type: string }
+  - { name: spec, type: string, flags: [title] }
+  - { name: fit, type: string }
+  - { name: width, type: int }
+  - { name: height, type: int }
+  - { name: bytes, type: int }
+cmd:
+  rhai: |
+    let a = #{};
+    for c in conditions { a[c.field] = c.value; }
+    if a.input == () || a.output == () || a.spec == () { return []; }
+    let argv = ["render", a.input, a.output, a.spec];
+    if a.fit != () && a.fit != "" {
+      let wh = a.fit.split("x");
+      argv += [wh[0], wh[1]];
+    }
+    let out = run(argv);
+    if out.exit_code != 0 { throw `media-tool render failed: ${out.stdout}${out.stderr}`; }
+    let r = parse_json(out.stdout);
+    r.input = a.input;
+    r.output = a.output;
+    r.spec = a.spec;
+    r.fit = if a.fit == () { "" } else { a.fit };
+    [r]

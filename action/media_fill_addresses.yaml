@@ -1,0 +1,68 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Writes the stored addresses (chunk 08, desktop only): each ready file whose `url` is empty (all
+# of them with `force`) whose public object exists gets `url` from the public table, its sizes'
+# addresses and Strapi's `formats`; then the image blocks of `article.content` get the file's id
+# (matched once by the old /uploads/ address) and its current object. Run after
+# import_media_seed, and as the one-off rewrite when the public address changes (`force`):
+# file-stores.md, "The address is data".
+# Spec: agents/chunks/08-media-library/notes/import.md (step 3)
+kind: script
+label: Fill media addresses
+icon: Link
+# The desktop admin only (it passes without this rule; no web role does).
+allow: 'false'
+params:
+  force: { type: bool, required: false, label: Rewrite every address }
+returns:
+  files: { type: int }
+  missing: { type: int }
+  blocks: { type: int }
+body: |
+  import "media" as media;
+  let pub = table("public_file");
+  let files = table("file");
+  let q = files.where("state", "ready");
+  if args.force != true { q = q.where("url", "is", null()); }
+  let n = 0;
+  let missing = 0;
+  for f in q.limit(1000).list() {
+    if f.key == () { continue; }
+    let obj = pub.action("head", #{ key: f.key });
+    if obj == () { missing += 1; continue; }
+    let base = pub.get(f.key).url;
+    let rows = [];
+    for r in table("file_format").where("file_id", f.id).list() {
+      let u = if pub.action("head", #{ key: r.key }) == () { () } else { pub.get(r.key).url };
+      table("file_format").patch(r.id, #{ url: u });
+      r.url = u;
+      rows.push(r);
+    }
+    files.patch(f.id, #{ url: base, formats: media::formats_from_rows(rows, f) });
+    n += 1;
+  }
+  // Image blocks: the embedded file object, refreshed from the file row (matched by id, else by
+  // the old address's file name, once).
+  let by_key = #{};
+  for f in files.where("state", "ready").limit(1000).list() { if f.key != () { by_key[f.key] = f; } }
+  let blocks = 0;
+  for a in table("article").where("content", "like", "\"image\"").limit(1000).list() {
+    let doc = ();
+    try { doc = parse_json(a.content); } catch (e) { continue; }
+    if type_of(doc) != "array" { continue; }
+    let changed = false;
+    let out = [];
+    for b in doc {
+      if type_of(b) == "map" && b.type == "image" && type_of(b.image) == "map" {
+        let f = ();
+        if b.image.id != () { f = files.get(b.image.id); }
+        if f == () { f = by_key[media::last_segment(b.image.url)]; }
+        if f != () && f.url != () {
+          let o = media::strapi_file(files.get(f.id));
+          if b.image.to_json() != o.to_json() { b.image = o; changed = true; blocks += 1; }
+        }
+      }
+      out.push(b);
+    }
+    if changed { table("article").patch(a.id, #{ content: out.to_json() }); }
+  }
+  #{ files: n, missing: missing, blocks: blocks }

@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A Media Library folder (Strapi's `upload_folders`). `parent_id` is the truth; `path_id` / `path`
+# are kept for Strapi parity and written by the hook and move_media. Home is "no folder".
+# Spec: agents/chunks/08-media-library/notes/folders.md
+datasource: contrapi
+title: Folder
+columns:
+  id: { type: int, flags: [id, auto] }
+  document_id: { type: string, label: Document ID }
+  name: { type: string, flags: [title, searchable, mandatory], label: Name }
+  path_id: { type: int, label: Path id }
+  path: { type: string, label: Path }
+  parent_id: { type: int, label: Parent, references: { table: folder, kind: has_one, name: parent } }
+  parent.name: { type: string, label: Parent name }
+  # The parent, 0 for Home: a client's `where` compares with `=`, which never matches NULL.
+  parent_key: { type: int, label: Parent key, expr: 'sql::expr("coalesce(\"folder\".\"parent_id\", 0)")' }
+  locale: { type: string, label: Locale }
+  created_at: { type: timestamp, label: Created }
+  updated_at: { type: timestamp, label: Updated }
+  created_by_id: { type: string, references: { table: admin_name, kind: has_one, name: created_by }, label: Created by }
+  updated_by_id: { type: string, references: { table: admin_name, kind: has_one, name: updated_by }, label: Updated by }
+  created_by.name: { type: string, label: Created by name }
+  # Counts for the tree and the folder cards: direct subfolders and files.
+  child_count:
+    type: int
+    label: Folders
+    expr: 'sql::expr("(SELECT count(*)::int FROM folder c WHERE c.parent_id = \"folder\".\"id\")")'
+  file_count:
+    type: int
+    label: Files
+    expr: 'sql::expr("(SELECT count(*)::int FROM file f WHERE f.folder_id = \"folder\".\"id\")")'
+references:
+  children: { table: folder, kind: has_many, foreign_key: parent_id }
+  files: { table: file, kind: has_many, foreign_key: folder_id }
+postgres:
+  listen: [folder, file]
+hook:
+  normalise: |
+    import "media" as media;
+    media::folder_normalise(record, stored, op, session, now())
+  before_insert: |
+    import "media" as media;
+    media::folder_place(table("folder"), record)
+  validate: |
+    import "media" as media;
+    let refusal = media::folder_problem(table("folder"), record, stored, op);
+    if refusal != () { throw refusal; }
+  before_delete: |
+    if table("folder").where("parent_id", id).count() > 0 { throw `"${row.name}" has folders inside; delete them first`; }
+    if table("file").where("folder_id", id).count() > 0 { throw `"${row.name}" has files inside; delete or move them first`; }

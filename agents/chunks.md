@@ -32,7 +32,7 @@ extracted). Re-check Strapi's own table names against `data.db` once the Docker 
 | 05 | Dynamic zones | reviewing (built; Q1 Strapi screens open) | built, rest wait for 03/08 | 04 | 1 / 25 (`block` + 24 `*_block`) / 1,400 | #11 |
 | 06 | Draft & publish | reviewing (built; desktop bypass to verify after reopen) | 15/19 built, 3 wait for 03 | 02 | 2 / 0 / 3,450 | #12 |
 | 07 | Translations (i18n) | reviewing (built; Q6 Strapi screens open) | built | 06 | 3 / 1 / 6,000 (+800 YAML) | #13 |
-| 08 | Media Library (folders, upload to GCS, metadata, formats, media fields) | specced, wireframes approved; paused (waits for Vantage to serve bucket objects) | 0/15 | 02 | 6 / 4 / 30,000 | |
+| 08 | Media Library (folders, upload to GCS, metadata, formats, media fields) | building (two buckets, public addresses as data, GCS keyless) | 0/15 | 02 | 6 / 4 / 30,000 | |
 | 09 | Editorial roles: creators, reviewers, translators | reviewing (built; access tests await the user) | built | 06, 07 | 3 / 0 / 1,900 (+7,000 YAML) | #14 |
 | 10 | Strapi-compatible REST API | specced; waits for vantage-server to serve method/{name} routes | 0/9 | 01-08 | 0 / 0 / 9,300 | |
 | 11 | Preview from the edit view | not started (postponed: needs 10) | 0/4 | 10 | 1 / 0 / 3,700 | |

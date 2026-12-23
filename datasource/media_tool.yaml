@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+# ImageMagick and file(1) for the Media Library: scripts/media-tool, run by the confirm action
+# (media_identify, media_derive). Locally Homebrew's `magick`; the server image installs
+# imagemagick and file (Dockerfile). Only paths in a run's temp folder are accepted.
+# Spec: agents/chunks/08-media-library/notes/upload-and-formats.md ("The tool")
+type: cmd
+description: ImageMagick and file(1) for the Media Library (identify, render)
+command: ./scripts/media-tool

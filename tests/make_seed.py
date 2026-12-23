@@ -115,6 +115,64 @@ def review_seed_sql():
     return out
 
 
+SEED_08 = ROOT / "agents" / "chunks" / "08-media-library" / "seed"
+# Who uploaded the seed files (Strapi's import has nobody): the seed's super admin.
+MEDIA_OWNER = "usr_tester"
+
+
+def media_seed_sql():
+    """Chunk 08's rows: folders, files (ids 1-43 kept), their Strapi formats as file_format rows,
+    and the 113 field values. `url` and `formats` stay NULL: the address depends on the profile's
+    public bucket, so action/media_fill_addresses.yaml fills them after import_media_seed has
+    copied the bytes (agents/chunks/08-media-library/notes/import.md)."""
+    out = []
+    for r in json.loads((SEED_08 / "folder.json").read_text()):
+        out.append("INSERT INTO folder (id, document_id, name, path_id, path, parent_id, created_at, updated_at, created_by_id, updated_by_id) "
+                   f"VALUES ({r['id']}, {lit(r['document_id'])}, {lit(r['name'])}, {r['path_id']}, {lit(r['path'])}, "
+                   f"{lit(r['parent_id'])}, {lit(r['created_at'])}, {lit(r['updated_at'])}, {lit(MEDIA_OWNER)}, {lit(MEDIA_OWNER)});")
+    originals = {a["file_id"]: a["bytes"] for a in json.loads((SEED_08 / "assets.json").read_text())
+                 if a["format"] == "original"}
+    files = json.loads((SEED_08 / "file.json").read_text())
+    for r in files:
+        key = r["hash"] + r["ext"]
+        out.append("INSERT INTO file (id, document_id, name, alternative_text, caption, focal_point, width, height, "
+                   "hash, ext, mime, size, size_bytes, key, original_key, state, provider, folder_id, created_at, "
+                   "updated_at, published_at, created_by_id, updated_by_id) VALUES ("
+                   f"{r['id']}, {lit(r['document_id'])}, {lit(r['name'])}, {lit(r['alternative_text'])}, {lit(r['caption'])}, "
+                   f"{lit(r['focal_point'])}, {lit(r['width'])}, {lit(r['height'])}, {lit(r['hash'])}, {lit(r['ext'])}, "
+                   f"{lit(r['mime'])}, {lit(r['size'])}, {lit(originals.get(r['id']))}, {lit(key)}, "
+                   f"{lit(str(r['id']) + '/seed' + r['ext'])}, 'ready', 'contrapi', {lit(r['folder_id'])}, "
+                   f"{lit(r['created_at'])}, {lit(r['updated_at'])}, {lit(r['published_at'])}, {lit(MEDIA_OWNER)}, {lit(MEDIA_OWNER)});")
+        for fmt, f in (r["formats"] or {}).items():
+            out.append("INSERT INTO file_format (id, file_id, format, key, width, height, size_bytes, mime) VALUES ("
+                       f"{lit(str(r['id']) + ':' + fmt)}, {r['id']}, {lit(fmt)}, {lit(f['hash'] + f['ext'])}, "
+                       f"{lit(f['width'])}, {lit(f['height'])}, {lit(f['sizeInBytes'])}, {lit(f['mime'])});")
+    links = json.loads((SEED_08 / "media_links.json").read_text())["links"]
+    for l in links:
+        if l.get("link_table") == "product_image":
+            out.append("INSERT INTO product_image (id, product_id, file_id, position, updated_at, entry_type, entry_id, created_by_id, locale) "
+                       f"SELECT 'product_image:' || lpad(to_hex({l['strapi_link_id']}), 16, '0'), p.id, {l['file_id']}, {l['position']}, "
+                       f"p.updated_at, 'product', p.id, p.created_by_id, p.locale FROM product p WHERE p.id = {l['row_id']};")
+        else:
+            out.append(f"UPDATE {l['table']} SET {l['column']} = {l['file_id']} WHERE id = {lit(l['row_id'])};")
+    out.append("SELECT setval(pg_get_serial_sequence('folder', 'id'), (SELECT max(id) FROM folder));")
+    out.append("SELECT setval(pg_get_serial_sequence('file', 'id'), (SELECT max(id) FROM file));")
+    return out
+
+
+MEDIA_DELETE = ["DELETE FROM product_image;",
+                "UPDATE article SET image_id = NULL;", "UPDATE logo SET image_id = NULL;",
+                "UPDATE seo SET meta_image_id = NULL;", "UPDATE person SET image_id = NULL;",
+                "UPDATE social_icon_link SET image_id = NULL;",
+                "DELETE FROM file_format;", "DELETE FROM file;", "DELETE FROM folder;"]
+
+# `make_seed.py media`: only chunk 08's rows (to stdout), for a database that has the rest.
+if len(sys.argv) > 1 and sys.argv[1] == "media":
+    print("BEGIN;")
+    print("\n".join(MEDIA_DELETE + media_seed_sql()))
+    print("COMMIT;")
+    sys.exit(0)
+
 # `make_seed.py review`: only chunk 12's rows (to stdout), for a database that already has the
 # rest (loading the whole seed would reset the admin passwords to the demo one).
 if len(sys.argv) > 1 and sys.argv[1] == "review":
@@ -139,6 +197,8 @@ lines = [
     "DELETE FROM review_stage;",
     "DELETE FROM review_workflow;",
     "DELETE FROM review_log;",
+    "-- Media library (chunk 08): the field values and files go before the rows they point at.",
+    *MEDIA_DELETE,
     *[f"DELETE FROM {t};" for t in reversed(list(COMPONENTS))],
     *[f"DELETE FROM {t};" for t in reversed(ZONE_TABLES)],
     *[f"DELETE FROM {t};" for t in ORDER],
@@ -209,6 +269,10 @@ for o in json.loads((SEED_09 / "content_owner.json").read_text())["owners"]:
 start = schema.index("-- STAMPS BEGIN")
 end = schema.index("-- STAMPS END")
 lines.append(schema[start:end].rstrip())
+# Chunk 08: folders, files, formats and the field values (after the owners: product_image rows
+# take their product's creator and locale).
+lines.append("-- media library (chunk 08, agents/chunks/08-media-library/seed/)")
+lines += media_seed_sql()
 # Chunk 07: a translation record for every seeded non-default draft (or only) row, translated
 # from en. Its stamp is the en tree's when the target was edited after it, else the target's own
 # updated_at, so English changes made after the last edit of the translation read outdated

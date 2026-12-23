@@ -19,6 +19,7 @@ import { RolesSections } from "./RolesGallery";
 import { ReviewSections } from "./ReviewGallery";
 import { HistorySections } from "./HistoryGallery";
 import { ReleaseSections } from "./ReleasesGallery";
+import { MediaSections } from "./MediaGallery";
 
 /*
  * /gallery: the edit view's components on sample data, in every state (empty, filled, error,
@@ -112,6 +113,7 @@ export function Gallery() {
         <ReviewSections Section={Section} Demo={Demo} />
         <HistorySections Section={Section} Demo={Demo} />
         <ReleaseSections Section={Section} Demo={Demo} />
+        <MediaSections Section={Section} Demo={Demo} />
 
         <Section title="Slug (uid)">
           <Demo label="follows the title (new entry)"><UidDemo init="hello-mars" linked available /></Demo>
@@ -132,7 +134,6 @@ export function Gallery() {
 
         <Section title="Fields of later chunks">
           <Demo label="relation"><FieldPlaceholder label="Categories" kind="relation" /></Demo>
-          <Demo label="media"><FieldPlaceholder label="Image" kind="media" /></Demo>
           <Demo label="component"><FieldPlaceholder label="SEO" kind="component" /></Demo>
           <Demo label="dynamic zone"><FieldPlaceholder label="Dynamic zone" kind="dynamic_zone" /></Demo>
         </Section>

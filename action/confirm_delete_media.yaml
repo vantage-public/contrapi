@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The desktop's "Delete file?" question (chunk 08). The web shows its own dialog.
+kind: confirm
+table: file
+label: Delete file
+dialog:
+  title: Delete this file?
+  description: '"${row.name}" and its sizes are deleted from the library and the buckets. This can''t be undone.'
+  confirm_label: Delete

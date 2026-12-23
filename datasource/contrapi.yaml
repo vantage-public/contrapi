@@ -40,6 +40,10 @@ invariants:
         // a pure author reads only their own entries' releases (Q1). Read-only (a query table).
         // release_action has its own rule on `locale` (table/release_action.yaml).
         "entry_release" => true,
+        // Chunk 08: the Media Library. Files and folders say who uploaded or created them;
+        // product_image is a component (stamped from its product); file_usage is narrowed like
+        // the worklists (by the entry's creator). Spec: agents/chunks/08-media-library/notes/access.md
+        "file" | "folder" | "product_image" | "file_usage" => true,
         "localized_entry" | "translation" => false,
         _ => throw `table ${table_name} has a locale this rule doesn't know; list it in datasource/contrapi.yaml or give it its own rule`
       };
@@ -53,10 +57,13 @@ invariants:
       let reviewer = roles.contains("reviewer");
       let translator = roles.contains("translator");
       let is_owned = owned;
+      // Chunk 08 (Q5): every role reads every file and folder (an author picks the logo someone
+      // else uploaded); writes stay as owned. Translators upload and change their own files.
+      let media = table_name == "file" || table_name == "folder";
 
       // Reads: everyone reads every row, except a person whose only reading role is author,
       // who reads the rows they created (Strapi's "is creator"). No known role: nothing owned.
-      if !(admin || editor || reviewer || translator) && is_owned {
+      if !(admin || editor || reviewer || translator) && is_owned && !media {
         if author && me != () { table.where("created_by_id", me); } else { table.where("created_by_id", "-"); }
       }
 
@@ -67,6 +74,7 @@ invariants:
         if editor && (row.locale == () || mine.len() == 0 || mine.contains(row.locale)) { return true; }
         if author && (!is_owned || (me != () && row.created_by_id == me)) { return true; }
         if translator && row.locale != () && mine.contains(row.locale) { return true; }
+        if translator && media && me != () && row.created_by_id == me { return true; }
         false
       };
       // Chunk 13: deleting a history version is part of writing one (a person's quick saves
@@ -86,6 +94,11 @@ invariants:
         if roles.len() == 0 || !(admin || editor || author || reviewer || translator) {
           return "Your account has no role yet; ask an administrator";
         }
+        if media {
+          if reviewer && !author && !editor && !admin && !translator { return "Reviewers don't change media"; }
+          let what = if table_name == "file" { "files" } else { "folders" };
+          return `You may only change your own ${what}`;
+        }
         if translator && !author && !editor && !admin && mine.len() == 0 {
           return "You have no languages assigned; ask an administrator";
         }
@@ -103,6 +116,7 @@ invariants:
       });
       table.before_delete(|id, row| {
         if !may_delete.call(row) {
+          if media && translator && !author && !editor && !admin { throw "Translators don't delete media"; }
           if translator && !author && !editor && !admin && mine.len() > 0 { throw "Translators don't delete entries"; }
           throw why.call(row);
         }

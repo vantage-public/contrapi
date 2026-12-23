@@ -11,6 +11,9 @@ columns:
   published_at: { type: timestamp, label: Published }
   created_at: { type: timestamp, label: Created }
   updated_at: { type: timestamp, label: Updated }
+  # Chunk 08: the media field: a file of the Media Library (its address is the file row's `url`).
+  image_id: { type: int, label: Image, references: { table: file, kind: has_one, name: image } }
+  image.url: { type: string, label: Image address }
   created_by_id: { type: string, references: { table: admin_name, kind: has_one, name: created_by }, label: Created by }
   updated_by_id: { type: string, references: { table: admin_name, kind: has_one, name: updated_by }, label: Updated by }
   # Who created and last changed the row, for the edit view's Information box.
@@ -58,12 +61,12 @@ references:
 # in lib/content.rhai (agents/chunks/02-edit-view/notes/save-and-create.md, validation.md).
 # Chunk 12: the review columns read entry_review_state.
 postgres:
-  listen: [logo, entry_review, review_stage, review_workflow_type]
+  listen: [logo, file, entry_review, review_stage, review_workflow_type]
 hook:
   normalise: |
     import "content" as content;
     content::normalise("logo", record, stored, op, session, now())
   validate: |
     import "content" as content;
-    let refusal = content::validate("logo", #{ logo: table("logo"), locale: table("locale") }, record, stored, op, session);
+    let refusal = content::validate("logo", #{ logo: table("logo"), locale: table("locale"), file: table("file") }, record, stored, op, session);
     if refusal != () { throw refusal; }

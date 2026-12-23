@@ -1,63 +1,74 @@
-# Serving files, and the media shape chunk 10 answers
+# Serving files, the four LaunchPad frontends, and the media shape chunk 10 answers
 
 ## What Vantage already does
 
-- `media:` routes on an API: the URL is the route plus the row id, `public` or `signed_in`,
-  the table's rules decide per request, typed from the bytes (PNG, JPEG, WebP, GIF, MP4/MOV,
-  WebM, PDF inline; anything else, SVG included, as a download typed by `content_type`),
-  `nosniff`, `CSP: sandbox`, `Cache-Control` from `cache`, `ETag`, `Range`. `vantage.gen.ts`
-  exports the routes as `media`. Nothing to build.
-- Media requests count against the API's `rate_limit`: `burst` must cover a page of thumbnails.
+- "The address is data" (file-stores.md): the file row holds the full public address, copied
+  from the public table's `url` when the object was written. Pages, entities, the web app and
+  chunk 10 send that text and never load a bucket. Nothing to build.
+- `cache_control` on the public table: every object is written `public, max-age=31536000,
+  immutable`; an address never changes its bytes (a new upload or replace gets a new key).
+- Not used (owner's decision): `media:` routes, binary columns, `get_url`, any `/uploads/` route
+  on the app.
 
 ## What Strapi does
 
-The local provider writes files to `public/uploads/` and `strapi::public` serves them to anyone
-at `/uploads/<hash><ext>` (and each format at `/uploads/<format>_<hash><ext>`). The REST API and
-the admin both answer `url: "/uploads/…"`; LaunchPad's frontends prefix the Strapi address
-(`strapiImage()` in Next). There is no access check on a file: anyone with the name gets it.
+The local provider writes files to `public/uploads/`; `strapi::public` serves them to anyone at
+`/uploads/<hash><ext>` and `/uploads/<format>_<hash><ext>`. The REST API answers `url:
+"/uploads/…"` (relative); frontends prefix the Strapi address. With a cloud provider (S3, GCS)
+Strapi stores and answers **full** addresses (`https://…`), so full addresses are a normal Strapi
+answer that the frontends already handle.
 
-## Our design
+## Who gets a file
 
-One public route on the `admin` API, at Strapi's own path, so every stored `url` is exactly
-Strapi's:
+Everything in the public bucket is public through the CDN, as in Strapi (Q13 answer: every
+file, drafts' files included). The uploaded original stays private. Pages in the web admin use
+the same addresses (thumbnails = `formats.thumbnail.url`).
 
-```yaml
-# api/admin.yaml
-media:
-  /uploads/:
-    table: public_upload        # media_public datasource, ready variants only (storage.md)
-    column: content
-    content_type: mime
-    access: public
-    cache: 31536000             # a variant id never changes bytes (a replace makes a new hash)
-```
+## The four LaunchPad frontends (checked in `refs/launchpad`, 2026-12-22)
 
-- `/uploads/logo_6a13c79c4b.png`, `/uploads/thumbnail_logo_6a13c79c4b.png`: the row id is the
-  URL tail. The implementer checks first that an id with a dot and underscores is accepted as
-  the route's tail (the docs show UUIDs); if not, the id drops the extension
-  (`logo_6a13c79c4b`) and `url` becomes `/uploads/<hash>`, a difference chunk 10 notes.
-- Public like Strapi: files are not secret once uploaded (Q13 asks whether files only used by
-  unpublished entries should wait; recommendation: no, as Strapi).
-- `rate_limit` on the admin API: `burst` ≥ 120 (the library's first page shows up to 60
-  thumbnails, the picker as many).
-- The web admin uses `media.uploads + variant id`; the variant ids it needs come with the file
-  row (`formats` JSON and `hash`/`ext`), so no extra read.
-- Download: `<a href="/uploads/<hash><ext>" download="<name>">`; JPEG/PNG/PDF open inline
-  otherwise. Copy link: the absolute address `origin + url`.
-- SVG: served as a download-typed answer (`content_type: image/svg+xml` with
-  `Content-Disposition: attachment`); an `<img>` ignores the disposition and draws it, a direct
-  visit downloads it, and the sandbox CSP stops scripts either way. The implementer checks the
-  `<img>` case with the 7 seed SVG icons first (Q12).
+| frontend | field media (`image.url`, `images[]`, `metaImage`) | image blocks in `article.content` | needs |
+|---|---|---|---|
+| Next (`lib/strapi/strapiImage.ts`) | a URL not starting with `/` is used as is | `lib/utils.ts normalizeStrapiMediaUrl`: **any** URL whose path starts with `/uploads/` is rebuilt as `API_URL + path`, a full `https://cdn/…/uploads/x` included | `next/image` optimises in production: `next.config.mjs` `images.remotePatterns` must allow the CDN host. Today's entries: `localhost:1337 /uploads/**`, `https://${IMAGE_HOSTNAME} /uploads/**`, `*.strapiapp.com`. With public paths under `/media/`: **one added pattern** (`{ protocol: 'https', hostname: process.env.IMAGE_HOSTNAME, pathname: '/media/**' }`, or the existing one's pathname changed). Development is `unoptimized`, so the test bucket's `https://storage.googleapis.com/<bucket>/media/…` addresses just work (checked 2026-12-23 against refs/launchpad/next: their path starts with the bucket name, so `normalizeStrapiMediaUrl` leaves them alone; a production build needs a `storage.googleapis.com` or CDN-host pattern with that pathname) |
+| TanStack (`src/lib/strapi/strapi-image.ts`, `src/lib/utils.ts`) | as Next (as is) | same `/uploads/` rewrite as Next | nothing (plain images, no allow-list) |
+| Astro (`src/lib/media.ts`) | `strapiMedia`: `http…` and `//…` as is | `normalizeStrapiMediaUrl`: same `/uploads/` rewrite | nothing (deliberately plain `<img>`, no Astro image service) |
+| Nuxt (`shared/lib/media.ts`, `StrapiMedia.vue`) | `strapiMedia`: `http…` as is | `BlocksNode.vue` → `normalizeStrapiMediaUrl`: same rewrite | nothing (deliberately plain `<img>`, not `<NuxtImg>`) |
 
-### Chunk 10 (REST, its own port, no `media:`)
+Consequences:
 
-`GET /uploads/{file}` (`strapi_media`, 10's overview.md) answers `302` to
-`${profile.media_public_base}/uploads/{file}` (the admin API's public address), with no read:
-the media route itself answers 404 for an unknown name. LaunchPad frontends keep `url:
-"/uploads/…"` and their Strapi base URL, so nothing changes for them; `next/image` follows the
-redirect (check in 10's switch test; else 10 answers absolute URLs, an allowed difference).
+- Full addresses work in all four for media fields. Only Next needs a config change, and only
+  for production image optimisation.
+- **The public path must not start with `/uploads/`**, or every image block in all four frontends
+  is sent to the API host (where, with no `/uploads/` route, it 404s). Hence the public prefix
+  `media/` (storage.md) and CDN addresses `https://<cdn host>/media/<hash><ext>`. The
+  alternative (keep `uploads/` so Next needs only `IMAGE_HOSTNAME`, and have chunk 10 answer
+  `GET /uploads/{file}` with a 302 to the CDN for the blocks) needs an `/uploads/` route; the owner
+  ruled it out for the app, and it is Q16 for chunk 10's REST API.
+- Directly on the bucket without the CDN (the local test bucket), addresses are
+  `https://storage.googleapis.com/<bucket>/media/…`:
+  the path starts with the bucket name, so no frontend rewrites them either.
+- Draft mode's stega markers: the frontends strip them from URLs; nothing for us.
 
-### The Strapi file object (what 10's `strapi::media(row)` builds)
+## SVG and other active types: the response headers
+
+- `put_file` writes only `content_type` (we pass the type found from the bytes) and the table's
+  `cache_control` onto the object. It can't set `Content-Security-Policy`,
+  `X-Content-Type-Options` or `Content-Disposition`, and GCS object metadata can't carry a CSP
+  anyway (only standard fields and `x-goog-meta-*`, which GCS returns as `x-goog-meta-*`
+  headers, not as the header itself).
+- So the headers are a **CDN response-header rule** on the backend bucket, for every object
+  (infrastructure.md): `Content-Security-Policy: default-src 'none'; img-src 'self' data:;
+  media-src 'self'; style-src 'unsafe-inline'; sandbox` and `X-Content-Type-Options: nosniff`.
+  An `<img>` of an SVG never runs script anyway; the header covers someone opening the SVG
+  (or an HTML-typed file) directly at its address. Images, video, PDFs are unaffected.
+- What bypasses the CDN goes without them: a public-read bucket's own
+  `storage.googleapis.com/<bucket>/…` address. That origin isn't ours (no cookies of ours), so
+  a script there can't reach the admin; still, infrastructure.md recommends the bucket readable
+  **only by the CDN** (Q18), so the CDN address is the only way in.
+- The bucket is readable by everyone (Q18 B), so its own address bypasses the CDN's headers
+  (infrastructure.md, "The CDN"). Locally there is no such header; the test bucket holds our own
+  test files.
+
+## The Strapi file object (what chunk 10's `strapi::media(row)` builds)
 
 From a `file` row, no other read (`formats` is stored JSON text in Strapi's shape):
 
@@ -65,40 +76,33 @@ From a `file` row, no other read (`formats` is stored JSON text in Strapi's shap
 { "id": 38, "documentId": "vaipw3ju1syr4fjte2vstyry", "name": "LaunchPad.jpg",
   "alternativeText": null, "caption": null, "focalPoint": null,
   "width": 1920, "height": 967,
-  "formats": { "thumbnail": { "ext": ".jpg", "url": "/uploads/thumbnail_LaunchPad_….jpg",
-      "hash": "thumbnail_LaunchPad_…", "mime": "image/jpeg", "name": "thumbnail_LaunchPad.jpg",
-      "path": null, "size": 5.71, "width": 245, "height": 123, "sizeInBytes": 5713 },
-    "small": { … }, "medium": { … }, "large": { … } },
-  "hash": "LaunchPad_…", "ext": ".jpg", "mime": "image/jpeg", "size": 38.91,
-  "url": "/uploads/LaunchPad_….jpg", "previewUrl": null, "provider": "local",
-  "provider_metadata": null, "createdAt": "…Z", "updatedAt": "…Z", "publishedAt": "…Z" }
+  "formats": { "thumbnail": { "ext": ".jpg",
+      "url": "https://media.<domain>/media/thumbnail_LaunchPad_0a1b2c3d4e5f6a7b.jpg",
+      "hash": "thumbnail_LaunchPad_0a1b2c3d4e5f6a7b", "mime": "image/jpeg",
+      "name": "thumbnail_LaunchPad.jpg", "path": null, "size": 5.71, "width": 245,
+      "height": 123, "sizeInBytes": 5713 }, "small": { … }, "medium": { … }, "large": { … } },
+  "hash": "LaunchPad_0a1b2c3d4e5f6a7b", "ext": ".jpg", "mime": "image/jpeg", "size": 38.91,
+  "url": "https://media.<domain>/media/LaunchPad_0a1b2c3d4e5f6a7b.jpg", "previewUrl": null,
+  "provider": "local", "provider_metadata": null,
+  "createdAt": "…Z", "updatedAt": "…Z", "publishedAt": "…Z" }
 ```
 
-- `provider`: Strapi answers `"local"`; ours stores `contrapi`. 10 answers `"local"` for
-  contract parity unless the user prefers ours (10's allowed-differences list).
-- `size` in KB with 2 decimals, `sizeInBytes` only inside formats (Strapi's quirk, kept).
-- `formats` keys in Strapi's insertion order don't matter (JSON maps; 10 already allows it).
-- Multiple media (`product.images`): an array ordered by `product_image.position`. Every seed
-  product has images, so what Strapi answers for an empty one (`null` or `[]`) is unchecked:
-  10 adds a golden file with a product whose images were removed.
-- Single media not set: `null` (10 then no longer needs its placeholder, response-shape.md
-  "Media before chunk 08").
-- populate: media attributes come from 08's catalogue `content::media_fields(t)` (media-fields.md):
-  `#{ name, column | link_table, multiple, allowed, required }`, replacing the "short list" in
-  10's response-shape.md `attributes(t)`.
-- Reads: one `file` read by id `IN (…)` per request for all media of the page (10's
-  populate-and-performance.md row "media (08)").
-- `GET /api/upload/files` and `/api/upload/folders` (Strapi's content-API upload routes): not
-  used by LaunchPad; not in 10's scope unless the user adds it.
-
-## Anti-patterns left behind
-
-- A replaced file keeps its URL (Strapi keeps `hash`), so browsers and CDNs keep showing the
-  old picture until their cache runs out. Ours: a new hash, a new URL, `cache` of a year.
+- `url` and each format's `url` are full addresses (a difference from the local-provider
+  Strapi LaunchPad was seeded with; the same shape Strapi's own cloud providers answer). 10's
+  contract tests compare `url` by its file name, an allowed difference.
+- `provider`: Strapi answers `"local"`; ours stores `contrapi`. 10 answers `"local"` for parity
+  unless the owner prefers ours.
+- Multiple media (`product.images`): an array ordered by `product_image.position`.
+- Single media not set: `null`; 10 drops its placeholder.
+- Image blocks: the block's object is refreshed from the `file` row by `id` on read (media-fields.md),
+  so a replaced file shows its new address in old blocks.
+- populate: 08's catalogue `content::media_fields(t)` (media-fields.md) replaces 10's short list;
+  one `file` read by id `IN (…)` per request.
 
 ## How it is checked
 
-- Media route: `curl -i <admin>/uploads/<variant id>` 200 with the type, 404 for a `pending`
-  variant and an unknown id, no cookie needed (the API's testing.md); a check in the
-  pipeline's probe.
-- REST shape: chunk 10's contract tests drop their `"<media>"` mask once 08 lands.
+- After a confirm (checked 2026-12-23 on the test bucket): `curl -I <url>` 200 with the found `Content-Type` and
+  `Cache-Control: public, max-age=31536000, immutable`; the same `url` text in the row, the
+  entity and the REST answer.
+- In the cloud: the same `curl -I` through the CDN shows the two security headers and
+  `Age`/cache hits on the second request; the bucket's own address answers 403 (Q18 A).

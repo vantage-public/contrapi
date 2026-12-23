@@ -7,9 +7,10 @@
   `put_file` (files.md, "Upload on the desktop") through the same derive step as the web. No
   screen work beyond the page YAML.
 - The web client: live lists over entities (`files`, `folders`, `file_usage`), `$actions` per
-  record, actions as runs, the media route for every picture (`media.uploads`), the session
-  cookie for media after sign-in (already set by the web app? the implementer checks; the
-  public route needs none).
+  record, actions as runs. Every picture comes from the row's stored public address (`url`,
+  `formats.thumbnail.url`): no cookie, no route, no bucket read. Download is
+  `<a href={url} download>` (a cross-origin `download` attribute is ignored by browsers, so
+  images open in a tab; Q20 if a forced download matters); Copy link copies `url`.
 - Sorting, filtering, paging on the server (vantage-web: leave them to the server).
 
 ## What Strapi shows (5.58 = 5.66's new page, from the source; the live page was not opened, Q14)
@@ -76,9 +77,10 @@ Route `/media` in the web admin's left menu (Strapi's position: below Content Ma
   an image used in an images-only field can only be replaced by an image), Download, Copy link,
   Delete (disabled with the reason when used, Q4).
 - Replace: `start_upload` with `replace_of`; on confirm the file row keeps `id` and
-  `document_id` (every entry keeps it), gets a new `hash`, `url`, variants; the old variants and
-  the old original object are deleted after the row points at the new ones. Toast "File
-  replaced." (Strapi's words).
+  `document_id` (every entry keeps it), gets a new `hash`, new public keys and addresses (`url`,
+  `formats`); the old public objects and the old original are deleted after the row points at
+  the new ones (CDN copies of the old address may live on until their cache ends; nothing links
+  to them). Toast "File replaced." (Strapi's words).
 
 ## How it is checked
 

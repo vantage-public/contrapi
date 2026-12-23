@@ -55,20 +55,30 @@ const BLOCKS = ["hero_blocks", "cta_blocks", "features_blocks", "faq_blocks", "b
   "form_section_blocks"];
 const COMPONENTS = ["seos", "navbars", "footers", "links", "buttons", "perks", "people", "blocks", ...BLOCKS,
   "globe_cards", "ray_cards", "graph_cards", "social_media_cards", "steps", "launches", "forms", "sections",
-  "social_icon_links", "form_inputs", "graph_top_items", "ray_items"];
+  "social_icon_links", "form_inputs", "graph_top_items", "ray_items", "product_images"];
 equal("the schema lists the 12 content entities, the 32 component tables and the menu's waiting counts",
   tables.map((t) => t.name).sort(),
   [...LISTS.map(([t]) => t).filter((t, i, a) => a.indexOf(t) === i), ...COMPONENTS, "waiting_by_type",
     "locales", "translation_todo", "entry_queue", "review_stages", "review_workflow_types", "history_versions",
-    "releases", "release_actions", "entry_releases"].sort());
+    "releases", "release_actions", "entry_releases", "files", "folders", "file_usages"].sort());
 const actionNames = (() => { try { return (JSON.parse(schema).actions ?? []).map((a) => a.name).sort(); } catch { return []; } })();
 // Chunk 09: me, record_actions (who may do what, per record) and check_delete. No action about
 // people (roles, languages, sessions) is served: they are managed on the desktop.
 equal("the schema's actions", actionNames,
-  ["add_to_release", "assign_entry", "assignee_options", "check_delete", "check_publish", "check_release", "check_uid", "clone_entry", "create_entry", "create_translation", "delete_entries",
-    "delete_release", "describe_fields", "discard_draft", "generate_uid", "mark_translated", "me", "move_stage", "publish_entries", "record_actions", "release_from_skipped",
+  ["add_to_release", "assign_entry", "assignee_options", "check_delete", "check_publish", "check_release", "check_uid", "clone_entry", "confirm_upload", "create_entry", "create_folder", "create_translation", "delete_entries",
+    "delete_media", "delete_release", "describe_fields", "discard_draft", "generate_uid", "mark_translated", "me", "media_settings", "move_media", "move_stage", "publish_entries", "record_actions", "release_from_skipped",
     "release_publish", "release_readiness", "release_rights", "remove_from_release", "restore_version", "review_options", "save_filled_translation", "save_release",
-    "set_release_action_type", "sign_in", "sign_out", "snapshot_version", "translation_diff", "unpublish_entries", "version_preview"]);
+    "set_release_action_type", "sign_in", "sign_out", "snapshot_version", "start_upload", "translation_diff", "unpublish_entries", "version_preview"]);
+// Chunk 08: files are read and their details written; their addresses, uploads, deletes and
+// moves go through the media actions. No bucket table is served (the address is data).
+const fileCols = tables.find((t) => t.name === "files")?.columns ?? [];
+equal("files: only the details are writable", fileCols.filter((c) => c.writable).map((c) => c.name).sort(),
+  ["alternative_text", "caption", "folder_id", "name"]);
+check("no bucket or tool table is served", !tables.some((t) => ["media_staged", "media_original", "public_file", "media_probe", "media_render"].includes(t.name)),
+  "an object-store or tool table is an entity");
+check("files carry their address as data (url, formats), no key of a private object",
+  fileCols.some((c) => c.name === "url") && fileCols.some((c) => c.name === "formats") && !fileCols.some((c) => ["original_key", "staged_key", "pending", "key"].includes(c.name)),
+  JSON.stringify(fileCols.map((c) => c.name)));
 // Chunk 14: releases are read-only for clients; every write goes through the release actions.
 check("releases, their entries and entry_releases are read-only",
   ["releases", "release_actions", "entry_releases"].every((n) => tables.find((t) => t.name === n)?.read_only === true),
@@ -94,7 +104,7 @@ check("locales are read-only, translation records aren't served",
 // Saves are updates of the editable fields only (chunk 02): no column outside the form is writable.
 const articleCols = tables.find((t) => t.name === "articles")?.columns ?? [];
 equal("articles: the writable columns are the form's fields",
-  articleCols.filter((c) => c.writable).map((c) => c.name).sort(), ["content", "description", "slug", "title"]);
+  articleCols.filter((c) => c.writable).map((c) => c.name).sort(), ["content", "description", "image_id", "slug", "title"]);
 const perkCols = tables.find((t) => t.name === "perks")?.columns ?? [];
 equal("perks: the writable columns are its field, its parent columns and its position",
   perkCols.filter((c) => c.writable).map((c) => c.name).sort(), ["plan_additional_perks_id", "plan_perks_id", "position", "product_id", "text"]);
@@ -191,7 +201,7 @@ if (signedOutOnly) {
   equal("article fields and which are required",
     (fieldsRun.result?.fields ?? []).map((f) => [f.name, f.kind, f.required]),
     [["title", "string", false], ["description", "text", true], ["slug", "uid", false], ["content", "blocks", false],
-      ["dynamic_zone", "dynamic_zone", false], ["seo", "component", false]]);
+      ["image_id", "media", false], ["dynamic_zone", "dynamic_zone", false], ["seo", "component", false]]);
   const gen = await s.invoke("generate_uid", { type: "article", field: "slug", locale: "en", values: { title: "Case Study: How AstroContent Launched" } });
   equal("generate_uid slugifies a title", gen.result?.value, "case-study-how-astro-content-launched");
   const taken = await s.invoke("check_uid", { type: "article", field: "slug", locale: "en", value: draft.slug });
@@ -563,6 +573,7 @@ if (signedOutOnly) {
   await rolesProbe(token);
   await historyProbe(token);
   await releasesProbe(token);
+  await mediaProbe(token);
 
   // delete_entries: its refusals only, so the seeded data stays as it is (the deletes
   // themselves are covered by tests/scenarios/delete-entries.yaml).
@@ -1038,4 +1049,63 @@ async function releasesProbe(adminToken) {
   ok("delete_release the empty planned release", await c.invoke("delete_release", { release_id: copy.result?.id }));
   ok("delete the throwaway plans", await c.invoke("delete_entries", { type: "plan", document_ids: [planDoc, plan2Doc], all_locales: true }));
   c.close();
+}
+
+// Chunk 08: the Media Library's rows and refusals that need no bucket (CI has none, Q11): the
+// seeded files and folders read, a used file can't be deleted, a client can't write an address,
+// the folder and upload rules refuse, a reviewer uploads nothing, an author changes only their
+// own files. Every write made here is undone. Spec: agents/chunks/08-media-library/notes/access.md
+async function mediaProbe(token) {
+  const s = await connect(api, token);
+  let n = 0;
+  // A filter of its own per read (see historyProbe): one more value in the `not_in` list each time.
+  const list = async (conn, table, where = []) => rows(await conn.send({ t: "open_table", table, where: [...where, ["name", "not_in", [`zz-m-${++n}`]]], limit: 200 }));
+  const files = await list(s, "files");
+  check("the seeded files are served (43 from LaunchPad, maybe more uploaded since)", files.length >= 43, String(files.length));
+  equal("the seeded folders in Home", (await list(s, "folders", [["parent_key", "eq", 0]])).map((r) => r.name).sort(), ["logos", "meta-images", "users"]);
+  const launchpad = files.find((r) => r.name === "LaunchPad.jpg");
+  check("LaunchPad.jpg is used (by SEO components)", (launchpad?.use_count ?? 0) > 0, JSON.stringify(launchpad?.use_count));
+  check("its uses are listed", rows(await s.send({ t: "open_table", table: "file_usages", where: [["file_id", "eq", Number(launchpad?.id)]], limit: 50 })).length > 0, "no usage rows");
+  refused("delete_media of a used file (must be refused, nothing deleted)",
+    await s.invoke("delete_media", { file_ids: [Number(launchpad?.id)], folder_ids: [] }), /is used in/);
+  refused("a client write of a file's address (must be refused: not writable)",
+    await s.send({ t: "flash", table: "files", rid: String(launchpad?.id), patch: { url: "https://example.invalid/x.jpg" } }), /./);
+  refused("a file name with a slash (must be refused by the hook)",
+    await s.send({ t: "flash", table: "files", rid: String(launchpad?.id), patch: { name: "a/b.jpg" } }), /invalid characters/);
+  refused("create_folder with a taken name (must be refused)", await s.invoke("create_folder", { name: "logos" }), /already exists here/);
+  refused("create_folder with a slash (must be refused)", await s.invoke("create_folder", { name: "a/b" }), /can't contain/);
+  refused("start_upload of an empty file (must be refused)", await s.invoke("start_upload", { name: "zz.png", content_type: "image/png", size: 0 }), /The file is empty/);
+  refused("start_upload over the size limit (must be refused)", await s.invoke("start_upload", { name: "zz.mp4", content_type: "video/mp4", size: 900000000 }), /is larger than/);
+  ok("media_settings", await s.invoke("media_settings", {}));
+  const stamp = `zz-probe-${Date.now().toString(36)}`;
+  const made = await s.invoke("create_folder", { name: stamp });
+  ok("create_folder a throwaway folder", made);
+  const fid = Number(made.result?.id);
+  const logos = (await list(s, "folders", [["parent_key", "eq", 0]])).find((r) => r.name === "logos");
+  ok("move it into logos", await s.invoke("move_media", { file_ids: [], folder_ids: [fid], to_folder_id: Number(logos?.id) }));
+  ok("delete the throwaway folder", await s.invoke("delete_media", { file_ids: [], folder_ids: [fid] }));
+  s.close();
+
+  const emailOf = (role) => authorEmail.replace(/^ci-author@/, `ci-${role}@`);
+  for (const role of ["reviewer", "author"]) {
+    const anon = await connect(api);
+    const signIn = await anon.invoke("sign_in", { email: role === "author" ? authorEmail : emailOf(role), password });
+    anon.close();
+    ok(`sign_in as the ${role}`, signIn);
+    const c = await connect(api, signIn.result?.token);
+    const someone = (await list(c, "files", [["name", "eq", "LaunchPad.jpg"]]))[0];
+    check(`the ${role} reads files uploaded by others (Q5)`, Boolean(someone), "LaunchPad.jpg not visible");
+    refused(`the ${role} can't change another person's file`,
+      await c.send({ t: "flash", table: "files", rid: String(someone?.id), patch: { alternative_text: "zz" } }), /./);
+    if (role === "reviewer") {
+      refused("the reviewer can't upload", await c.invoke("start_upload", { name: "zz.png", content_type: "image/png", size: 10 }), /isn't allowed/);
+      refused("the reviewer can't create folders", await c.invoke("create_folder", { name: `${stamp}-r` }), /isn't allowed/);
+    } else {
+      const f = await c.invoke("create_folder", { name: `${stamp}-a` });
+      ok("the author creates a folder", f);
+      refused("the author can't delete another person's file", await c.invoke("delete_media", { file_ids: [Number(someone?.id)], folder_ids: [] }), /only its uploader or an editor/);
+      ok("the author deletes their own folder", await c.invoke("delete_media", { file_ids: [], folder_ids: [Number(f.result?.id)] }));
+    }
+    await signOutAndCheck(`sign_out the ${role}`, api, c, signIn.result?.token);
+  }
 }

@@ -9,6 +9,8 @@ columns:
   form_section_block_id: { type: string, label: Form next to section block, references: { table: form_section_block, kind: has_one, name: form_section_block } }
   position: { type: int, label: Position }
   updated_at: { type: timestamp, label: Updated }
+  # Chunk 08: the media field: a file of the Media Library (its address is the file row's `url`).
+  image_id: { type: int, label: Image, references: { table: file, kind: has_one, name: image } }
   # The entry row this belongs to, stamped on insert and never changed (chunk 06 status.md).
   entry_type: { type: string, label: Entry type }
   entry_id: { type: int, label: Entry }

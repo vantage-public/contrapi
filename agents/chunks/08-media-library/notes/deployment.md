@@ -2,41 +2,29 @@
 
 ## What Vantage already does
 
-- `auth: identity` on GCS: ADC on the desktop, the metadata server on GKE (Workload Identity).
-  No keys, no secrets for the bucket.
-- Profiles: `${profile.media_bucket_url}` per env file.
+- `auth: identity` on GCS: ADC on the desktop, the metadata server on the cloud (Workload
+  Identity). No keys, no secrets for the buckets on any profile (Q17 B).
+- Profiles: `${profile.media_bucket_url}`, `${profile.image_bucket}`, `${profile.image_url}` in
+  the datasources, `${profile.max_image}` through `application.yaml`'s `media_max_mb`.
 
-## Settings
+The cloud side (buckets, CDN, CORS, roles, Workload Identity) is `infrastructure.md`, built by
+the owner's Terraform. This note is the app side, as built 2026-12-23.
+
+## App settings
 
 | where | what |
 |---|---|
-| `.env.local`, `.env.ci` | `MEDIA_BUCKET_URL=https://storage.googleapis.com/contrapi-media-nonprod` |
-| `.env.prod` / the deploy | `MEDIA_BUCKET_URL=https://storage.googleapis.com/contrapi-media-prod` |
-| `application.yaml` variables | `media_max_bytes` (20971520), `media_formats` (`thumbnail:245x156,large:1000,medium:750,small:500`) |
-| `Dockerfile` server stage | `USER root`, `apt-get install -y --no-install-recommends imagemagick file`, `USER vantage`; `COPY scripts/media-tool`; `COPY datasource` already there |
-| GKE | the pod's Kubernetes service account annotated for `contrapi-media@inlaid-agility-461020-e4.iam.gserviceaccount.com` (the user's Argo setup) |
-| CI | Q11: CI needs no bucket if the scenario and API checks stub the tool and never upload; a smoke upload needs GitHub keyless federation, which needs the user's go-ahead |
+| env files / environment, every profile | `MEDIA_BUCKET_URL`, `IMAGE_BUCKET`, `IMAGE_URL`, `MAX_IMAGE` (infrastructure.md "Profile variables"); an unset one stops the connect |
+| `application.yaml` variables | `media_max_mb: "${profile.max_image}"` (20 when not a number, at most 100: one PUT), `media_formats: thumbnail:245x156,large:1000,medium:750,small:500` |
+| `Dockerfile` server stage | `USER root`, `apt-get install -y --no-install-recommends imagemagick file`, `USER vantage`; `COPY --chmod=755 scripts/media-tool /app/project/scripts/media-tool`. Checked: the image builds on `romaninsh/vantage-server:1.21.1` (Debian bookworm, ImageMagick 6 `convert`/`identify`), the server starts with the ci profile, and `media-tool probe/render` work inside it |
+| `.github/workflows/checks.yaml` | the stack job passes placeholder media addresses (CI has no bucket, Q11); the scenarios job needs nothing (no bucket, no tool in a scenario) |
+| `composer.yaml` | nothing (no MinIO) |
+| LaunchPad Next (when its API switches, chunk 10) | `IMAGE_HOSTNAME=<CDN host>` and a `/media/**` remote pattern (serving-and-rest-shape.md) |
 
-## Bucket CORS (both buckets; a metadata write the coordinator makes, not this study)
+## The demo files in production
 
-```json
-[{ "origin": ["http://127.0.0.1", "http://localhost", "https://<prod admin host>"],
-   "method": ["PUT", "OPTIONS"],
-   "responseHeader": ["Content-Type", "x-goog-resumable"],
-   "maxAgeSeconds": 3600 }]
-```
-
-GCS matches `origin` exactly, port included: the desktop's API port changes on every start, so
-for nonprod list the dev ports used or `"*"` (nonprod only; the signed link is the authority,
-CORS only lets the browser send it). Applied with the JSON API
-(`PATCH storage/v1/b/<bucket>?fields=cors`) because the local gcloud crashes on Python 3.14.
-
-## Signing with a personal account (Q10)
-
-The local desktop runs as the user's ADC (`authorized_user`, romans@clubhousetag.com). A GCS
-V4 signed URL needs a service account's key or `signBlob`; if `presign_put` fails locally for
-that reason, the options are: ADC through service-account impersonation
-(`gcloud auth application-default login --impersonate-service-account
-contrapi-media@steel-beanbag-461019-t0.iam.gserviceaccount.com`, needs Token Creator on that
-account for the user), or a FEEDBACK.md request. The implementer tries `presign_put` on nonprod
-first and reports.
+`import_media_seed` runs on the desktop only (it reads the desktop's files folder). For a hosted
+database: point a desktop profile at that database and buckets and run it there, or copy the 115
+files with the GCS JSON API (`Cache-Control: public, max-age=31536000, immutable`, the exported
+`Content-Type`, the same keys) and then run `media_fill_addresses` on the desktop against that
+profile.

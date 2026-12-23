@@ -3,7 +3,7 @@
 ## What Vantage already does
 
 - One datasource rule (`datasource/contrapi.yaml`, keyed on `locale`) decides reads and writes
-  of every guarded table by the session's roles (chunk 09). `file`, `folder`, `file_variant`
+  of every guarded table by the session's roles (chunk 09). `file`, `folder`, `file_format`
   (through its reference to `file`), `product_image` and `file_usage` join it; nothing new is
   invented.
 - `allow:` on an action hides and refuses it per session; `$actions` per record on the web.
@@ -23,7 +23,7 @@
 Strapi has no reviewer or translator roles; folders have no owner check of their own beyond
 the right.
 
-## Proposal (Q5)
+## The rights (Q5 and Q7 answered 2026-12-22 as proposed)
 
 | right | super_admin | editor | author | reviewer | translator |
 |---|---|---|---|---|---|
@@ -36,13 +36,14 @@ the right.
 
 Why "author sees all": an Author in Strapi can't pick the company logo someone else uploaded and
 uploads a duplicate; and our edit view must show the files already attached to an entry, which
-the rule would hide (the public `/uploads/` route still shows the picture, but not its name or
-alt text). Languages don't apply: files aren't localized (`locale` NULL).
+the rule would hide (the public CDN address still shows the picture, but not its name or
+alt text). Rights apply to the rows and to the actions that write the buckets; the public
+objects themselves are readable by anyone with the address, as in Strapi. Languages don't apply: files aren't localized (`locale` NULL).
 
 ## How it is built
 
 - The rule's `switch`: `"file" | "folder" | "product_image"` → owned; a new flag
-  `reads_all = ["file", "folder", "file_variant"].contains(table_name)` skips the author read
+  `reads_all = ["file", "folder", "file_format"].contains(table_name)` skips the author read
   narrowing (Q5 A); writes use `may_write` with `is_owned`, so an author changes only rows they
   created; `"file_usage"` → owned like `entry_queue` (uses in entries they can see).
 - Translators: `may_write` lets a translator write only rows with their `locale`; files have

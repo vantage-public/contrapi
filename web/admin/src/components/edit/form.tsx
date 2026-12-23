@@ -3,6 +3,7 @@ import type { ContentType } from "../../contentTypes";
 import { BlocksEditor } from "./BlocksEditor";
 import { BooleanToggle, EnumSelect, FieldPlaceholder, JsonEditor, NumberField, TextAreaField, TextField, type FieldRule } from "./fields";
 import { UidInput } from "./UidInput";
+import { MediaField } from "../media/field";
 
 export type UidExtra = {
   loadedValue: string | null;
@@ -38,6 +39,8 @@ export function FieldFor({
       return <JsonEditor rule={rule} value={str} onChange={onChange} error={error} disabled={disabled} />;
     case "blocks":
       return <BlocksEditor label={rule.label} required={rule.required} value={str} onChange={onChange} error={error} readOnly={disabled} />;
+    case "media":
+      return <MediaField rule={rule} value={value} onChange={onChange} error={error} disabled={disabled} />;
     case "uid":
       return uid ? (
         <UidInput rule={rule} value={str} onChange={onChange} error={error} notice={notice} disabled={disabled} {...uid} />
@@ -65,7 +68,7 @@ export function FormGrid({ t, rules, render }: { t: ContentType; rules: FieldRul
             return (
               <div key={cell.name} style={style} className="col-span-12 min-w-0 @lg:[grid-column:var(--span)]">
                 {/* Component fields (chunk 04) and dynamic zones (05) render once the server describes them. */}
-                {"placeholder" in cell && !((cell.placeholder === "component" || cell.placeholder === "dynamic_zone") && rule)
+                {"placeholder" in cell && !((cell.placeholder === "component" || cell.placeholder === "dynamic_zone" || cell.placeholder === "media") && rule)
                   ? <FieldPlaceholder label={cell.label} kind={cell.placeholder} />
                   : rule ? render(rule) : null}
               </div>

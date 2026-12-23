@@ -1,0 +1,120 @@
+#!/bin/sh
+# media-tool: ImageMagick and file(1) for the Media Library (chunk 08), run by the cmd datasource
+# datasource/media_tool.yaml. Two commands, each answering one JSON object:
+#
+#   media-tool probe  <path>                                   -> {kind, mime, width, height, frames, valid}
+#   media-tool render <input> <output> <spec> [<fit_w> <fit_h>] -> {width, height, bytes}
+#
+# <spec>: original (auto-orient, strip metadata, quality 80 or the upload's own when lower: the
+# upload's bytes are never published as they came), copy (bytes unchanged), or a size name with its
+# fit box (thumbnail 245 156, small 500 500, ...): oriented, stripped, resized to fit inside,
+# never enlarged; animated GIF and WebP keep every frame.
+# Only paths inside a run's temp folder are accepted (`/vantage-run-` in the path, no `..`), and
+# no value from the caller becomes an option: the arguments are fixed per spec.
+# Spec: agents/chunks/08-media-library/notes/upload-and-formats.md ("The tool")
+set -eu
+# A desktop app started from the Dock has a short PATH; Homebrew's ImageMagick lives here.
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+export PATH
+
+die() { printf '{"error":"%s"}\n' "$1"; exit 1; }
+
+check_path() {
+  case "$1" in
+    *..*) die "path not allowed" ;;
+    */vantage-run-*) ;;
+    *) die "path not allowed" ;;
+  esac
+  case "$1" in -*) die "path not allowed" ;; esac
+}
+
+if command -v magick >/dev/null 2>&1; then
+  CONVERT="magick"; IDENTIFY="magick identify"
+else
+  CONVERT="convert"; IDENTIFY="identify"
+fi
+
+# The ImageMagick format name for a type (the output is written as what the input is).
+fmt_of() {
+  case "$1" in
+    image/jpeg) echo JPEG ;; image/png) echo PNG ;; image/webp) echo WEBP ;; image/gif) echo GIF ;;
+    image/avif) echo AVIF ;; image/tiff) echo TIFF ;; *) echo "" ;;
+  esac
+}
+
+bytes_of() { wc -c < "$1" | tr -d ' '; }
+
+cmd="${1:-}"
+case "$cmd" in
+  probe)
+    in="${2:-}"; check_path "$in"; [ -f "$in" ] || die "no such file"
+    mime="$(file --mime-type -b -- "$in" 2>/dev/null || echo application/octet-stream)"
+    case "$mime" in image/x-tiff) mime=image/tiff ;; image/heif|image/heic) ;; esac
+    kind=file
+    case "$mime" in image/*) kind=image ;; video/*) kind=video ;; audio/*) kind=audio ;; esac
+    # file(1) reads some SVGs as text: look for the element.
+    if [ "$kind" = file ] && head -c 4096 -- "$in" | grep -qi '<svg'; then mime=image/svg+xml; kind=image; fi
+    if [ "$kind" = image ]; then
+      # One line per frame: "<width> <height>". An unreadable image answers valid=false.
+      if dims="$($IDENTIFY -format '%w %h\n' -- "$in" 2>/dev/null)" && [ -n "$dims" ]; then
+        frames="$(printf '%s\n' "$dims" | grep -c .)"
+        w="$(printf '%s\n' "$dims" | head -n 1 | cut -d' ' -f1)"
+        h="$(printf '%s\n' "$dims" | head -n 1 | cut -d' ' -f2)"
+        printf '{"kind":"image","mime":"%s","width":%s,"height":%s,"frames":%s,"valid":true}\n' "$mime" "$w" "$h" "$frames"
+      else
+        printf '{"kind":"image","mime":"%s","width":null,"height":null,"frames":0,"valid":false}\n' "$mime"
+      fi
+    else
+      printf '{"kind":"%s","mime":"%s","width":null,"height":null,"frames":0,"valid":true}\n' "$kind" "$mime"
+    fi
+    ;;
+  render)
+    in="${2:-}"; out="${3:-}"; spec="${4:-}"; fw="${5:-}"; fh="${6:-}"
+    check_path "$in"; check_path "$out"; [ -f "$in" ] || die "no such file"
+    mime="$(file --mime-type -b -- "$in" 2>/dev/null || echo application/octet-stream)"
+    fmt="$(fmt_of "$mime")"
+    frames=1
+    if [ -n "$fmt" ]; then frames="$($IDENTIFY -format '%n\n' -- "$in" 2>/dev/null | head -n 1 || echo 1)"; fi
+    case "$spec" in
+      copy)
+        [ "$in" = "$out" ] || cp -- "$in" "$out"
+        ;;
+      original)
+        [ -n "$fmt" ] || die "not a raster image"
+        tmp="$out.tmp"
+        # Quality 80, or the upload's own when it is lower (re-encoding a quality-50 JPEG at 80
+        # only makes it bigger).
+        q=80
+        if [ "$fmt" = JPEG ] || [ "$fmt" = WEBP ]; then
+          iq="$($IDENTIFY -format '%Q' -- "$in[0]" 2>/dev/null || echo 80)"
+          case "$iq" in ''|*[!0-9]*) ;; *) [ "$iq" -gt 0 ] && [ "$iq" -lt 80 ] && q="$iq" ;; esac
+        fi
+        if [ "$frames" -gt 1 ]; then
+          $CONVERT "$in" -coalesce -auto-orient -strip -quality "$q" -layers optimize "$fmt:$tmp"
+        else
+          $CONVERT "$in[0]" -auto-orient -strip -quality "$q" "$fmt:$tmp"
+        fi
+        mv -f -- "$tmp" "$out"
+        ;;
+      thumbnail|small|medium|large)
+        [ -n "$fmt" ] || die "not a raster image"
+        case "$fw$fh" in ''|*[!0-9]*) die "bad size" ;; esac
+        tmp="$out.tmp"
+        if [ "$frames" -gt 1 ]; then
+          $CONVERT "$in" -coalesce -auto-orient -strip -resize "${fw}x${fh}>" -quality 80 -layers optimize "$fmt:$tmp"
+        else
+          $CONVERT "$in[0]" -auto-orient -strip -resize "${fw}x${fh}>" -quality 80 "$fmt:$tmp"
+        fi
+        mv -f -- "$tmp" "$out"
+        ;;
+      *) die "unknown spec" ;;
+    esac
+    if [ -n "$fmt" ] && dims="$($IDENTIFY -format '%w %h\n' -- "$out" 2>/dev/null | head -n 1)" && [ -n "$dims" ]; then
+      w="$(echo "$dims" | cut -d' ' -f1)"; h="$(echo "$dims" | cut -d' ' -f2)"
+    else
+      w=null; h=null
+    fi
+    printf '{"width":%s,"height":%s,"bytes":%s}\n' "$w" "$h" "$(bytes_of "$out")"
+    ;;
+  *) die "usage: media-tool probe <path> | render <in> <out> <spec> [w h]" ;;
+esac

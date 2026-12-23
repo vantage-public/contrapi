@@ -5,6 +5,13 @@ variables:
   # applies to versions that stop being current afterwards; versions already given an expiry
   # date keep it. Spec: agents/chunks/13-content-history/notes/retention.md
   history_retention_days: { type: number, default: 90 }
+  # Chunk 08: the largest upload in MB (MAX_IMAGE in the profile; 20 when 0 or not a number,
+  # at most 100: one PUT to the bucket), and the image sizes confirm_upload makes (Strapi's
+  # thumbnail and responsive breakpoints; a size the image isn't bigger than is skipped).
+  # The media datasources read MEDIA_BUCKET_URL, IMAGE_BUCKET and IMAGE_URL themselves.
+  # Spec: agents/chunks/08-media-library/notes/deployment.md, upload-and-formats.md
+  media_max_mb: { type: string, default: "${profile.max_image}" }
+  media_formats: { type: string, default: "thumbnail:245x156,large:1000,medium:750,small:500" }
 # Each profile reads .env.<profile>; every one sets SECRET_POSTGRES_URL (Postgres).
 profiles:
   local: {}  # .env.local: the composer Postgres (composer.yaml)

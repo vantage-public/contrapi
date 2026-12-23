@@ -104,7 +104,8 @@ Who sees which files in the picker: Q5 (Strapi: an Author picks from their own u
 
 Strapi stores the whole file object inside the block (`{"type":"image","image":{id?, url,
 alternativeText, width, height, formats…}}`; the seed's two image blocks per English and French
-article carry `url: /uploads/rocket_4_55fae57ea4.png` and `dashboard_106c0d6b4b.png` but no
+article carry `url: /uploads/rocket_4_55fae57ea4.png` and `dashboard_106c0d6b4b.png` (Strapi's
+relative addresses; the import replaces them with our full addresses, import.md) but no
 `id`). Ours keeps that JSON (02's storage, Strapi's format) and adds:
 
 - The Image entry of 02's block menu opens the picker (images only, one file) and writes the

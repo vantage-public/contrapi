@@ -20,6 +20,7 @@ import { HistoryPage } from "./pages/HistoryPage";
 import { PersonProvider } from "./person";
 import { ReleasesPage } from "./pages/ReleasesPage";
 import { ReleaseDetail } from "./pages/ReleaseDetail";
+import { MediaLibrary } from "./pages/MediaLibrary";
 // Built from src/tailwind.css by the Tailwind CLI (see README note in tailwind.css).
 import "./tailwind.gen.css";
 
@@ -55,6 +56,8 @@ const router = createBrowserRouter([
       // Releases (chunk 14): the Planned / Done list and one release, Strapi's routes.
       { path: "/plugins/content-releases", element: <ReleasesPage /> },
       { path: "/plugins/content-releases/:releaseId", element: <ReleaseDetail /> },
+      // The Media Library (chunk 08): folders, files, uploads, the details panel.
+      { path: "/media", element: <MediaLibrary /> },
       // The edit view's components with sample data, every state (no server rows).
       { path: "/gallery", element: <Gallery /> },
       { path: "*", element: <Navigate to="/" replace /> },

@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Copies LaunchPad's demo files into the buckets (chunk 08, desktop only, re-runnable): for each
+# seeded file row its original and Strapi's format files go from the desktop's files folder
+# (`launchpad-uploads/`, filled by scripts/copy-launchpad-media.sh from refs/launchpad) into the
+# public table under Strapi's own names, and the original also into the private originals
+# (`<file id>/seed<ext>`). Objects already there are skipped. Then media_fill_addresses writes
+# the addresses. `limit`: at most that many files per run (each run is one action run).
+# Spec: agents/chunks/08-media-library/notes/import.md (step 2)
+kind: script
+label: Import LaunchPad media
+icon: Download
+allow: 'false'
+params:
+  limit: { type: int, required: false, label: Files per run }
+returns:
+  files: { type: int }
+  objects: { type: int }
+  skipped: { type: int }
+  addresses: { type: int }
+body: |
+  let pub = table("public_file");
+  let orig = table("media_original");
+  let limit = if args.limit == () { 1000 } else { args.limit };
+  let files = 0;
+  let objects = 0;
+  let skipped = 0;
+  for f in table("file").where("original_key", "like", "/seed").sort("id", "asc").limit(1000).list() {
+    if files >= limit { break; }
+    if f.key == () { continue; }
+    let did = false;
+    if pub.action("head", #{ key: f.key }) == () {
+      pub.action("put_file", #{ key: f.key, path: `launchpad-uploads/${f.key}`, content_type: f.mime });
+      objects += 1; did = true;
+    } else { skipped += 1; }
+    if orig.action("head", #{ key: f.original_key }) == () {
+      orig.action("put_file", #{ key: f.original_key, path: `launchpad-uploads/${f.key}`, content_type: f.mime });
+      objects += 1; did = true;
+    } else { skipped += 1; }
+    for x in table("file_format").where("file_id", f.id).list() {
+      if pub.action("head", #{ key: x.key }) == () {
+        pub.action("put_file", #{ key: x.key, path: `launchpad-uploads/${x.key}`, content_type: x.mime });
+        objects += 1; did = true;
+      } else { skipped += 1; }
+    }
+    if did { files += 1; }
+  }
+  let filled = actions.media_fill_addresses(#{});
+  #{ files: files, objects: objects, skipped: skipped, addresses: filled.files }

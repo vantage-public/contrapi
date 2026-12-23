@@ -41,22 +41,23 @@ Rights: the query table is on `contrapi` and lists entries; it is narrowed like 
 (owned: an author sees only uses in their own entries, plus a count "and 3 entries you can't
 open").
 
-### Deleting (Q4, recommendation A)
+### Deleting (Q4 answered 2026-12-22: refuse while used)
 
-- **A (recommended): refuse while used.** `file.before_delete` counts `file_usage_flat` rows:
+- `file.before_delete` counts `file_usage_flat` rows:
   `This file is used in 3 entries (Article "Content delivery", …). Remove it from them first.`
   The delete dialog shows the list first and disables Delete; bulk delete names the used files
   and deletes none (all or nothing, Vantage's delete_all rule).
-- B: Strapi's way: delete and unlink everywhere (published rows change without a publish; a
-  required logo goes empty).
-- C: delete and unlink drafts only, refuse when a published row uses it.
 
 The delete action `delete_media` (`kind: script`, params `file_ids`, `folder_ids`, label
 "Delete"): checks every file the folders contain too (recursively), refuses as above or for
-rights (access.md) before deleting anything; then for each file deletes its `file_variant`
-rows, the `file` row (one transaction, `atomic: true` over the rows), then, outside the
-transaction, the `media_original` object (a failure there leaves an unreferenced object, never
-a row without bytes: file-stores.md's rule). Folders go after their contents, deepest first.
+rights (access.md) before deleting anything; then deletes the `file_format` rows and the `file`
+rows (one `atomic` block), then, outside the transaction, the objects through
+`media_forget(keys, original_key)`: the public objects (`public_file` row deletes of the
+original's and each size's key) and the private original. The row goes first, so a failure
+leaves unreferenced objects, never a row pointing at a missing file (file-stores.md's rule).
+The CDN may keep serving a deleted public address until its cache expires (a year): deleting
+stops new uses, it doesn't recall copies already cached (a CDN invalidation is a manual step if
+ever needed, Q19). Folders go after their contents, deepest first.
 
 Confirmation (mockup `library.html` dialog): "Delete 3 items? 2 files and 1 folder (with 5
 files inside). This can't be undone." Strapi's text "Delete {count} items?" kept as the title.

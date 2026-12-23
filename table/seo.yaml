@@ -19,6 +19,8 @@ columns:
   structured_data: { type: string, label: Structured data }
   meta_viewport: { type: string, label: Meta viewport }
   canonical_url: { type: string, label: Canonical URL }
+  # Chunk 08: the media field: a file of the Media Library (its address is the file row's `url`).
+  meta_image_id: { type: int, label: Meta image, references: { table: file, kind: has_one, name: meta_image } }
   updated_at: { type: timestamp, label: Updated }
   # The entry row this belongs to, stamped on insert and never changed (chunk 06 status.md).
   entry_type: { type: string, label: Entry type }

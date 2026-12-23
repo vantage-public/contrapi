@@ -16,6 +16,6 @@ is the person.
 | Ed (editor) | file | any unused | yes | yes | yes |
 | Ed (editor) | file | a used file | yes | yes | refused by the hook (Q4), not by the rule |
 | desktop | file, folder | any | yes | yes | yes, used files still refused by the hook (data integrity) |
-| visitor (no session) | public_upload | a `ready` variant | yes (route `/uploads/`) | – | – |
-| visitor (no session) | public_upload | a `pending` variant | 404 | – | – |
+| visitor (no session) | the public CDN address of a ready file | | yes (no app involved; a `curl` check, not an access test) | – | – |
+| any web session | the `media`, `media_public` datasources | | no entity serves them (api/admin.yaml lists neither) | – | – |
 | Ann (author) | file_usage | uses in Ed's entries | no (counted only) | – | – |

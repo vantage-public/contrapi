@@ -1,184 +1,144 @@
-# Storage: where the bytes and the rows live
+# Storage: two buckets, and the address as data
+
+**The owner's design (2026-12-22, binding), with the user's answers of the same day (Q17 B,
+Q16, Q18 B, Q2):** a private bucket for uploads and originals, a public images bucket for what
+pages show, the confirm action crossing from one to the other, and the file row holding the key
+and the full address. GCS only, keyless (`auth: identity`) on every profile, one set of
+datasource files, no MinIO. No bytes in Postgres, no media route, no `/uploads/` route.
+Built 2026-12-23 (chunk 08 implementer).
 
 ## What Vantage already does
 
-- A bucket as tables: `type: object-store` datasource, one table per prefix, five object
-  actions (`presign_put`, `head`, `move`, `put_file`, `save_to_file`); `auth: identity` on GCS
-  takes the token from gcloud ADC on a desktop and from the metadata server in the cloud (GKE
-  Workload Identity). Nothing to build.
-- Files in the app's own database: a `type: binary` column (Postgres `bytea`, 20 MB a cell),
-  served by an API's `media:` route at `<route><row id>`, checked against the table's rules on
-  every request, typed from the bytes, `nosniff` and `CSP: sandbox` always, `Range` for video,
-  `ETag`/304. Nothing to build.
-- Binary files never pass through an entity; a script holds at most 1 MB in a value, so bytes move
-  as files (`save_to_file` → tool → `put_file`).
-- Tables, rules, hooks, actions over Postgres as in chunks 01-14.
+- A bucket as tables: `type: object-store`, one table per prefix, five object actions
+  (`presign_put`, `head`, `move`, `put_file`, `save_to_file`), a row delete deletes the object
+  (vantage-actions file-stores.md). Nothing to build.
+- `public_url` on a table gives each row a `url` column (`public_url` + `/` + key);
+  `cache_control` is written onto every object `put_file` or `move` puts in that table.
+- "The address is data": the action that writes the final object reads its `url` and stores it
+  in the app's row; pages, APIs and frontends use the row's text and never load the store.
+- A tool's output into a bucket: `save_to_file` → the tool (a cmd table) → `put_file`.
+- `auth: identity` on GCS: the developer's ADC on the desktop, the metadata server (Workload
+  Identity) in the cloud. No keys anywhere.
+- The bucket's own lifecycle rule expires `uploads/`; Vantage cleans nothing.
 
-## What Vantage can't do (verified 2026-12-22, Vantage 1.21.6)
+## Verified (Vantage 1.21.25 desktop, 2026-12-23, test buckets; `experiments/gcs-probe.md` for 22 Dec)
 
-- **A media route can't serve an object-store table.** Experiment: a temporary
-  `api/zz_media_probe.yaml` with `media: { /zzprobe/files/: { table: zz_probe_files, column: key,
-  access: public } }` over the probe bucket table failed the API load with
-  ``media route `/zzprobe/files/`: `key` is not a `type: binary` column of `zz_probe_files` ``.
-- **An object-store table has no signed GET** (`get_url` exists only for binary columns), and
-  `public_url` needs a publicly readable bucket, which public access prevention forbids.
-
-So a file in the bucket can't reach a browser through contrapi today. That is the reason for the
-split below, and a FEEDBACK.md request (Q1 option C).
-
-## Keyless GCS: the connect experiment (2026-12-22)
-
-A temporary `datasource/zz_media_probe.yaml` (`type: object-store`,
-`url: https://storage.googleapis.com/contrapi-media-nonprod`, `auth: identity`, tables
-`zz_probe_staged: uploads/`, `zz_probe_files: files/`), removed right after:
-
-| step | result |
+| check | result |
 |---|---|
-| load | `configured object-store datasource datasource=zz_media_probe tables=2`, no warning |
-| `table("zz_probe_staged").list()`, `.count()`, `table("zz_probe_files").list()` | `[]`, `0`, `[]`: an authenticated, empty answer |
-| the same with the URL changed to a bucket that doesn't exist | `Object store refused the request (op: "list", key: "uploads/", status: 404, code: "NoSuchBucket")`: errors do surface, so the empty answer above is real |
-| JSON API, read only (`gcloud auth print-access-token`) | both buckets empty; nonprod: `europe-west2`, uniform access, **public access prevention enforced**, lifecycle Delete `uploads/` after 1 day, soft delete 7 days; **no CORS configuration** on either bucket |
+| `presign_put` with `auth: identity` and the developer's ADC | **signs**: it answers a GCS *resumable upload session* URL (`…/upload/storage/v1/b/<bucket>/o?uploadType=resumable&name=uploads/…&upload_id=…`) with headers `Content-Type`, `Content-Length`. No signBlob, so no Token Creator role is needed |
+| a browser PUT to that link (from the admin's origin) | **the bytes land** (`head` finds them, size right), but the PUT's answer carries no `Access-Control-Allow-Origin`, so the browser reports a network error after sending every byte. Cause: GCS takes a resumable session's CORS from the `Origin` of the request that *started* the session, and Vantage starts it server-side without one (the bucket's CORS rule is used only for the preflight, which passes). Control: a session started with `Origin: <admin origin>` answers the browser normally. The web client treats "every byte sent" as sent and lets `confirm_upload` decide (it checks with `head`); FEEDBACK draft entry |
+| `head` and `move` inside the private bucket | work; a repeated `move` is safe |
+| `save_to_file` from `media_original`, the tool writes beside it, `put_file` into `public_file` (the other datasource) | works inside an action run. `put_file` takes a file the tool wrote *next to* the `save_to_file` copy (same run temp folder), so confirm downloads the original once for every size. From `run_data_script` the same `put_file` is refused ("outside the run's temp dir"): only action runs have a run temp folder |
+| `url` from `public_url: ${profile.image_url}/media` | `https://storage.googleapis.com/contrapi-test-images-838c08/media/<key>` |
+| `cache_control` on the stored object | `Cache-Control: public, max-age=31536000, immutable` and the `Content-Type` passed, on an anonymous GET; the private original answers 403 anonymously |
+| a deleted public object | gone from the bucket (JSON API 404), but a GET of its address may still answer 200 for a while from Google's edge cache (the object was public with a one-year cache): expected (Q19) |
+| a `media:` route over an object-store table | refused at load (22 Dec): the reason pages use the public bucket |
 
-Not tested (each writes to the bucket, which this study may not): `presign_put` with the user's
-ADC identity (an `authorized_user`, not a service account: GCS V4 signing normally needs a
-service account), a browser PUT, `move`, `put_file`. These are the implementer's first checks
-(Q10), on the nonprod bucket, whose `uploads/` expires by itself.
+## The buckets
 
-**Needed before any browser upload:** a CORS rule on each bucket allowing `PUT` (and `OPTIONS`)
-from the admin's origins with the `Content-Type` header (and the headers `presign_put` returns).
-The coordinator sets it (a bucket metadata write); the JSON is in `notes/deployment.md`.
+| role | prod | nonprod | local (test buckets, deleted once Terraform's exist) |
+|---|---|---|---|
+| private: uploads and originals | gs://contrapi-media-prod (exists) | gs://contrapi-media-nonprod (exists) | gs://contrapi-test-uploads-1a0ef6 (CORS PUT/OPTIONS from *, `uploads/` deleted after 1 day) |
+| public: what pages show | the cloud's images bucket (`IMAGE_BUCKET`), behind its CDN (`IMAGE_URL`) | as prod, when a hosted nonprod runs (see infrastructure.md: public read is impossible in Non-Prod) | gs://contrapi-test-images-838c08 (allUsers read) |
 
-## The design (Q1, recommended option A)
+Prefixes (each prefix is a table; no prefix starts with another):
 
-| where | what | why |
-|---|---|---|
-| GCS `uploads/` (`media_staged`) | the browser's PUT, kept until confirm moves it; expires after 1 day by the lifecycle rule | the bucket takes uploads up to 100 MB with no byte through the API |
-| GCS `files/` (`media_original`) | the uploaded original, kept as it arrived, never served | the file of record: a later change of formats re-derives from it; the user asked for GCS |
-| Postgres `file` | one row per Media Library file, Strapi's columns | the app's truth (the row is the truth, the bucket holds bytes) |
-| Postgres `file_variant` | one row per served copy: `original` (our re-encoded copy) and each format, with the bytes in `content` (`bytea`) | the only bytes a browser can get through contrapi (media route) |
-| Postgres `folder` | the folder tree | |
+| datasource | table | prefix | settings |
+|---|---|---|---|
+| `media` (private, `${profile.media_bucket_url}`) | `media_staged` | `uploads/` | lifecycle deletes after 1 day |
+| `media` | `media_original` | `files/` | kept; never served |
+| `media_public` (`${profile.image_bucket}`) | `public_file` | `media/` | `public_url: ${profile.image_url}/media`, `cache_control: "public, max-age=31536000, immutable"` |
 
-Media fields point at `file.id` (media-fields.md).
+Why `media/` and not Strapi's `uploads/`: every LaunchPad frontend rewrites an image block's
+address whose **path** starts with `/uploads/` onto the Strapi host (serving-and-rest-shape.md).
 
-### Datasource `media` (new, `datasource/media.yaml`)
+The files as built: `datasource/media.yaml`, `datasource/media_public.yaml` (both
+`auth: identity`, no keys), `datasource/media_tool.yaml` (the image tool). Pages, lists, the API's
+entities and chunk 10 never read the bucket datasources; only the upload, confirm, replace,
+delete and import actions do.
 
-```yaml
-type: object-store
-description: Uploaded originals in Google Cloud Storage (keyless); never served from here.
-url: ${profile.media_bucket_url}     # https://storage.googleapis.com/contrapi-media-nonprod (local, ci); …-prod (prod)
-auth: identity
-tables:
-  media_staged: { prefix: uploads/ }
-  media_original: { prefix: files/ }
-```
+## Profiles and CI (Q17 answered: identity everywhere)
 
-`media_bucket_url` is a profile value in `.env.local`, `.env.ci`, `.env.prod`
-(`MEDIA_BUCKET_URL=`), not a secret. No keys exist anywhere. On GKE the pod's Kubernetes service
-account is bound to `contrapi-media@inlaid-agility-461020-e4` (Workload Identity), which has
-objectAdmin on the prod bucket only. CI: Q11.
+- `MEDIA_BUCKET_URL`, `IMAGE_BUCKET` (the bucket's `https://storage.googleapis.com/<bucket>`),
+  `IMAGE_URL` (the public base, without `/media`) and `MAX_IMAGE` (MB) come from the profile's
+  env file or the process environment. An unset one fails the project's connect, naming it.
+- CI has no bucket access (Q11). Its job passes placeholder addresses that name no bucket
+  (`.github/workflows/checks.yaml`); the server starts, every page, list and row write works, and
+  only the bucket steps (upload, confirm, deleting stored objects, the import) would fail with the
+  bucket's refusal. The probe (`tests/admin_probe.mjs`, mediaProbe) checks the media rows and the
+  refusals that need no bucket.
+- The earlier "two copies of the datasource files" option (A) and MinIO are gone.
 
-Keep pages off this datasource (an unreachable bucket would fail its connect, never the content
-pages): pages read `file` and `file_variant` only.
+## Tables on `contrapi` (Postgres; DDL in `tests/schema.sql`)
 
-### Datasource `media_public` (new): the public read path
-
-`contrapi`'s editorial rule reads `session.roles`, so any table on it is 404 to a visitor on a
-`public` media route (vantage-api media.md). The public copies are read through a second
-Postgres datasource on the same URL with **no rules**, holding one read-only table key:
-
-```yaml
-# datasource/media_public.yaml
-type: postgres
-description: Read-only view of the served media copies for the public `/uploads/` route.
-url: ${secret.postgres_url}
-```
-
-```yaml
-# table/public_upload.yaml
-datasource: media_public
-table: file_variant
-columns:
-  id: { type: string, flags: [id] }            # the URL tail: "<format>_<hash><ext>" or "<hash><ext>"
-  state: { type: string }
-  mime: { type: string }
-  content: { type: binary }
-deny:
-  actions: [insert, update, delete, delete_all, import]
-invariants:
-  state:
-    script: |
-      table.where("state", "ready");
-```
-
-### Tables on `contrapi` (Postgres; DDL in `tests/schema.sql`)
-
-`file` (Strapi's `files` columns, our names; the table key is singular like every other table):
+`file` (Strapi's `files` columns):
 
 | column | type | notes |
 |---|---|---|
 | id | int, id, auto | Strapi's numeric id (the seed keeps 1-43) |
-| document_id | string | 24 lowercase characters, like entries (README decision) |
-| name | string, title, searchable | file name shown; `no / or control characters` |
-| alternative_text | string | |
-| caption | string | |
-| focal_point | string | JSON text `{"x":…,"y":…}` or NULL (kept for the REST shape; editing it is Q8) |
-| width, height | int | of our `original` copy (after auto-orientation) |
-| formats | string | JSON text in Strapi's shape (serving-and-rest-shape.md), written by confirm; NULL for non-images |
-| hash | string | `<slug of name>_<10 hex>` (Strapi's `generateFileName`); a replace makes a new one |
-| ext | string | `.png`, with the dot |
-| mime | string | found from the bytes at confirm |
-| size | decimal | kilobytes, 2 decimals (Strapi's unit), of the served original |
-| size_bytes | bytes | the same in bytes, for the library screens |
-| url | string | `/uploads/<hash><ext>` |
-| preview_url | string | always NULL (Strapi sets it only for some providers) |
-| provider | string | `contrapi` |
-| folder_id | int, references `folder` | NULL = Home (Strapi's root) |
-| state | string, enum `pending, ready, failed` | |
+| document_id | string | 24 lowercase characters |
+| name | string, title, searchable | |
+| alternative_text, caption | string | |
+| focal_point | string | JSON text or NULL (REST shape; editing it is postponed, Q8) |
+| width, height | int | of the cleaned original |
+| formats | string | JSON text in Strapi's shape with **full** addresses (serving-and-rest-shape.md) |
+| hash | string | `<slug of name>_<16 hex>`, new for every upload and every replace |
+| ext, mime | string | found from the bytes at confirm |
+| size | decimal | KB, 2 decimals (Strapi's unit), of the cleaned original |
+| size_bytes | bytes | the same in bytes |
+| key | string | the cleaned original's key in `public_file` (`<hash><ext>`) |
+| url | string | its full public address, copied from `public_file`'s `url` at confirm |
+| original_key | string | the uploaded original in `media_original` (`<file id>/<token><ext>`) |
+| staged_key | string | the `uploads/` key awaited; NULL once confirmed |
 | pending | string | the upload token awaited; NULL once confirmed |
-| staged_key | string | the `uploads/` key of the awaited upload |
-| original_key | string | the `files/` key of the uploaded original |
+| state | string, enum `pending, ready, failed` | |
 | error | string | why confirm failed, in words for the person |
-| locale | string | always NULL: the datasource rule is keyed on `locale` (access.md) |
-| created_at, updated_at, published_at | timestamp | `published_at` = `created_at` (Strapi stamps files as published) |
-| created_by_id, updated_by_id | string → `admin_name` | like the content tables |
+| preview_url | string | NULL |
+| provider | string | `contrapi` |
+| folder_id | int → `folder` | NULL = Home |
+| locale | string | always NULL: the datasource rule's key (access.md) |
+| created_at, updated_at, published_at, created_by_id, updated_by_id | | as the content tables |
 
-`file_variant` (no Strapi counterpart; Strapi keeps these as files on disk):
+The address columns (`hash`, `key`, `url`, `formats`, `original_key`, `staged_key`, `pending`,
+and the facts found from the bytes: `state`, `width`, `height`, `mime`, `ext`, `size`,
+`size_bytes`) are written only by the media actions: the table's rule on `url`
+(`table/file.yaml`, `before_save` refuses a change: `The address of a file is set by its
+upload`) with exceptions for `start_upload`, `confirm_upload` and `media_fill_addresses`, as
+article's `publishing` rule does; the API entity `files` has `writable: [name,
+alternative_text, caption, folder_id]`. `pending` holds `<token>` for a new upload and
+`<token>:<size>` for a replace (the row's `size_bytes` stays the current file's until confirm).
+Computed columns for the library: `kind` (Strapi's four kinds, SQL CASE), `use_count` and
+`is_used` (over the view `file_usage_flat`), `folder_key` (0 for Home: a client's `where` can't
+match NULL), `search_text` (name and alt text).
 
-| column | type | notes |
-|---|---|---|
-| id | string, id | the URL tail: `logo_6a13c79c4b.png`, `thumbnail_logo_6a13c79c4b.png` |
-| file_id | int, references `file` | |
-| format | string, enum `original, thumbnail, small, medium, large` | |
-| mime, width, height | | of this copy |
-| size_bytes | bytes | |
-| state | string, enum `pending, ready` | `ready` once its bytes are in |
-| content | binary | the bytes, at most 20 MB |
+`file_format` (one row per size made; it replaces the earlier `file_variant`, without bytes):
+`id` string (`<file id>:<format>`), `file_id` int → `file`, `format` enum `thumbnail, small,
+medium, large`, `key`, `url`, `width`, `height`, `size_bytes`, `mime`. It lets delete and replace
+find every public object without parsing `formats`; `formats` stays the REST/web read.
 
-`folder` (Strapi's `upload_folders` + `upload_folders_parent_lnk` in one row):
+`folder` and the media field columns: unchanged (folders.md, media-fields.md).
 
-| column | type | notes |
-|---|---|---|
-| id | int, id, auto | |
-| document_id | string | |
-| name | string, title, searchable | unique among its siblings |
-| parent_id | int, references `folder` | NULL = in Home |
-| path_id, path | int, string | Strapi's materialised path (`/1`, `/1/4`), kept so the seed and REST compare; written by the folder hook |
-| locale | string | always NULL (rule key) |
-| created_at, updated_at, created_by_id, updated_by_id | | |
+## Keys and addresses
 
-Query tables: `file_usage` (usage-and-delete.md), `folder_tree_row` (folders.md, counts per
-folder).
+- Private: staged `uploads/<file id>/<token><ext>`, kept `files/<file id>/<token><ext>`
+  (`token` = 24 random characters, new per upload). `move` keeps the key.
+- Public: `media/<hash><ext>` for the cleaned original and `media/<format>_<hash><ext>` per
+  size, Strapi's own naming, with a 16-hex random part (Strapi has 10) so a key never repeats.
+  A replace makes a new `hash`, so new keys and new addresses; the old objects are deleted once
+  the row points at the new ones.
+- Before writing, confirm checks with `head` that the key is free (a repeat is refused rather
+  than overwritten: an address always names the same bytes, so the year-long cache is safe).
+- The row stores the full address. When the CDN host changes, a one-off action rewrites `url`
+  and `formats` (file-stores.md, "The address is data"); each profile's database holds its own
+  addresses (the test bucket locally, the CDN in production): `media_fill_addresses` with
+  `force` is that action.
 
 ## Anti-patterns left behind
 
-- Strapi denormalises the folder twice (`files.folder_path` plus the `files_folder_lnk` link
-  row, and `upload_folders.path` plus `upload_folders_parent_lnk`); a replace once dropped
-  `folder_path` and orphaned files (comment in `upload.ts:replace`). Ours: one `folder_id` on the
-  file and one `parent_id` on the folder; `path` is written by one hook only, for Strapi parity.
-- One polymorphic link table (`files_related_mph` with `related_type` text) with no foreign key
-  to the owner: links to deleted entries stay, and the seed has single-media fields with two
-  links (import.md). Ours: one real column or child table per field (media-fields.md).
-- `formats` larger than the original (`large_rocket-4.png` is 2.1 MB, the original 0.56 MB):
-  Strapi's optimisation guard applies to the original only. Ours: Q3.
-- Serving the uploader's bytes as they came (SVG with script, EXIF with GPS position): ours
-  serves only copies we made (upload-and-formats.md).
+- Strapi stores the folder twice and the media links in one polymorphic table with no foreign
+  key (folders.md, media-fields.md).
+- Strapi's formats can be bigger than the original (`large_rocket-4.png` 2.1 MB vs 0.56 MB):
+  ours skips such a size (Q3 answered).
+- Serving the uploader's bytes as they came (SVG scripts, EXIF positions): only the cleaned copy
+  is public; the upload stays private.
+- A replaced file keeping its address (stale caches): ours changes address.

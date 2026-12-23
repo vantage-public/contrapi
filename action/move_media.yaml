@@ -1,0 +1,57 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Moves files and folders into a folder, or to Home (`to_folder_id` empty), in one transaction
+# (chunk 08). A folder can't go into itself or below; a moved folder's `path` and every path
+# below it follow (Strapi's path ids). Files keep their addresses: only `folder_id` changes.
+# The editorial rule decides who may move what (an author their own).
+# Spec: agents/chunks/08-media-library/notes/folders.md
+kind: script
+label: Move to folder
+icon: FolderInput
+allow: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("author") || session.roles.contains("translator")'
+atomic: true
+params:
+  file_ids: { type: array, required: false, label: Files }
+  folder_ids: { type: array, required: false, label: Folders }
+  to_folder_id: { type: int, required: false, label: Move to }
+returns:
+  moved: { type: int }
+body: |
+  let folders = table("folder");
+  let files = table("file");
+  let to = ();
+  if args.to_folder_id != () {
+    to = folders.get(args.to_folder_id);
+    if to == () { fail("This folder no longer exists"); }
+  }
+  let n = 0;
+  for fid in (if args.folder_ids == () { [] } else { args.folder_ids }) {
+    let fr = folders.get(fid);
+    if fr == () { fail("This folder no longer exists"); }
+    // Into itself or below it?
+    let p = to;
+    while p != () {
+      if p.id == fr.id { fail("A folder can't be moved inside itself"); }
+      p = if p.parent_id == () { () } else { folders.get(p.parent_id) };
+    }
+    if fr.parent_id == args.to_folder_id { continue; }
+    folders.patch(fr.id, #{ parent_id: args.to_folder_id });
+    // The paths of the folder and everything below it.
+    let base = if to == () || to.path == () { "" } else { to.path };
+    let queue = [#{ id: fr.id, path: `${base}/${fr.path_id}` }];
+    let i = 0;
+    while i < queue.len() {
+      let q = queue[i];
+      i += 1;
+      folders.patch(q.id, #{ path: q.path });
+      for c in folders.where("parent_id", q.id).list() { queue.push(#{ id: c.id, path: `${q.path}/${c.path_id}` }); }
+    }
+    n += 1;
+  }
+  for fid in (if args.file_ids == () { [] } else { args.file_ids }) {
+    let r = files.get(fid);
+    if r == () { fail("This file no longer exists"); }
+    if r.folder_id == args.to_folder_id { continue; }
+    files.patch(r.id, #{ folder_id: args.to_folder_id });
+    n += 1;
+  }
+  #{ moved: n }
