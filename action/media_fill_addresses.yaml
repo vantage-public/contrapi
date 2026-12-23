@@ -57,7 +57,13 @@ body: |
         if b.image.id != () { f = files.get(b.image.id); }
         if f == () { f = by_key[media::last_segment(b.image.url)]; }
         if f != () && f.url != () {
+          // The file's object (id, addresses, sizes), keeping the block's own words: its
+          // alternativeText and caption are the editor's text for this image in this article
+          // (Strapi keeps them per block). The id stays: the admin finds a block's file by it
+          // (file_usage_flat, the save check); the REST API leaves it out (lib/strapi.rhai).
           let o = media::strapi_file(files.get(f.id));
+          if "alternativeText" in b.image { o.alternativeText = b.image.alternativeText; }
+          if "caption" in b.image { o.caption = b.image.caption; }
           if b.image.to_json() != o.to_json() { b.image = o; changed = true; blocks += 1; }
         }
       }

@@ -412,3 +412,14 @@ scenarios:
           - result.some.keys().len() == 4
           - result.some.url == "https://media.example/media/logo_6a13c79c4b.png"
           - '!("key" in result.all) && !("state" in result.all)'
+      - step: Sizes in KB round as Strapi's do, and a Blocks image goes out without the media library's own keys
+        do: |
+          import "strapi" as s;
+          import "media" as m;
+          let text = `[{"type":"image","image":{"id":10,"documentId":"x","focalPoint":null,"publishedAt":"2024-01-01T00:00:00.000Z","name":"rocket-4.png","alternativeText":"rocket-4.png","url":"https://media.example/media/rocket_4.png","hash":"rocket_4"},"children":[{"type":"text","text":""}]}]`;
+          #{ a: m::kb(2128095), b: m::kb(370620), c: m::kb(61794), blocks: s::blocks_value(text) }
+        assert:
+          - result.a == 2128.09 && result.b == 370.62 && result.c == 61.79
+          - 'result.blocks[0].image.keys().len() == 4'
+          - result.blocks[0].image.alternativeText == "rocket-4.png"
+          - '!("id" in result.blocks[0].image) && !("documentId" in result.blocks[0].image)'

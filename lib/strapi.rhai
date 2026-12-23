@@ -1019,6 +1019,25 @@ fn json_value(text) {
     v
 }
 
+// A Blocks field as Strapi sends it. An image block's `image` is the file object as Strapi's
+// Blocks editor stores it: without the media library's `id`, `documentId`, `focalPoint` and
+// `publishedAt`. Ours keep `id` in the stored block, because the admin finds a block's file by it
+// (file_usage_flat, the save check in lib/content.rhai), so the API leaves those keys out here.
+fn blocks_value(text) {
+    let v = json_value(text);
+    if type_of(v) != "array" { return v; }
+    let out = [];
+    for b in v {
+        if type_of(b) == "map" && b["type"] == "image" && type_of(b["image"]) == "map" {
+            let img = b["image"];
+            for k in ["id", "documentId", "focalPoint", "publishedAt"] { img.remove(k); }
+            b["image"] = img;
+        }
+        out.push(b);
+    }
+    out
+}
+
 // How a group's rows are shaped, worked out once per group: the columns to send as
 // [column, Strapi name, parse as JSON], the relations to answer empty, the zone uid.
 fn shape_plan(g) {
@@ -1030,13 +1049,13 @@ fn shape_plan(g) {
     for f in list {
         if f.kind == "media" { continue; }
         if fields != () && !fields.contains(f.name) { continue; }
-        p.cols.push([f.name, api_name(t, f.name), f.kind == "blocks" || f.kind == "json"]);
+        p.cols.push([f.name, api_name(t, f.name), if f.kind == "blocks" || f.kind == "json" { f.kind } else { "" }]);
     }
     if g.kind == "doc" {
         for c in ["created_at", "updated_at", "published_at"] {
-            if fields == () || fields.contains(c) { p.cols.push([c, api_name(t, c), false]); }
+            if fields == () || fields.contains(c) { p.cols.push([c, api_name(t, c), ""]); }
         }
-        if content::is_localized(t) && (fields == () || fields.contains("locale")) { p.cols.push(["locale", "locale", false]); }
+        if content::is_localized(t) && (fields == () || fields.contains("locale")) { p.cols.push(["locale", "locale", ""]); }
     }
     if g.kind == "zone_comp" { p.uid = component_uid(t); }
     // Relations answer null / [] until chunk 03 stores them.
@@ -1064,7 +1083,9 @@ fn shape(p, row) {
     if p.kind == "file" { return file_doc(row, p.fields); }
     let out = if p.kind == "doc" { #{ id: row.id, documentId: row.document_id } } else { #{ id: doc_id(row.id) } };
     for c in p.cols {
-        out[c[1]] = if c[2] { json_value(row[c[0]]) } else { row[c[0]] };
+        out[c[1]] = if c[2] == "blocks" { blocks_value(row[c[0]]) }
+                    else if c[2] == "json" { json_value(row[c[0]]) }
+                    else { row[c[0]] };
     }
     if p.uid != () { out.__component = p.uid; }
     for e in p.empty { out[e[0]] = if e[1] { [] } else { () }; }

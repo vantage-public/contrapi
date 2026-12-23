@@ -104,7 +104,9 @@ fn mb_text(bytes) { `${bytes / 1048576} MB` }
 // KB with two decimals (Strapi's `size`).
 fn kb(bytes) {
     if bytes == () { return (); }
-    (bytes.to_float() / 10.0).round() / 100.0
+    // Strapi's own sum: bytes / 1000, rounded to 2 decimals in floating point (2128095 bytes is
+    // 2128.09, not 2128.1: 2128.095 is a hair under in binary). Chunk 10 compares with it.
+    (bytes.to_float() / 1000.0 * 100.0).round() / 100.0
 }
 
 // The size limit in bytes: MAX_IMAGE (MB) from the profile through app.media_max_mb, 20 by default.
