@@ -15,6 +15,9 @@ staff:
   translator: { fields: { user_id: usr_translator_fr, user_name: Fran Translator, roles: [translator], locales: [fr], expires_at: "2099-01-01T00:00:00Z" } }
   # author + translator (fr): the union of both
   writer:     { fields: { user_id: usr_writer_fr, user_name: Theo Writer, roles: [author, translator], locales: [fr], expires_at: "2099-01-01T00:00:00Z" } }
+# Chunk 10: a caller of the Strapi-compatible API (auth none): no session at all.
+api:
+  public: {}
 odd:
   # no role at all (Arthur with his role taken), and a role nobody named (Rita as an "intern"):
   # deny by default

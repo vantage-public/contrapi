@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# GET /api/{plural} of the Strapi-compatible API (api/strapi.yaml): a collection's list
+# ({ data: [...], meta.pagination }) or a single type's document ({ data, meta: {} }), in
+# Strapi v5's shape. lib/strapi.rhai does the work; this body only runs the reads it asks for
+# (table() isn't available in lib/) and answers.
+# Query parameters as Strapi's: filters, populate, fields, sort, pagination, locale, status.
+# On article, blog-page, global, page, product-page and product the client's `populate` is
+# replaced by LaunchPad's preset (as LaunchPad's Strapi middlewares do).
+# Spec: agents/chunks/10-rest-api/notes/overview.md, query-params.md, response-shape.md
+kind: script
+label: Strapi find
+description: >-
+  A Strapi v5 list or single type. populate is ignored on article, blog-page, global, page,
+  product-page and product: they always answer LaunchPad's preset.
+log_events: false
+params:
+  plural: { type: string }
+body: |
+  import "strapi" as strapi;
+  import "content" as content;
+  let route = strapi::route(args.plural);
+  let bearer = request.bearer;
+  let token = if bearer == () || bearer == "" { () } else { table("api_token").get(hash_secret(bearer)) };
+  let dl = if route != () && strapi::needs_default_locale(route.table, args) {
+    content::default_locale(#{ locale_settings: table("locale_settings") })
+  } else { () };
+  let run = strapi::start("find", args, bearer, #{ token: token, now: now(),
+    public_drafts: app.strapi_public_drafts, default_locale: dl });
+  while run.out == () {
+    let rows = [];
+    for a in run.reads { rows.push(table("strapi_rows", a).list()); }
+    run = strapi::resume(run, rows);
+  }
+  if run.caller != () && strapi::token_touch_due(run.caller, now()) {
+    table("api_token").patch(run.caller.id, #{ last_used_at: now() });
+  }
+  return respond(run.out.status, run.out.body);

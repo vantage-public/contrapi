@@ -1,0 +1,189 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Chunk 10: the one read every request of the Strapi-compatible API (api/strapi.yaml) goes
+# through. One call is one statement: the rows of one table as JSON, in the asked order, with the
+# total riding on the page read. lib/strapi.rhai plans the reads and shapes the answer; this
+# script only turns its plan into SQL. Read-only, never an API entity, never on a page.
+# Every value binds as a parameter and every name is quoted (sql::ident) after it is checked
+# against the lists below, so no client text becomes SQL text.
+# Spec: agents/chunks/10-rest-api/notes/populate-and-performance.md ("table/strapi_rows.yaml"),
+# query-params.md ("SQL").
+#
+# args (all text):
+#   type    a table key from `tables` below (anything else throws)
+#   where   the condition tree, JSON (query-params.md "The plan"), or ""
+#   locale  a locale code, or "" for no locale condition
+#   status  "draft", "published" or "" (no draft & publish condition)
+#   order   JSON [[column, "asc"|"desc"], …], or "" (id order)
+#   limit, offset   numbers as text; "" = no limit
+#   count   "1" adds count(*) over () as `total`
+datasource: contrapi
+title: Strapi rows
+id_column: id
+columns:
+  id: { type: string, flags: [id] }
+  doc: { type: string }
+  total: { type: int }
+  pos: { type: int }
+postgres:
+  rhai: |
+    // The tables the API may read. Content types (with the three Strapi timestamps), the media
+    // tables, and the component tables (lib/content.rhai component_types()). Keep in step with
+    // lib/strapi.rhai readable_tables(); a scenario checks they agree.
+    let types = ["article", "blog_page", "category", "faq", "global", "logo", "page", "plan",
+                 "product_page", "product", "redirection", "testimonial", "file"];
+    let components = ["seo", "navbar", "footer", "link", "button", "perk", "person", "block",
+        "hero_block", "cta_block", "features_block", "faq_block", "brands_block", "pricing_block",
+        "launches_block", "how_it_works_block", "testimonials_block", "related_articles_block",
+        "related_products_block", "form_section_block",
+        "globe_card", "ray_card", "graph_card", "social_media_card", "step", "launch", "form",
+        "section", "social_icon_link", "form_input", "graph_top_item", "ray_items", "product_image"];
+    let t = args.get("type") ?? "";
+    let is_type = types.contains(t);
+    if !is_type && !components.contains(t) { throw `strapi_rows: unknown table ${t}`; }
+
+    // A column name from the client's plan: letters, digits and _ only (then quoted anyway).
+    fn col(name) {
+      let s = name.to_string();
+      if s == "" || s.len() > 63 { throw "strapi_rows: bad column"; }
+      for c in s.chars() {
+        if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_') { throw `strapi_rows: bad column ${s}`; }
+      }
+      s
+    }
+    fn tbl(name, types, components) {
+      let s = name.to_string();
+      if !types.contains(s) && !components.contains(s) { throw `strapi_rows: unknown table ${s}`; }
+      s
+    }
+    // LIKE patterns: the client's % _ and \ match themselves.
+    // (Rhai's `replace` changes a string in place and returns nothing, hence the loops.)
+    fn esc(v) {
+      let out = "";
+      for c in v.to_string().chars() { if c == '\\' || c == '%' || c == '_' { out += "\\"; } out += c; }
+      out
+    }
+    // A Postgres array literal of text items: {"a","b"}.
+    fn arr(list) {
+      let out = "{";
+      for i in 0..list.len() {
+        if i > 0 { out += ","; }
+        out += "\"";
+        for c in list[i].to_string().chars() { if c == '\\' || c == '"' { out += "\\"; } out += c; }
+        out += "\"";
+      }
+      out + "}"
+    }
+    // One node of the condition tree as a SQL expression over alias `a`.
+    // `rt`: the root table (alias t) is a content type, so its `id` is an integer.
+    fn cond(n, a, depth, types, components, rt) {
+      if depth > 20 { throw "strapi_rows: filters nested too deep"; }
+      let k = n[0];
+      if k == "and" || k == "or" {
+        let parts = n[1];
+        if parts.len() == 0 { return sql::expr(if k == "and" { "TRUE" } else { "FALSE" }); }
+        let text = "(";
+        let vals = [];
+        for i in 0..parts.len() {
+          if i > 0 { text += if k == "and" { " AND " } else { " OR " }; }
+          text += "{}";
+          vals.push(cond(parts[i], a, depth + 1, types, components, rt));
+        }
+        return sql::expr(text + ")", vals);
+      }
+      if k == "not" { return sql::expr("NOT ({})", [cond(n[1], a, depth + 1, types, components, rt)]); }
+      if k == "false" { return sql::expr("FALSE"); }
+      if k == "comp" {
+        let child = tbl(n[1], types, components);
+        let b = "c" + depth;
+        // (sql::expr takes no select, so the subquery is written out; every name is an ident.)
+        return sql::expr("EXISTS (SELECT 1 FROM {} {} WHERE {} = {} AND {})",
+            [sql::ident(child), sql::ident(b), sql::ident(b)[col(n[2])], sql::ident(a)["id"],
+             cond(n[3], b, depth + 1, types, components, rt)]);
+      }
+      if k != "cmp" { throw `strapi_rows: unknown node ${k}`; }
+      let name = col(n[1]);
+      let c = sql::ident(a)[name];
+      let op = n[2];
+      let v = n[3];
+      // Columns that aren't text compare in their own type (the value is cast; the library has
+      // checked it parses). Content-type ids are integers, component ids text.
+      let cast = switch name {
+        "price" | "width" | "height" | "size_bytes" | "position" | "image_id" | "file_id"
+          | "meta_image_id" | "folder_id" => "bigint",
+        "featured" => "boolean",
+        "size" => "numeric",
+        "created_at" | "updated_at" | "published_at" => "timestamptz",
+        "id" => if a == "t" && rt { "bigint" } else { "text" },
+        _ => if name.ends_with("_id") && ["article_id", "blog_page_id", "global_id", "page_id",
+               "product_page_id", "plan_id", "plan_perks_id", "plan_additional_perks_id",
+               "product_id", "testimonial_id"].contains(name) { "bigint" } else { "text" }
+      };
+      let lhs = if cast == "text" { sql::expr("{}::text", [c]) } else { c };
+      let one = "{}::" + cast;
+      switch op {
+        "eq" => sql::expr("{} = " + one, [lhs, v.to_string()]),
+        "ne" => sql::expr("{} <> " + one, [lhs, v.to_string()]),
+        "eqi" => sql::expr("lower({}::text) = lower({})", [c, v.to_string()]),
+        "nei" => sql::expr("lower({}::text) <> lower({})", [c, v.to_string()]),
+        "lt" => sql::expr("{} < " + one, [lhs, v.to_string()]),
+        "lte" => sql::expr("{} <= " + one, [lhs, v.to_string()]),
+        "gt" => sql::expr("{} > " + one, [lhs, v.to_string()]),
+        "gte" => sql::expr("{} >= " + one, [lhs, v.to_string()]),
+        "between" => sql::expr("{} BETWEEN " + one + " AND " + one, [lhs, v[0].to_string(), v[1].to_string()]),
+        "in" => sql::expr("{} = ANY({}::" + cast + "[])", [lhs, arr(v)]),
+        "notIn" => sql::expr("NOT ({} = ANY({}::" + cast + "[]))", [lhs, arr(v)]),
+        "contains" => sql::expr("{}::text LIKE '%' || {} || '%'", [c, esc(v)]),
+        "notContains" => sql::expr("NOT ({}::text LIKE '%' || {} || '%')", [c, esc(v)]),
+        "containsi" => sql::expr("{}::text ILIKE '%' || {} || '%'", [c, esc(v)]),
+        "notContainsi" => sql::expr("NOT ({}::text ILIKE '%' || {} || '%')", [c, esc(v)]),
+        "startsWith" => sql::expr("{}::text LIKE {} || '%'", [c, esc(v)]),
+        "startsWithi" => sql::expr("{}::text ILIKE {} || '%'", [c, esc(v)]),
+        "endsWith" => sql::expr("{}::text LIKE '%' || {}", [c, esc(v)]),
+        "endsWithi" => sql::expr("{}::text ILIKE '%' || {}", [c, esc(v)]),
+        "null" => if v == true { sql::expr("{} IS NULL", [c]) } else { sql::expr("{} IS NOT NULL", [c]) },
+        "notNull" => if v == true { sql::expr("{} IS NOT NULL", [c]) } else { sql::expr("{} IS NULL", [c]) },
+        _ => throw `strapi_rows: unknown operator ${op}`
+      }
+    }
+
+    let ts = "'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'";
+    let doc = if is_type {
+      "(to_jsonb(t) || jsonb_build_object("
+        + "'created_at', to_char(t.created_at AT TIME ZONE 'UTC', " + ts + "), "
+        + "'updated_at', to_char(t.updated_at AT TIME ZONE 'UTC', " + ts + "), "
+        + "'published_at', to_char(t.published_at AT TIME ZONE 'UTC', " + ts + ")))::text"
+    } else { "to_jsonb(t)::text" };
+
+    let order = [];
+    let o = args.get("order") ?? "";
+    // parse_json reads only objects, so lists arrive wrapped: {"v": …}.
+    if o != "" { order = parse_json(`{"v":${o}}`).v; }
+    let order_sql = "";
+    for p in order {
+      if order_sql != "" { order_sql += ", "; }
+      order_sql += "t." + col(p[0]) + if p[1] == "desc" { " DESC NULLS LAST" } else { " ASC NULLS FIRST" };
+    }
+    if order_sql == "" { order_sql = "t.id ASC"; }
+
+    let count = (args.get("count") ?? "") == "1";
+    let q = sql::select().from_as(t, "t")
+        .expression(sql::expr("t.id::text").alias("id"))
+        .expression(sql::expr(doc).alias("doc"))
+        .expression(sql::expr(if count { "count(*) over ()" } else { "NULL::bigint" }).alias("total"))
+        .expression(sql::expr("row_number() over (ORDER BY " + order_sql + ")").alias("pos"));
+
+    let w = args.get("where") ?? "";
+    if w != "" { q = q.where(cond(parse_json(`{"v":${w}}`).v, "t", 0, types, components, is_type)); }
+    let loc = args.get("locale") ?? "";
+    if loc != "" { q = q.where(sql::expr("t.locale = {}", [loc])); }
+    let st = args.get("status") ?? "";
+    if st == "draft" { q = q.where(sql::expr("t.published_at IS NULL")); }
+    if st == "published" { q = q.where(sql::expr("t.published_at IS NOT NULL")); }
+
+    q = q.order_by(sql::ident("pos"), "asc");
+    let lim = args.get("limit") ?? "";
+    if lim != "" {
+      let off = args.get("offset") ?? "";
+      q = q.limit(parse_int(lim), if off == "" { 0 } else { parse_int(off) });
+    }
+    q

@@ -5,8 +5,8 @@
 # (SECRET_POSTGRES_URL); no .env file goes into the image. Health: GET /v1/ready.
 # The server matches the desktop app (1.21); the web builder is the same release's
 # vantage-web-dev, which keeps web/admin/dist built.
-ARG WEB_DEV=romaninsh/vantage-web-dev:1.21.1
-ARG SERVER=romaninsh/vantage-server:1.21.1
+ARG WEB_DEV=romaninsh/vantage-web-dev:1.21.5
+ARG SERVER=romaninsh/vantage-server:1.21.5
 
 # The built site is plain files, so this stage runs natively even when the image is for another
 # platform. No vite.config.* on purpose (FEEDBACK.md); Tailwind is precompiled in src/.

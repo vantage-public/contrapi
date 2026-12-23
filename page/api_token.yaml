@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Settings › API tokens (chunk 10), desktop only: the tokens of the Strapi-compatible API
+# (api/strapi.yaml). "Issue token" makes one and shows its key once; revoke one by ticking
+# Revoked (it answers 401 from then on); the key itself is never stored or shown again.
+# Spec: agents/chunks/10-rest-api/notes/access-and-tokens.md
+title: API tokens
+body:
+  - kind: binder
+    name: api_tokens
+    observe: api_token
+    params:
+      search: true
+      columns:
+        name: { label: Name }
+        type: { label: Type }
+        description: { label: Description }
+        expires_at: { label: Expires }
+        last_used_at: { label: Last used }
+        revoked: { label: Revoked }
+        created_at: { label: Created }
+      default_sort: { column: created_at, direction: desc }
+      allow_add: false
+      toolbar:
+        - label: Issue token
+          icon: Key
+          action: |
+            let f = actions.api_token_form();
+            if f == () { return; }
+            let r = actions.issue_api_token(#{ name: f.name, type: f.type, description: f.description,
+                                               expires_in_days: f.expires_in_days, permissions: f.permissions });
+            actions.api_token_issued(#{ name: r.name, key: r.key });

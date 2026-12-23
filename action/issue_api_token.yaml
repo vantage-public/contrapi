@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Issue an API token for the Strapi-compatible API (chunk 10): a random key, stored only as its
+# SHA-256 (the api_token row's id), answered once. Desktop only, in no API's `actions:`.
+# `permissions` (custom tokens): "<type>.<operation>" entries, comma-separated or a list, the
+# operations find, find_one, create, update, delete, and publish: a write with status=published
+# needs "<type>.publish" besides create/update (full-access tokens have every right).
+# Spec: agents/chunks/10-rest-api/notes/access-and-tokens.md
+kind: script
+label: Issue API token
+icon: Key
+params:
+  name: { type: string, label: Name }
+  type: { type: string, label: Type }
+  description: { type: string, required: false, label: Description }
+  expires_in_days: { type: int, required: false, label: Expires after (days) }
+  permissions: { type: string, required: false, label: Permissions }
+returns:
+  name: { type: string }
+  key: { type: string }
+body: |
+  import "content" as content;
+  if !session.is_desktop() { fail("API tokens are issued on the desktop"); }
+  let name = if args.name == () { "" } else { args.name };
+  name.trim();
+  if name == "" { fail("Name the token"); }
+  if !["read-only", "full-access", "custom"].contains(args.type) { fail("Pick read-only, full-access or custom"); }
+  if table("api_token").where("name", name).count() > 0 { fail(`A token named "${name}" exists already`); }
+  let perms = ();
+  if args.type == "custom" {
+    let list = [];
+    for p in (if args.permissions == () { "" } else { args.permissions }).split(",") {
+      let x = p;
+      x.trim();
+      if x == "" { continue; }
+      let parts = x.split(".");
+      if parts.len() != 2 || !content::is_type(parts[0]) || !["find", "find_one", "create", "update", "delete", "publish"].contains(parts[1]) {
+        fail(`"${x}" isn't a permission; write <type>.<find|find_one|create|update|delete|publish>, such as article.find`);
+      }
+      list.push(x);
+    }
+    if list.len() == 0 { fail("A custom token needs at least one permission"); }
+    perms = #{ v: list }.to_json();
+    perms = perms.sub_string(5, perms.len() - 6);
+  }
+  let days = if args.expires_in_days == () { 0 } else { args.expires_in_days };
+  let key = random_string(64);
+  table("api_token").insert(#{
+    id: hash_secret(key), name: name, description: args.description, type: args.type,
+    permissions: perms, expires_at: if days > 0 { now().add_days(days) } else { () },
+    revoked: false, created_at: now()
+  });
+  #{ name: name, key: key }

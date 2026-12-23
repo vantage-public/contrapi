@@ -1,0 +1,36 @@
+# tests/access/strapi_api.yaml (chunk 10): the editorial rule's `strapi` branch. The
+# Strapi-compatible API (api/strapi.yaml, auth none) runs with no session; the branch lets it
+# read (lib/strapi.rhai decides what goes out: the Public role, drafts, API tokens) and refuses
+# every write except through strapi_create / strapi_update / strapi_delete, whose bodies check the
+# API token first (their exceptions are lifted for those actions only, so a plain write here is
+# refused). Records: faq id 1 "What is LaunchPad" en; article draft of Orbit… (any seeded row).
+# Spec: agents/chunks/10-rest-api/notes/overview.md ("The editorial rule's branch"),
+# access-and-tokens.md
+app: strapi
+table: faq
+cases:
+  - name: the content API reads every FAQ without a session          # intended: all 14
+    as: api.public
+    list: { count: 14 }
+  - name: the content API reads one FAQ                              # intended: visible
+    as: api.public
+    record: { id: 1 }
+    read: { visible: true }
+  - name: a plain write over the content API is refused               # intended: refused
+    as: api.public
+    record: { id: 1 }
+    patch: { answer: Changed by the access test }
+    expect: refused
+  - name: a plain delete over the content API is refused              # intended: refused
+    as: api.public
+    record: { id: 1 }
+    delete: true
+    expect: refused
+  - name: a plain insert over the content API is refused              # intended: refused
+    as: api.public
+    insert: { question: Inserted by the access test, answer: No, locale: en }
+    expect: refused
+  - name: the content API reads articles too (drafts included; lib/strapi.rhai picks the status)
+    as: api.public
+    table: article
+    list: { count: { min: 1 } }

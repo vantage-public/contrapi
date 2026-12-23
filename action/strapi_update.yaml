@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# PUT /api/{plural}/{documentId} (collections) and PUT /api/{plural} (single types) of the
+# Strapi-compatible API (round 3, scalar fields only): updates the draft of `locale` (the
+# default without it) with the attributes in `{ "data": { … } }`; attributes left out stay as
+# they are. A locale the document doesn't have yet is created (as Strapi does); a single type
+# without a document gets one. On a type without draft & publish the one row is updated. With
+# `status: "published"` the draft is published too. `locale` and `status` come in the JSON body
+# (a PUT route can't read its query string, FEEDBACK.md). Answers 200 with the document; 404 when
+# the collection has no such document.
+# Rights (lib/strapi.rhai): an API token that allows `update` on the type; publishing also needs
+# `publish` ("<type>.publish" on a custom token) and the entry in its review workflow's required
+# stage (chunk 12, as publish_entries), both checked before anything is written. The hooks judge
+# the write (400 with their words, nothing written). The editorial rule's exception for this
+# action (datasource/contrapi.yaml) makes the token check here the boundary.
+# Spec: agents/chunks/10-rest-api/notes/writes.md, access-and-tokens.md
+kind: script
+label: Strapi update
+description: Update a document's draft (scalar fields) with an API token that allows it.
+params:
+  plural: { type: string }
+  locale: { type: string, required: false }
+  status: { type: string, required: false }
+  documentId: { type: string, required: false }
+body: |
+  import "strapi" as strapi;
+  import "content" as content;
+  let bearer = request.bearer;
+  let token = if bearer == () || bearer == "" { () } else { table("api_token").get(hash_secret(bearer)) };
+  let g = strapi::write_gate("update", args, bearer, token, now());
+  if g.out != () { return respond(g.out.status, g.out.body); }
+  if strapi::token_touch_due(g.caller, now()) { table("api_token").patch(g.caller.id, #{ last_used_at: now() }); }
+  let t = g.table;
+  let h = #{};
+  for k in content::walk_tables() + content::review_tables() { h[k] = table(k); }
+  h.history_version = table("history_version");
+  let w = ();
+  try {
+    // The draft's change and, with status=published, its published copy land together.
+    let made = atomic {
+      strapi::write_entry(h, t, "update", g.single, args, g.caller, now(), app.history_retention_days,
+                          content::default_locale(h))
+    };
+    w = made;
+  } catch (e) {
+    return respond(400, strapi::refusal_body(e));
+  }
+  if w.out != () { return respond(w.out.status, w.out.body); }
+  let run = strapi::answer_start(t, w.document_id, w.locale, w.status, g.caller);
+  while run.out == () {
+    let rows = [];
+    for a in run.reads { rows.push(table("strapi_rows", a).list()); }
+    run = strapi::resume(run, rows);
+  }
+  log(`updated ${t} ${w.document_id} (${w.locale ?? "no locale"}, ${w.status}) with API token "${g.caller.name}"`);
+  return respond(200, run.out.body);

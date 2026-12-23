@@ -47,6 +47,18 @@ invariants:
         "localized_entry" | "translation" => false,
         _ => throw `table ${table_name} has a locale this rule doesn't know; list it in datasource/contrapi.yaml or give it its own rule`
       };
+      // Chunk 10: the Strapi-compatible API (api/strapi.yaml, auth none: no session). Its reads
+      // go through strapi_rows (no locale column, so not guarded here) and lib/strapi.rhai is the
+      // read boundary: Strapi's Public role reads every published entry, drafts as
+      // app.strapi_public_drafts says, and API tokens decide the rest. It writes only through
+      // strapi_create / strapi_update / strapi_delete, whose bodies check the token first (the
+      // exceptions below lift this branch for them). Anything else it tries is refused.
+      // Spec: agents/chunks/10-rest-api/notes/overview.md ("The editorial rule's branch"), writes.md
+      if app.name == "strapi" {
+        table.before_save(|record, stored| { throw "The content API changes nothing"; });
+        table.before_delete(|id, row| { throw "The content API changes nothing"; });
+        return;
+      }
       let roles = session.roles;
       if roles.contains("super_admin") { return; }   // everything, every language
       let mine = session.locales;
@@ -164,3 +176,11 @@ invariants:
       # Scenarios: tests/scenarios/content-history.yaml (translator-*, writer-restores-*).
       # Spec: agents/chunks/13-content-history/notes/restore.md ("Who may restore")
       - { type: action, name: restore_version, when: 'session.roles.contains("translator") && session.locales.len() > 0' }
+      # Chunk 10: the content API's writes (api/strapi.yaml, no session). The `strapi` branch
+      # above refuses every write of that API; these three lift it, and their bodies refuse
+      # before any write unless the caller's API token allows the operation on the type
+      # (lib/strapi.rhai write_gate). Scalar fields only; the hooks judge every write.
+      # Spec: agents/chunks/10-rest-api/notes/writes.md
+      - { type: action, name: strapi_create }
+      - { type: action, name: strapi_update }
+      - { type: action, name: strapi_delete }

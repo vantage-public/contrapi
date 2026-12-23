@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# GET /api/{plural}/{documentId} of the Strapi-compatible API (api/strapi.yaml): one document in
+# the asked locale and status ({ data, meta: {} }), 404 when it has no such version. Single
+# types have no findOne (404). The body is strapi_find's with another operation: lib/strapi.rhai
+# plans the reads, this body runs them (table() isn't available in lib/).
+# Spec: agents/chunks/10-rest-api/notes/overview.md, response-shape.md
+kind: script
+label: Strapi find one
+description: >-
+  One Strapi v5 document by documentId. populate is ignored on article, page and product: they
+  always answer LaunchPad's preset.
+log_events: false
+params:
+  plural: { type: string }
+  documentId: { type: string }
+body: |
+  import "strapi" as strapi;
+  import "content" as content;
+  let route = strapi::route(args.plural);
+  let bearer = request.bearer;
+  let token = if bearer == () || bearer == "" { () } else { table("api_token").get(hash_secret(bearer)) };
+  let dl = if route != () && strapi::needs_default_locale(route.table, args) {
+    content::default_locale(#{ locale_settings: table("locale_settings") })
+  } else { () };
+  let run = strapi::start("find_one", args, bearer, #{ token: token, now: now(),
+    public_drafts: app.strapi_public_drafts, default_locale: dl });
+  while run.out == () {
+    let rows = [];
+    for a in run.reads { rows.push(table("strapi_rows", a).list()); }
+    run = strapi::resume(run, rows);
+  }
+  if run.caller != () && strapi::token_touch_due(run.caller, now()) {
+    table("api_token").patch(run.caller.id, #{ last_used_at: now() });
+  }
+  return respond(run.out.status, run.out.body);

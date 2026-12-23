@@ -220,6 +220,130 @@ Uploads are measured in time, not queries: a 1600×900 JPEG (60 KB) took about 2
 original, five ImageMagick runs and five `put_file`s to the public bucket). confirm writes every
 size beside the one downloaded original (one `save_to_file`), not one download per size.
 
+## Chunk 10: the Strapi-compatible REST API (api/strapi.yaml)
+
+Measured 2026-12-24 with `agents/chunks/10-rest-api/tools/measure.mjs`: every GET of
+`tests/strapi/golden/requests.txt`, one cold request then 20 warm ones, one client, in sequence.
+
+- **Desktop**: the app's own `strapi` API on its loopback port, local profile (the composer
+  Postgres, whose data has drifted a little from the seed: chunk 08's address fill, edits).
+- **Image**: the project image on vantage-server 1.21.5, built natively for arm64
+  (`docker build --platform linux/arm64`; the amd64 image runs emulated on this Mac and is ~8×
+  slower), `VANTAGE_API=strapi`, profile `ci`, against a scratch Postgres 17 loaded with
+  `tests/schema.sql` + `tests/seed.sql` (`agents/chunks/10-rest-api/stack/stack-check.sh`).
+- **SQL statements** are counted from that Postgres's own statement log (`log_statement=all`):
+  the statements of one request (the `strapi_rows` reads, the API-token lookup, the
+  default-locale read). Desktop and image run the same plan, so the counts are the same.
+- Relations (chunk 03) are paused and answer `null` / `[]` without a read, so the deep presets
+  are cheaper than they will be (Strapi's home page answer is 32.6 kB; ours 5.2 kB). Media answer
+  real file objects (one `file` read per level that has any).
+
+The API has `rate_limit: { per_second: 50, burst: 200 }` per address in every profile (owner,
+2026-12-24); measure.mjs paces itself under it (25 ms between runs) and the contract script (90
+requests in sequence) stays inside the burst. 260 parallel requests answered 166 × 200 and
+94 × 429. **For the Strapi benchmark:** one load generator from one address hits this limit
+above 50/s; raise it for that run (or spread the addresses) and say so, else it measures the
+limiter.
+
+Budgets (populate-and-performance.md): global ≤ 9 statements (6), home ≤ 32 (24), products ≤ 16
+(8), articles ≤ 16 (7); every count follows the populate tree's shape, never the row count (4
+pages answer in 31, one page in 24). Time: the `core-*` reads are 3–13 ms p50, global 14–21 ms;
+the home page is 46–59 ms p50 with a p95 of 49–74 ms against a 60 ms target (24 sequential
+reads of ~1 ms plus shaping in Rhai; Q5's single-statement fallback is the next step if it
+matters once relations add their reads). What made it faster: one pass over the place catalogue
+per request (`attrs_index`) instead of one per table, and building the populate tree from its
+pieces once instead of copying it at every step (the page preset went from 16 ms to 3 ms).
+
+| golden request | status | SQL statements | bytes (image) | p50 desktop ms | p50 image ms | p95 image ms |
+|---|---|---|---|---|---|---|
+| lp-global-en | 200 | 6 | 2812 | 16.7 | 16.4 | 32.2 |
+| lp-global-fr | 200 | 6 | 2773 | 14.4 | 14.3 | 16.8 |
+| lp-global-en-draft | 200 | 6 | 2781 | 16.7 | 20.7 | 25.7 |
+| lp-pages-homepage-en | 200 | 24 | 5188 | 49.6 | 58.6 | 73.7 |
+| lp-pages-homepage-fr | 200 | 24 | 5231 | 51.2 | 45.6 | 49.3 |
+| lp-pages-pricing-en | 200 | 16 | 2006 | 46.6 | 37.1 | 55.3 |
+| lp-pages-contact-fr-draft | 200 | 22 | 5312 | 50.4 | 47.8 | 54.0 |
+| lp-pages-bySlug-faq-en | 200 | 16 | 1798 | 38.2 | 34.6 | 37.2 |
+| lp-pages-all-fr | 200 | 31 | 14312 | 69.6 | 66.0 | 72.0 |
+| lp-product-page-en | 200 | 5 | 1806 | 20.2 | 24.2 | 33.2 |
+| lp-products-en | 200 | 8 | 9522 | 23.5 | 23.1 | 33.3 |
+| lp-products-slug-en | 200 | 8 | 2258 | 15.7 | 18.6 | 24.7 |
+| lp-products-slug-fr-draft | 200 | 8 | 1735 | 16.5 | 16.8 | 19.7 |
+| lp-blog-page-en | 200 | 5 | 1326 | 16.0 | 15.2 | 18.9 |
+| lp-articles-locale-en | 200 | 7 | 25073 | 19.7 | 26.2 | 31.6 |
+| lp-articles-locale-en-draft | 200 | 7 | 40647 | 20.4 | 30.2 | 33.3 |
+| lp-articles-sorted-fr | 200 | 7 | 33762 | 22.0 | 22.7 | 41.6 |
+| lp-articles-loader-en | 200 | 7 | 25073 | 16.6 | 20.6 | 24.3 |
+| lp-articles-slug-fr | 200 | 7 | 11921 | 14.3 | 23.4 | 29.8 |
+| lp-articles-slug-missing | 200 | 1 | 82 | 4.9 | 6.8 | 8.0 |
+| lp-redirections | 200 | 1 | 514 | 2.6 | 3.2 | 5.1 |
+| lp-article-findOne-en | 200 | 7 | 11861 | 13.3 | 18.2 | 23.2 |
+| lp-page-findOne-fr | 200 | 24 | 5168 | 36.2 | 50.8 | 71.1 |
+| core-categories-default | 200 | 1 | 1882 | 2.6 | 3.7 | 5.5 |
+| core-categories-populate-star | 200 | 2 | 4123 | 6.3 | 9.1 | 13.5 |
+| core-categories-fields-sort | 200 | 1 | 685 | 3.3 | 4.9 | 9.6 |
+| core-categories-sort-array | 200 | 1 | 702 | 2.5 | 4.3 | 5.5 |
+| core-categories-relation-filter | 200 | 1 | 82 | 5.0 | 6.7 | 9.3 |
+| core-plans-populate-array | 200 | 2 | 1512 | 6.3 | 9.3 | 11.6 |
+| core-plans-populate-object | 200 | 3 | 1787 | 8.2 | 13.0 | 15.5 |
+| core-plans-populate-nested-filter | 200 | 2 | 529 | 6.6 | 8.0 | 11.0 |
+| core-plans-draft | 200 | 1 | 425 | 3.7 | 7.1 | 10.3 |
+| core-plans-locale-all | 200 | 1 | 782 | 3.2 | 4.6 | 5.9 |
+| core-plans-populate-localizations | 200 | 2 | 742 | 6.1 | 8.2 | 15.0 |
+| core-testimonials-populate-user-image | 200 | 3 | 1661 | 6.9 | 10.3 | 18.5 |
+| core-logos-media | 200 | 2 | 1340 | 5.5 | 7.4 | 8.8 |
+| core-logos-media-fields | 200 | 2 | 402 | 5.4 | 8.2 | 9.7 |
+| core-faqs-page2 | 200 | 1 | 1384 | 2.3 | 3.2 | 5.1 |
+| core-faqs-nocount | 200 | 1 | 1372 | 3.0 | 3.7 | 5.5 |
+| core-testimonials-offset | 200 | 1 | 785 | 3.0 | 3.7 | 7.3 |
+| core-testimonials-limit-all | 200 | 1 | 1597 | 2.9 | 4.1 | 5.4 |
+| core-faqs-pagesize-over-max | 200 | 1 | 860 | 2.6 | 3.5 | 4.6 |
+| core-faqs-default-limit | 200 | 1 | 1709 | 3.0 | 4.1 | 7.0 |
+| core-f-eq-ne | 200 | 1 | 374 | 3.3 | 5.4 | 7.3 |
+| core-f-lt-gte | 200 | 1 | 168 | 3.5 | 3.5 | 4.9 |
+| core-f-between | 200 | 1 | 168 | 3.4 | 4.2 | 5.5 |
+| core-f-in | 200 | 1 | 82 | 3.1 | 5.3 | 7.3 |
+| core-f-notIn | 200 | 1 | 374 | 3.5 | 4.6 | 6.9 |
+| core-f-contains | 200 | 1 | 82 | 3.2 | 4.1 | 5.4 |
+| core-f-containsi | 200 | 1 | 82 | 3.2 | 4.0 | 5.8 |
+| core-f-notContainsi | 200 | 1 | 859 | 3.3 | 4.2 | 5.9 |
+| core-f-startsWith | 200 | 1 | 180 | 3.2 | 3.3 | 6.0 |
+| core-f-endsWithi | 200 | 1 | 82 | 3.7 | 3.7 | 5.4 |
+| core-f-eqi | 200 | 1 | 82 | 3.1 | 4.1 | 5.3 |
+| core-f-null | 200 | 1 | 82 | 3.2 | 4.1 | 5.3 |
+| core-f-notNull | 200 | 1 | 448 | 3.4 | 4.8 | 7.2 |
+| core-f-or | 200 | 1 | 222 | 11.6 | 4.5 | 6.0 |
+| core-f-and | 200 | 1 | 153 | 9.2 | 4.8 | 6.5 |
+| core-f-not | 200 | 1 | 374 | 7.5 | 4.6 | 6.1 |
+| core-f-implicit-eq | 200 | 1 | 82 | 6.8 | 4.0 | 5.4 |
+| core-f-documentId | 200 | 1 | 151 | 7.0 | 3.9 | 5.7 |
+| core-f-unknown-key | 400 | 0 | 176 | 2.4 | 1.8 | 3.2 |
+| core-f-bad-operator | 400 | 0 | 174 | 2.4 | 2.0 | 2.7 |
+| core-f-component | 200 | 1 | 299 | 10.2 | 4.8 | 8.0 |
+| err-unknown-collection | 404 | 0 | 94 | 1.0 | 1.3 | 2.2 |
+| err-findOne-missing | 404 | 1 | 94 | 11.2 | 5.7 | 7.5 |
+| err-findOne-draft-only-published | 404 | 1 | 94 | 10.7 | 5.5 | 5.9 |
+| err-single-missing-locale | 404 | 1 | 94 | 10.8 | 4.9 | 6.7 |
+| err-unknown-locale-list | 200 | 1 | 82 | 4.1 | 4.2 | 5.4 |
+| err-page-start-mix | 400 | 1 | 145 | 4.0 | 4.3 | 7.2 |
+| err-page-zero | 200 | 2 | 3137 | 7.1 | 4.9 | 6.3 |
+| err-bad-sort-order | 400 | 1 | 144 | 5.6 | 3.5 | 4.5 |
+| err-unknown-sort-field | 400 | 1 | 173 | 5.3 | 3.6 | 4.9 |
+| err-unknown-field | 400 | 1 | 175 | 5.3 | 3.5 | 4.4 |
+| err-unknown-populate | 400 | 1 | 173 | 7.6 | 4.4 | 5.6 |
+| err-bad-status | 200 | 2 | 3137 | 6.9 | 5.5 | 7.3 |
+| err-unknown-param | 200 | 2 | 3137 | 6.9 | 6.4 | 9.1 |
+| err-public-findOne-not-allowed | 404 | 1 | 94 | 4.2 | 4.3 | 5.7 |
+| err-bad-token | 401 | 2 | 119 | 4.5 | 4.9 | 6.1 |
+| core-locale-default | 200 | 2 | 411 | 7.4 | 6.5 | 7.4 |
+| core-locale-filter-in | 200 | 1 | 1905 | 8.0 | 4.8 | 6.5 |
+| core-locale-param-and-filter | 200 | 1 | 527 | 7.8 | 4.0 | 5.7 |
+| core-single-fields | 200 | 6 | 2547 | 25.1 | 19.3 | 25.0 |
+| core-findOne-fields-populate | 200 | 2 | 429 | 12.5 | 8.7 | 13.2 |
+| core-populate-dz-star | 200 | 1 | 159 | 11.8 | 6.7 | 9.1 |
+| core-relation-draft-target | 200 | 1 | 239 | 10.6 | 6.8 | 7.6 |
+| core-relation-published-target | 200 | 1 | 239 | 10.9 | 4.5 | 5.9 |
+
 ## What is left, and why
 
 - **Each save re-reads every open collection of the table twice**: once after the API's own

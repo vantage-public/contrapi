@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# API tokens of the Strapi-compatible API (chunk 10): `Authorization: Bearer <key>` on
+# api/strapi.yaml. The id is the SHA-256 hex of the key (hash_secret); the key is shown once when
+# issued (action/issue_api_token.yaml) and never stored. Revoke by ticking `revoked`. Desktop only:
+# on `people`, never an API entity.
+# Types: read-only (find and findOne everywhere), full-access (everything), custom (the
+# `permissions` list, JSON: ["article.find", "faq.update", …]).
+# Spec: agents/chunks/10-rest-api/notes/access-and-tokens.md
+datasource: people
+title: API token
+columns:
+  id: { type: string, flags: [id, hidden] }
+  name: { type: string, flags: [title, mandatory, searchable] }
+  description: { type: string }
+  type:
+    type: string
+    flags: [mandatory]
+    enum: [read-only, full-access, custom]
+  permissions: { type: string }
+  expires_at: { type: timestamp }
+  last_used_at: { type: timestamp, flags: [read_only] }
+  revoked: { type: bool }
+  created_at: { type: timestamp, flags: [read_only] }

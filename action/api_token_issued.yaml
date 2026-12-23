@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop: shows a just-issued API token's key, the only time it can be seen (only its SHA-256 is
+# stored). Called with #{ name, key } from Settings › API tokens.
+kind: form
+dialog:
+  title: "API token \"${row.name}\""
+  description: "Copy the key now; it can't be shown again. Clients send it as Authorization: Bearer <key>."
+  confirm_label: Done
+  size: md
+form:
+  fields:
+    - { name: key, label: Key, type: string, readonly: true, default: "${row.key}", required: false }
