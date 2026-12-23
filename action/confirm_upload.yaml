@@ -57,7 +57,11 @@ body: |
   if found.kind == "unknown" || !media::is_accepted(found.kind, found.mime) {
     return give_up.call("This type of file isn't accepted", true);
   }
-  if found.kind == "image" && found.mime != "image/svg+xml" && (found.valid == false || found.width == ()) {
+  // An SVG the tool refuses (a DOCTYPE or ENTITY, unreadable XML, too large) is invalid too.
+  if found.kind == "image" && found.mime == "image/svg+xml" && found.valid == false {
+    return give_up.call("This SVG file isn't accepted: it can't be read, or it declares a DOCTYPE or entities", true);
+  }
+  if found.kind == "image" && (found.valid == false || (found.mime != "image/svg+xml" && found.width == ())) {
     return give_up.call("This file isn't a valid image", true);
   }
   // 5. The plan: a fresh hash; every public key free.

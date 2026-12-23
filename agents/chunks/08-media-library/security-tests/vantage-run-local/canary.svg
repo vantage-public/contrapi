@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="64">
+  <image href="http://127.0.0.1:8765/svg-image-href" width="64" height="64"/>
+  <image xlink:href="http://127.0.0.1:8765/svg-xlink-href" width="64" height="64"/>
+  <image xlink:href="text:/etc/hosts" width="64" height="64"/>
+  <script>alert(1)</script>
+</svg>

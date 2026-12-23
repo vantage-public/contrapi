@@ -602,11 +602,46 @@ fn block_problem(b) {
     }
     if ty == "image" {
         if type_of(b["image"]) != "map" { return "is an image without its file"; }
+        // A file id: a whole number (file_usage_flat and the Media Library read it as one).
+        let id = b["image"]["id"];
+        if type_of(id) != "i64" || id < 1 || id > 2147483647 { return "is an image whose file id isn't a number of the Media Library"; }
         return ();
     }
     for c in b["children"] {
         let p = inline_problem(c);
         if p != () { return p; }
+    }
+    ()
+}
+
+// The file ids of the image blocks of a Blocks JSON text (top level, as the editor writes them
+// and file_usage_flat reads them); [] when it isn't a list.
+fn block_image_ids(text) {
+    if text == () || text == "" { return []; }
+    let json = json_parse(text.to_string());
+    if !json.ok || type_of(json.value) != "array" { return []; }
+    let ids = [];
+    for b in json.value {
+        if type_of(b) == "map" && b["type"] == "image" && type_of(b["image"]) == "map" { ids.push(b["image"]["id"]); }
+    }
+    ids
+}
+
+// The blocks fields of `list` whose value changed (every set one on an insert): each image block
+// names an existing, ready file. `files`: the file table. The first refusal, or ().
+fn blocks_media_problem(files, list, record, stored) {
+    for f in list {
+        if f.kind != "blocks" { continue; }
+        let v = record[f.name];
+        if v == () { continue; }
+        if stored != () && stored[f.name] == v { continue; }
+        let i = 0;
+        for id in block_image_ids(v) {
+            i += 1;
+            let file = files.get(id);
+            if file == () { return `${f.label}: image ${i} names a file that doesn't exist`; }
+            if file.state != "ready" { return `${f.label}: image ${i} is still uploading`; }
+        }
     }
     ()
 }
@@ -755,6 +790,8 @@ fn validate(type_key, h, record, stored, op, session) {
     if "file" in h {
         let m = media_problem(h.file, fields(type_key), record, if op == "insert" { () } else { stored });
         if m != () { return m; }
+        let b = blocks_media_problem(h.file, fields(type_key), record, if op == "insert" { () } else { stored });
+        if b != () { return b; }
     }
     uid_problem(h, type_key, record)
 }

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policymap [
+  <!ELEMENT policymap (policy)*>
+  <!ATTLIST policymap xmlns CDATA #FIXED "">
+  <!ELEMENT policy EMPTY>
+  <!ATTLIST policy xmlns CDATA #FIXED "" domain NMTOKEN #REQUIRED
+    name NMTOKEN #IMPLIED pattern CDATA #IMPLIED rights NMTOKEN #IMPLIED
+    stealth NMTOKEN #IMPLIED value CDATA #IMPLIED>
+]>
+<!--
+  The Media Library's ImageMagick policy (chunk 08). scripts/media-tool points ImageMagick here
+  (MAGICK_CONFIGURE_PATH); the server image also installs it as the system policy (Dockerfile).
+  Only the raster coders the tool reads and writes are allowed; every other coder, every
+  delegate (Ghostscript, rsvg, curl, ...), every URL and `@file` indirect read is refused, and
+  resources are capped so a decompression bomb fails instead of eating the machine.
+  Spec: agents/chunks/08-media-library/notes/upload-and-formats.md ("The tool")
+-->
+<policymap>
+  <!-- Resources: a 16k x 16k, 128-megapixel image at most; a minute of work per call. -->
+  <policy domain="resource" name="memory" value="256MiB"/>
+  <policy domain="resource" name="map" value="512MiB"/>
+  <policy domain="resource" name="area" value="128MP"/>
+  <policy domain="resource" name="width" value="16KP"/>
+  <policy domain="resource" name="height" value="16KP"/>
+  <policy domain="resource" name="disk" value="1GiB"/>
+  <policy domain="resource" name="time" value="60"/>
+  <policy domain="resource" name="list-length" value="1000"/>
+  <!-- No external programs and no network. -->
+  <policy domain="delegate" rights="none" pattern="*"/>
+  <policy domain="coder" rights="none" pattern="*"/>
+  <policy domain="coder" rights="none" pattern="{URL,HTTP,HTTPS,FTP,MVG,MSVG,SVG,RSVG,MSL,TEXT,LABEL,CAPTION,EPHEMERAL,PS,PS2,PS3,EPS,EPI,EPSF,EPSI,EPT,PDF,PDFA,AI,XPS,PCL,SHOW,WIN,X,VID,INLINE,FRACTAL,PLASMA}"/>
+  <!-- Then the raster formats the tool handles (it always names the coder: JPEG:<path>). -->
+  <policy domain="coder" rights="read|write" pattern="{JPEG,PNG,GIF,WEBP,AVIF,HEIC,TIFF}"/>
+  <!-- No reading a list of files from a file (@list.txt), no paths outside a run's folder. -->
+  <policy domain="path" rights="none" pattern="@*"/>
+  <policy domain="module" rights="none" pattern="{MSL,MVG,PS,PDF,XPS,SVG,URL,TEXT,LABEL}"/>
+  <policy domain="filter" rights="none" pattern="*"/>
+  <policy domain="system" name="precision" value="6"/>
+</policymap>

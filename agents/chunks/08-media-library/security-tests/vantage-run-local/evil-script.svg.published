@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80">
+  
+  <style>.ok { fill: url(#grad) }</style>
+  <defs><linearGradient id="grad"><stop offset="0" stop-color="red" /></linearGradient></defs>
+  <rect class="ok" width="120" height="80" style="fill:url(#grad)" />
+  <circle cx="10" cy="10" r="5" />
+  <image width="10" height="10" />
+  <image width="10" height="10" />
+  <image width="10" height="10" />
+  <image href="data:image/png;base64,iVBORw0KGgo=" width="10" height="10" />
+  <use href="#grad" />
+  <use />
+  <a><text x="5" y="20">click</text></a>
+  <a><text x="5" y="40">tab trick</text></a>
+  <g><path d="M0 0L10 10" /></g>
+   &lt;script&gt;alert(6)&lt;/script&gt; 
+</svg>
