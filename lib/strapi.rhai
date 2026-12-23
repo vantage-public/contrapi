@@ -241,6 +241,8 @@ fn caller(token_row, bearer, now) {
 
 fn allowed(caller, t, action) {
     let k = caller.kind;
+    // `publish` (status=published on a write) is a right of its own: full-access tokens have it,
+    // custom tokens only with "<type>.publish", nobody else.
     if k == "full-access" { return true; }
     if k == "read-only" { return action == "find" || action == "find_one"; }
     if k == "custom" {
@@ -254,7 +256,7 @@ fn allowed(caller, t, action) {
 fn token_touch_due(caller, now) {
     if caller.kind == "public" || caller.id == () { return false; }
     let last = content::as_time(caller.last_used_at);
-    last == () || (now - last) > 3600
+    last == () || last.add_hours(1) < now
 }
 
 // ---------------------------------------------------------------- parsing helpers
@@ -1247,6 +1249,67 @@ fn refusal_body(e) {
 fn write_locale(t, args, default_locale) {
     if !content::is_localized(t) { return (); }
     if args.locale != () && args.locale != "" && args.locale != "*" { args.locale.to_string() } else { default_locale }
+}
+
+// The checks and writes of POST (`op` "create") and PUT ("update") (writes.md), for the caller's
+// token (write_gate has checked the route and the create/update right). Answers
+// #{ out: #{ status, body } } when refused before anything is written, else
+// #{ document_id, locale, status } of the version to answer with. A publish problem found after
+// the draft's write throws, so the caller's atomic block rolls the draft back too.
+// Publishing (`status=published` on a draft & publish type) needs its own right (full-access, or
+// "<type>.publish" on a custom token) and, as publish_entries, the entry in its workflow's
+// required review stage (chunk 12); both are checked before any write.
+// `h`: content::walk_tables(), content::review_tables(), history_version.
+fn write_entry(h, t, op, single, args, caller, now, days, default_locale) {
+    let refuse = |status, e| #{ out: #{ status: status, body: body_of(e) } };
+    let inp = input(t, args.data);
+    if inp.error != () { return refuse.call(400, inp.error); }
+    let locale = write_locale(t, args, default_locale);
+    let dp = content::has_draft_and_publish(t);
+    let publish = args.status == "published" && dp;
+    if publish && !allowed(caller, t, "publish") { return refuse.call(403, forbidden()); }
+    // The document: the path's, a single type's own (any locale), or a new one.
+    let doc = ();
+    let row = ();
+    if op == "update" {
+        if single {
+            let any = h[t].limit(1).first();
+            doc = if any == () { () } else { any.document_id };
+        } else {
+            doc = args.documentId;
+        }
+        if doc != () {
+            row = if dp { content::draft_row(h[t], t, doc, locale) } else { content::version_query(h[t], t, doc, locale).first() };
+            if row == () && !single && h[t].where("document_id", doc).count() == 0 {
+                return refuse.call(404, not_found());
+            }
+        }
+    }
+    if publish {
+        // Chunk 12: publish only from the workflow's required stage (a new entry is in the first).
+        let st = content::review_state(h, t, if doc == () { "" } else { doc }, locale);
+        if !st.ready_to_publish {
+            return refuse.call(400, error_of(400, "ValidationError",
+                `This entry must be in the "${st.required_stage.name}" stage before it is published`, #{}));
+        }
+    }
+    let id = ();
+    if row == () {
+        let rec = inp.record;
+        rec.locale = locale;
+        if doc != () { rec.document_id = doc; }
+        id = h[t].insert(rec);
+    } else {
+        id = row.id;
+        if inp.record.keys().len() > 0 { h[t].patch(id, inp.record); }
+    }
+    let draft = h[t].get(id);
+    if publish {
+        let p = content::publish_problem(h, t, draft);
+        if p != () { throw p; }
+        content::publish_draft(h, t, draft, (), #{ author: (), days: days, now: now, restored_from: () });
+    }
+    #{ document_id: draft.document_id, locale: locale, status: if publish { "published" } else { "draft" } }
 }
 
 // What a write answers: the document read back as GET /api/{plural}/{documentId} would (its

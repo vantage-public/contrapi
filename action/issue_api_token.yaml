@@ -2,7 +2,8 @@
 # Issue an API token for the Strapi-compatible API (chunk 10): a random key, stored only as its
 # SHA-256 (the api_token row's id), answered once. Desktop only, in no API's `actions:`.
 # `permissions` (custom tokens): "<type>.<operation>" entries, comma-separated or a list, the
-# operations find, find_one, create, update, delete.
+# operations find, find_one, create, update, delete, and publish: a write with status=published
+# needs "<type>.publish" besides create/update (full-access tokens have every right).
 # Spec: agents/chunks/10-rest-api/notes/access-and-tokens.md
 kind: script
 label: Issue API token
@@ -32,8 +33,8 @@ body: |
       x.trim();
       if x == "" { continue; }
       let parts = x.split(".");
-      if parts.len() != 2 || !content::is_type(parts[0]) || !["find", "find_one", "create", "update", "delete"].contains(parts[1]) {
-        fail(`"${x}" isn't a permission; write <type>.<find|find_one|create|update|delete>, such as article.find`);
+      if parts.len() != 2 || !content::is_type(parts[0]) || !["find", "find_one", "create", "update", "delete", "publish"].contains(parts[1]) {
+        fail(`"${x}" isn't a permission; write <type>.<find|find_one|create|update|delete|publish>, such as article.find`);
       }
       list.push(x);
     }

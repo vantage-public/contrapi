@@ -1,0 +1,183 @@
+# Strapi-compatible REST API (chunk 10): what a write with `status=published` may publish.
+# lib/strapi.rhai write_entry is the body of POST and PUT (action/strapi_create.yaml,
+# strapi_update.yaml) without the HTTP around it: the token's rights and the review stage are
+# checked before anything is written, as publish_entries checks them (chunk 12). The answer read
+# after the write goes through the Postgres query table strapi_rows, which scenario tests can't
+# run, so these steps call write_entry with the tables directly.
+# Spec: agents/chunks/10-rest-api/notes/writes.md, access-and-tokens.md;
+# agents/chunks/12-review-workflows/notes/required-stage-to-publish.md
+#
+# Fixtures (as tests/scenarios/review-workflows.yaml): Launch doc0bbbbbbbbbbbbbbbbbbbbb, en draft
+# 5, never published, without a description (the write below gives it one), in "Ready to review";
+# the Default workflow requires "Reviewed" (stage 4) to publish; Article is in it, Plan is not.
+fixtures: [locales, two-articles, admin-users, components, editorial-people, review-workflows]
+vars:
+  launch_en_rows:   { vista: article, where: { document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en } }
+
+scenarios:
+  api-publish-before-reviewed:
+    session: desktop
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: A full-access token's PUT with status=published is refused while Launch is in "Ready to review"; nothing is written
+        do: |
+          import "strapi" as s;
+          import "content" as c;
+          // The tables the actions hand to write_entry.
+          let h = #{};
+          for k in c::walk_tables() + c::review_tables() { h[k] = table(k); }
+          h.history_version = table("history_version");
+          s::write_entry(h, "article", "update", false,
+            #{ documentId: "doc0bbbbbbbbbbbbbbbbbbbbb", locale: "en", status: "published",
+               data: #{ description: "Countdown" } },
+            #{ kind: "full-access", name: "Full Access" }, now(), 90, "en")
+        assert:
+          - result.out.status == 400
+          - result.out.body.error.name == "ValidationError"
+          - result.out.body.error.message == "This entry must be in the \"Reviewed\" stage before it is published"
+          - launch_en_rows.count() == 1
+          - launch_en_rows.first().description == ()
+        what_if: [api-publish-after-reviewed, api-publish-without-right, api-create-published-in-workflow]
+
+  api-publish-after-reviewed:
+    steps:
+      - step: Once Launch is Reviewed, the same PUT saves the draft and publishes it
+        before: |
+          set("entry_review", "article:doc0bbbbbbbbbbbbbbbbbbbbb:en", #{ stage_id: 4 })
+        do: |
+          import "strapi" as s;
+          import "content" as c;
+          // The tables the actions hand to write_entry.
+          let h = #{};
+          for k in c::walk_tables() + c::review_tables() { h[k] = table(k); }
+          h.history_version = table("history_version");
+          s::write_entry(h, "article", "update", false,
+            #{ documentId: "doc0bbbbbbbbbbbbbbbbbbbbb", locale: "en", status: "published",
+               data: #{ description: "Countdown" } },
+            #{ kind: "full-access", name: "Full Access" }, now(), 90, "en")
+        assert:
+          - result.out == ()
+          - result.status == "published"
+          - launch_en_rows.count() == 2
+          - launch_en_rows.list().all(|r| r.description == "Countdown")
+
+  api-publish-without-right:
+    steps:
+      - step: A custom token with article.update but no article.publish may not publish, even a Reviewed entry
+        before: |
+          set("entry_review", "article:doc0bbbbbbbbbbbbbbbbbbbbb:en", #{ stage_id: 4 })
+        do: |
+          import "strapi" as s;
+          import "content" as c;
+          // The tables the actions hand to write_entry.
+          let h = #{};
+          for k in c::walk_tables() + c::review_tables() { h[k] = table(k); }
+          h.history_version = table("history_version");
+          s::write_entry(h, "article", "update", false,
+            #{ documentId: "doc0bbbbbbbbbbbbbbbbbbbbb", locale: "en", status: "published",
+               data: #{ description: "Countdown" } },
+            #{ kind: "custom", name: "Updater", permissions: ["article.update"] }, now(), 90, "en")
+        assert:
+          - result.out.status == 403
+          - result.out.body.error.name == "ForbiddenError"
+          - launch_en_rows.count() == 1
+          - launch_en_rows.first().description == ()
+      - step: The same token saves the draft when it doesn't ask to publish
+        do: |
+          import "strapi" as s;
+          import "content" as c;
+          // The tables the actions hand to write_entry.
+          let h = #{};
+          for k in c::walk_tables() + c::review_tables() { h[k] = table(k); }
+          h.history_version = table("history_version");
+          s::write_entry(h, "article", "update", false,
+            #{ documentId: "doc0bbbbbbbbbbbbbbbbbbbbb", locale: "en", data: #{ description: "Countdown" } },
+            #{ kind: "custom", name: "Updater", permissions: ["article.update"] }, now(), 90, "en")
+        assert:
+          - result.status == "draft"
+          - launch_en_rows.count() == 1
+          - launch_en_rows.first().description == "Countdown"
+      - step: With article.publish added it publishes
+        do: |
+          import "strapi" as s;
+          import "content" as c;
+          // The tables the actions hand to write_entry.
+          let h = #{};
+          for k in c::walk_tables() + c::review_tables() { h[k] = table(k); }
+          h.history_version = table("history_version");
+          s::write_entry(h, "article", "update", false,
+            #{ documentId: "doc0bbbbbbbbbbbbbbbbbbbbb", locale: "en", status: "published", data: #{} },
+            #{ kind: "custom", name: "Publisher", permissions: ["article.update", "article.publish"] }, now(), 90, "en")
+        assert:
+          - result.status == "published"
+          - launch_en_rows.count() == 2
+
+  api-create-published-in-workflow:
+    steps:
+      - step: A new article created with status=published is refused (a new entry is in the first stage); nothing is written
+        do: |
+          import "strapi" as s;
+          import "content" as c;
+          // The tables the actions hand to write_entry.
+          let h = #{};
+          for k in c::walk_tables() + c::review_tables() { h[k] = table(k); }
+          h.history_version = table("history_version");
+          let before = table("article").count();
+          let r = s::write_entry(h, "article", "create", false,
+            #{ locale: "en", status: "published", data: #{ title: "Liftoff", description: "Go", slug: "liftoff" } },
+            #{ kind: "full-access", name: "Full Access" }, now(), 90, "en");
+          #{ r: r, added: table("article").count() - before }
+        assert:
+          - result.r.out.status == 400
+          - result.added == 0
+      - step: A plan (no workflow) is created and published at once
+        do: |
+          import "strapi" as s;
+          import "content" as c;
+          // The tables the actions hand to write_entry.
+          let h = #{};
+          for k in c::walk_tables() + c::review_tables() { h[k] = table(k); }
+          h.history_version = table("history_version");
+          s::write_entry(h, "plan", "create", false,
+            #{ locale: "en", status: "published", data: #{ name: "Orbiter", price: 5 } },
+            #{ kind: "full-access", name: "Full Access" }, now(), 90, "en")
+        assert:
+          - result.status == "published"
+          - table("plan").where("document_id", result.document_id).count() == 2
+
+  # ---------------------------------------------------------------- last_used_at
+  token-touch:
+    session: desktop
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: A token's last_used_at is written at most once an hour
+        do: |
+          import "strapi" as s;
+          #{ never: s::token_touch_due(#{ kind: "full-access", id: "x", last_used_at: () }, now()),
+             recent: s::token_touch_due(#{ kind: "full-access", id: "x", last_used_at: "2026-02-01T09:30:00Z" }, now()),
+             old: s::token_touch_due(#{ kind: "full-access", id: "x", last_used_at: "2026-02-01T08:30:00Z" }, now()),
+             anon: s::token_touch_due(#{ kind: "public" }, now()) }
+        assert:
+          - result.never && result.old
+          - '!result.recent && !result.anon'
+
+  # ---------------------------------------------------------------- the rights themselves
+  publish-right:
+    session: desktop
+    steps:
+      - step: Only full-access tokens and custom tokens with <type>.publish may publish
+        do: |
+          import "strapi" as s;
+          import "content" as c;
+          // The tables the actions hand to write_entry.
+          let h = #{};
+          for k in c::walk_tables() + c::review_tables() { h[k] = table(k); }
+          h.history_version = table("history_version");
+          #{ fa: s::allowed(#{ kind: "full-access" }, "article", "publish"),
+             ro: s::allowed(#{ kind: "read-only" }, "article", "publish"),
+             pub: s::allowed(#{ kind: "public" }, "article", "publish"),
+             cu: s::allowed(#{ kind: "custom", permissions: ["article.update"] }, "article", "publish"),
+             cp: s::allowed(#{ kind: "custom", permissions: ["article.publish"] }, "article", "publish") }
+        assert:
+          - result.fa && result.cp
+          - '!result.ro && !result.pub && !result.cu'
