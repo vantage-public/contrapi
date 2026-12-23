@@ -12,12 +12,15 @@ columns:
   - { name: width, type: int }
   - { name: height, type: int }
   - { name: bytes, type: int }
+  # The upload's place in the tool's queue (scripts/media-queue.py); optional.
+  - { name: ticket, type: string }
 cmd:
   rhai: |
     let a = #{};
     for c in conditions { a[c.field] = c.value; }
     if a.input == () || a.output == () || a.spec == () { return []; }
-    let argv = ["render", a.input, a.output, a.spec];
+    let argv = if a.ticket == () { [] } else { ["--ticket", a.ticket] };
+    argv += ["render", a.input, a.output, a.spec];
     if a.fit != () && a.fit != "" {
       let wh = a.fit.split("x");
       argv += [wh[0], wh[1]];
@@ -28,5 +31,6 @@ cmd:
     r.input = a.input;
     r.output = a.output;
     r.spec = a.spec;
+    r.ticket = a.ticket;
     r.fit = if a.fit == () { "" } else { a.fit };
     [r]

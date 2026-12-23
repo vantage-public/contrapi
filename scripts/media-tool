@@ -2,8 +2,10 @@
 # media-tool: ImageMagick and file(1) for the Media Library (chunk 08), run by the cmd datasource
 # datasource/media_tool.yaml. Two commands, each answering one JSON object:
 #
-#   media-tool probe  <path>                                   -> {kind, mime, width, height, frames, valid}
-#   media-tool render <input> <output> <spec> [<fit_w> <fit_h>] -> {width, height, bytes}
+#   media-tool [--ticket <t>] probe  <path>                                   -> {kind, mime, width, height, frames, valid}
+#   media-tool [--ticket <t>] render <input> <output> <spec> [<fit_w> <fit_h>] -> {width, height, bytes}
+#
+# Both run one at a time across every caller, oldest ticket first (scripts/media-queue.py).
 #
 # <spec>: original (auto-orient, strip metadata, quality 80 or the upload's own when lower: the
 # upload's bytes are never published as they came), svg (the cleaned SVG, scripts/media-svg.py),
@@ -29,6 +31,19 @@ MAGICK_CONFIGURE_PATH="$HERE/imagemagick"
 export MAGICK_CONFIGURE_PATH
 
 die() { printf '{"error":"%s"}\n' "$1"; exit 1; }
+
+# One at a time, oldest upload first (scripts/media-queue.py): `--ticket <t>` before the command
+# names the upload's place in the queue. The queue runs this script again with MEDIA_TOOL_TURN set
+# once it is this command's turn.
+ticket=""
+if [ "${1:-}" = "--ticket" ]; then ticket="${2:-}"; shift 2 || die "usage"; fi
+if [ -z "${MEDIA_TOOL_TURN:-}" ]; then
+  case "${1:-}" in
+    probe|render)
+      MEDIA_TOOL_TURN=1; export MEDIA_TOOL_TURN
+      exec python3 -I -S "$HERE/media-queue.py" "$ticket" "$HERE/media-tool" "$@" ;;
+  esac
+fi
 
 check_path() {
   case "$1" in

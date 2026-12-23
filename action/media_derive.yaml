@@ -17,6 +17,7 @@ params:
   key: { type: string }
   mime: { type: string }
   plan: { type: array }
+  ticket: { type: string }
 body: |
   // An image is never published as uploaded: rasters are re-encoded, SVGs cleaned ("svg").
   for o in args.plan {
@@ -35,7 +36,9 @@ body: |
     } else {
       path = `${input}.${o.format}`;
       let fit = if o.fit_w == () { "" } else { `${o.fit_w}x${o.fit_h}` };
-      let r = table("media_render").where("input", input).where("output", path).where("spec", o.spec).where("fit", fit).first();
+      let q = table("media_render").where("input", input).where("output", path).where("spec", o.spec).where("fit", fit);
+      if args.ticket != () { q = q.where("ticket", args.ticket); }
+      let r = q.first();
       if r == () { fail("The image couldn't be processed"); }
       w = r.width; h = r.height; bytes = r.bytes;
     }

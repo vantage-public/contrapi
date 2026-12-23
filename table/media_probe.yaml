@@ -11,13 +11,21 @@ columns:
   - { name: height, type: int }
   - { name: frames, type: int }
   - { name: valid, type: bool }
+  # The upload's place in the tool's queue (scripts/media-queue.py); optional.
+  - { name: ticket, type: string }
 cmd:
   rhai: |
     let input = ();
-    for c in conditions { if c.field == "input" { input = c.value; } }
+    let ticket = ();
+    for c in conditions {
+      if c.field == "input" { input = c.value; }
+      if c.field == "ticket" { ticket = c.value; }
+    }
     if input == () { return []; }
-    let out = run(["probe", input]);
+    let argv = if ticket == () { [] } else { ["--ticket", ticket] };
+    let out = run(argv + ["probe", input]);
     if out.exit_code != 0 { throw `media-tool probe failed: ${out.stdout}${out.stderr}`; }
     let r = parse_json(out.stdout);
     r.input = input;
+    r.ticket = ticket;
     [r]
