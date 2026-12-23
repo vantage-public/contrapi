@@ -79,6 +79,8 @@ items:
       - { page: translations, label: Translations, icon: ListChecks }
       # Content history (chunk 13): every version of every entry.
       - { page: history, label: Content history, icon: Clock, args: { heading: '"Content history"' } }
+      # The Strapi-compatible API's tokens (chunk 10).
+      - { page: api_token, label: API tokens, icon: Key }
   # Review workflows (chunk 12): configured on the desktop only.
   - section: Review workflows
     icon: GitBranch

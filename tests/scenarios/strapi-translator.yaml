@@ -1,11 +1,10 @@
-# Strapi-compatible REST API (chunk 10): the translator's business logic. PARKED: not run,
-# not in tests/scenarios/ yet. When chunk 10 is built, move it to tests/scenarios/ and run it.
-# Spec: notes/query-params.md, response-shape.md, populate-and-performance.md,
-# access-and-tokens.md.
+# Strapi-compatible REST API (chunk 10): the translator's business logic.
+# Spec: agents/chunks/10-rest-api/notes/query-params.md, response-shape.md,
+# populate-and-performance.md, access-and-tokens.md.
 #
 # These scenarios call the pure functions of lib/strapi.rhai (no database): scenario tests
 # can't run the Postgres query table strapi_rows, so reads and shapes over real rows are covered
-# by the contract tests (strapi_contract.mjs). Function names and the plan's shape are binding:
+# by the contract tests (tests/strapi/contract.mjs). Function names and the plan's shape are binding:
 #   strapi::route(plural)                   -> #{ table, single } or ()
 #   strapi::plan(type, args, ctx)           -> the plan map, or #{ error: #{ status, name, message, details } }
 #   strapi::populate_tree(type, populate)   -> the normalised tree, or #{ error: … }
@@ -13,7 +12,8 @@
 #   strapi::api_name(table, column), strapi::component_uid(k), strapi::block_key(uid)
 #   strapi::doc_id(id)                      -> the integer a component or row id is sent as
 #   strapi::allowed(caller, type, action)   -> bool
-#   strapi::media_placeholder()             -> the file object of response-shape.md
+#   strapi::file_doc(row, fields)           -> Strapi's file object of a `file` row (chunk 08 built:
+#                                              real files, full public addresses)
 # ctx = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } }
 fixtures: [locales]
 vars: {}
@@ -154,7 +154,7 @@ scenarios:
           - result.error.status == 400
           - result.error.name == "ValidationError"
           - result.error.message == "Invalid key nosuchfield"
-          - result.error.details == #{ key: "nosuchfield", path: (), source: "query", param: "filters" }
+          - 'result.error.details == #{ key: "nosuchfield", path: (), source: "query", param: "filters" }'
 
   filter-bad-operator:
     steps:
@@ -230,12 +230,12 @@ scenarios:
           - result.s3 == [["name", "asc"], ["id", "asc"]]
           - result.f1 == ["name", "price"]
           - result.f2 == ["name"]
-          - result.p1 == #{ mode: "page", page: 2, size: 3 }
-          - result.p2 == #{ mode: "page", page: 1, size: 100 }       # capped at maxLimit
-          - result.p3 == #{ mode: "offset", start: 2, limit: 3 }
-          - result.p4 == #{ mode: "page", page: 1, size: 25 }        # page=0 falls back (err-page-zero)
+          - 'result.p1 == #{ mode: "page", page: 2, size: 3 }'
+          - 'result.p2 == #{ mode: "page", page: 1, size: 100 }'       # capped at maxLimit
+          - 'result.p3 == #{ mode: "offset", start: 2, limit: 3 }'
+          - 'result.p4 == #{ mode: "page", page: 1, size: 25 }'        # page=0 falls back (err-page-zero)
           - result.p5 == false
-          - result.p6 == #{ mode: "offset", start: 0, limit: 100 }   # ours: every row up to 100
+          - 'result.p6 == #{ mode: "offset", start: 0, limit: 100 }'   # ours: every row up to 100
         what_if: [sort-bad-order, sort-unknown, fields-unknown, paging-mixed]
 
   sort-bad-order:
@@ -385,16 +385,30 @@ scenarios:
           - result.off.error.status == 403
           - result.token.status == "draft"
 
-  # ----------------------------------------------------------------- media before 08
-  media-placeholder:
+  # ----------------------------------------------------------------- media (chunk 08 built)
+  # Architect decision 2026-12-24: media fields answer real Strapi file objects from the `file`
+  # row (full public `url`, `formats`), not the placeholder the spec planned before 08.
+  media-file:
     session: desktop
     steps:
-      - step: Media answers a placeholder file object with a data URL until chunk 08
+      - step: A file row answers Strapi's file object with its full address and formats
         do: |
           import "strapi" as s;
-          s::media_placeholder()
+          let row = #{ id: 10, document_id: "xvftb2pgf1y959adxuqgn5vx", name: "logo.png",
+            alternative_text: (), caption: (), width: 1024, height: 1024, hash: "logo_6a13c79c4b",
+            ext: ".png", mime: "image/png", size: 122.96, preview_url: (),
+            url: "https://media.example/media/logo_6a13c79c4b.png",
+            formats: `{"small":{"ext":".png","url":"https://media.example/media/small_logo_6a13c79c4b.png","width":500}}`,
+            created_at: "2024-08-07T10:35:35.923Z", updated_at: "2025-04-07T15:22:11.054Z",
+            published_at: "2024-08-07T10:35:35.923Z", key: "logo_6a13c79c4b.png", state: "ready" };
+          #{ all: s::file_doc(row, ()), some: s::file_doc(row, ["url", "alternativeText"]) }
         assert:
-          - result.url.starts_with("data:image/svg+xml;base64,")
-          - result.mime == "image/svg+xml"
-          - result.alternativeText == "Image not migrated yet"
-          - result.formats == ()
+          - result.all.id == 10 && result.all.documentId == "xvftb2pgf1y959adxuqgn5vx"
+          - result.all.url == "https://media.example/media/logo_6a13c79c4b.png"
+          - result.all.formats.small.width == 500
+          - result.all.mime == "image/png" && result.all.provider == "local"
+          - result.all.createdAt == "2024-08-07T10:35:35.923Z"
+          - result.all.alternativeText == ()
+          - result.some.keys().len() == 4
+          - result.some.url == "https://media.example/media/logo_6a13c79c4b.png"
+          - '!("key" in result.all) && !("state" in result.all)'

@@ -87,3 +87,6 @@ invariants:
       # exception) removes it from planned releases (entries.md). The body is the boundary
       # (content::delete_scope) and deletes only the deleted entry's planned release entries.
       - { type: action, name: delete_entries, when: 'session.roles.contains("author")' }
+      # Chunk 10: the content API's DELETE (no session), through lib/content.rhai delete_rows;
+      # its body checks the API token first.
+      - { type: action, name: strapi_delete }

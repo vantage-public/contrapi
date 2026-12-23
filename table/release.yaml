@@ -74,3 +74,6 @@ invariants:
       # (entries.md): delete_entries reads which releases are planned. The body is the boundary
       # (content::delete_scope); it reads releases only to delete the deleted entry's actions.
       - { type: action, name: delete_entries, when: 'session.roles.contains("author")' }
+      # Chunk 10: the content API's DELETE (no session) removes the deleted entry from planned
+      # releases the same way (lib/content.rhai delete_rows); its body checks the API token first.
+      - { type: action, name: strapi_delete }

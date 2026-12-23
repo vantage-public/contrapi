@@ -1,5 +1,10 @@
 # Contract tests: our answers against Strapi's golden files
 
+> Built 2026-12-24: the golden files and `capture.sh` now live in `tests/strapi/golden/`, the
+> script is `tests/strapi/contract.mjs` (run in CI's stack job). Media are compared since 08 is
+> built: file addresses by their last segment (`media address`), or not at all where the stack has
+> no bucket (`MEDIA_ADDRESSES=absent`, CI); the relation filter case is allowed until 03.
+
 ## What Vantage already does
 
 - Scenario tests run actions and `lib/` functions on in-memory data (`test_run`); they can't

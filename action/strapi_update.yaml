@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# PUT /api/{plural}/{documentId} (collections) and PUT /api/{plural} (single types) of the
+# Strapi-compatible API (round 3, scalar fields only): updates the draft of `?locale=` (the
+# default without it) with the attributes in `{ "data": { … } }`; attributes left out stay as
+# they are. A locale the document doesn't have yet is created (as Strapi does); a single type
+# without a document gets one. On a type without draft & publish the one row is updated. With
+# `?status=published` the draft is published too. Answers 200 with the document; 404 when the
+# collection has no such document.
+# Only an API token that allows `update` on the type; the hooks judge the write (400 with their
+# words, nothing written). The editorial rule's exception for this action
+# (datasource/contrapi.yaml) makes the token check here the boundary.
+# Spec: agents/chunks/10-rest-api/notes/writes.md, access-and-tokens.md
+kind: script
+label: Strapi update
+description: Update a document's draft (scalar fields) with an API token that allows it.
+params:
+  plural: { type: string }
+  locale: { type: string, required: false }
+  status: { type: string, required: false }
+  documentId: { type: string, required: false }
+body: |
+  import "strapi" as strapi;
+  import "content" as content;
+  let bearer = request.bearer;
+  let token = if bearer == () || bearer == "" { () } else { table("api_token").get(hash_secret(bearer)) };
+  let g = strapi::write_gate("update", args, bearer, token, now());
+  if g.out != () { return respond(g.out.status, g.out.body); }
+  if strapi::token_touch_due(g.caller, now()) { table("api_token").patch(g.caller.id, #{ last_used_at: now() }); }
+  let t = g.table;
+  let inp = strapi::input(t, args.data);
+  if inp.error != () { return respond(400, strapi::body_of(inp.error)); }
+  let h = #{};
+  for k in content::walk_tables() { h[k] = table(k); }
+  h.history_version = table("history_version");
+  let locale = strapi::write_locale(t, args, content::default_locale(h));
+  let dp = content::has_draft_and_publish(t);
+  // The document: the path's, or a single type's own (any locale), or a new one.
+  let doc = if g.single {
+    let any = table(t).limit(1).first();
+    if any == () { () } else { any.document_id }
+  } else { args.documentId };
+  let row = ();
+  if doc != () {
+    row = if dp { content::draft_row(h[t], t, doc, locale) } else { content::version_query(h[t], t, doc, locale).first() };
+    if row == () && !g.single && table(t).where("document_id", doc).count() == 0 {
+      return respond(404, strapi::body_of(strapi::not_found()));
+    }
+  }
+  let publish = args.status == "published" && dp;
+  try {
+    // The draft's change and, with status=published, its published copy land together.
+    let made = atomic {
+      let id = ();
+      if row == () {
+        let rec = inp.record;
+        rec.locale = locale;
+        if doc != () { rec.document_id = doc; }
+        id = table(t).insert(rec);
+      } else {
+        id = row.id;
+        if inp.record.keys().len() > 0 { table(t).patch(id, inp.record); }
+      }
+      let draft = table(t).get(id);
+      if publish {
+        let p = content::publish_problem(h, t, draft);
+        if p != () { throw p; }
+        content::publish_draft(h, t, draft, (), #{ author: (), days: app.history_retention_days,
+                                                   now: now(), restored_from: () });
+      }
+      draft.document_id
+    };
+    doc = made;
+  } catch (e) {
+    return respond(400, strapi::refusal_body(e));
+  }
+  let run = strapi::answer_start(t, doc, locale, if publish { "published" } else { "draft" }, g.caller);
+  while run.out == () {
+    let rows = [];
+    for a in run.reads { rows.push(table("strapi_rows", a).list()); }
+    run = strapi::resume(run, rows);
+  }
+  log(`updated ${t} ${doc} (${locale ?? "no locale"}) with API token "${g.caller.name}"`);
+  return respond(200, run.out.body);

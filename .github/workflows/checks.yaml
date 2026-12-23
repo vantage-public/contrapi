@@ -118,7 +118,7 @@ jobs:
     permissions:
       contents: read
     env:
-      VANTAGE_SERVER: romaninsh/vantage-server:1.21.1@sha256:287c8527c814dcef5f30f1d93dd23e7fa0312aeaa99ccd8f747ab4eb8cee55de
+      VANTAGE_SERVER: romaninsh/vantage-server:1.21.5@sha256:780bd8ecb4de763b3d13d6ba5bdaefb69605bb3c0f51f1fd393c7704b382328f
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -136,6 +136,7 @@ jobs:
       contents: read
     env:
       API: http://127.0.0.1:8090
+      STRAPI: http://127.0.0.1:8091
       CI_ADMIN_EMAIL: ci-admin@contrapi.invalid
       # A throwaway author with the same password: the probe checks authors can't publish.
       CI_AUTHOR_EMAIL: ci-author@contrapi.invalid
@@ -215,6 +216,28 @@ jobs:
       - name: Probes
         run: node tests/admin_probe.mjs "$API"
 
+      # Chunk 10: the Strapi-compatible API (api/strapi.yaml) on the same image, as its own
+      # process (vantage-server serves `--static` only with a single API), against the same
+      # Postgres. Its answers are compared with the golden files captured from the reference
+      # Strapi (tests/strapi/golden/); no Strapi runs here. CI has no bucket, so files have no
+      # public addresses (MEDIA_ADDRESSES=absent).
+      - name: Start the content API (profile ci)
+        run: |
+          export SECRET_POSTGRES_URL="postgres://postgres:${DB_PASSWORD}@127.0.0.1:5432/contrapi"
+          export MEDIA_BUCKET_URL=https://storage.googleapis.com/contrapi-ci-no-bucket
+          export IMAGE_BUCKET=https://storage.googleapis.com/contrapi-ci-no-bucket
+          export IMAGE_URL=https://media.ci.invalid
+          export MAX_IMAGE=20
+          docker run -d --name strapi --network host -e PORT=8091 -e VANTAGE_API=strapi -e VANTAGE_PROFILE=ci -e SECRET_POSTGRES_URL \
+            -e MEDIA_BUCKET_URL -e IMAGE_BUCKET -e IMAGE_URL -e MAX_IMAGE contrapi:ci
+          for _ in $(seq 60); do curl -fs "$STRAPI/v1/ready" > /dev/null && exit 0; sleep 1; done
+          echo "the content API did not report ready in 60 s; its last lines:"; docker logs --tail 30 strapi 2>&1; exit 1
+
+      - name: Contract tests (Strapi golden files)
+        env:
+          MEDIA_ADDRESSES: absent
+        run: node tests/strapi/contract.mjs "$STRAPI"
+
       - name: No env file in the image
         run: |
           found="$(docker run --rm --entrypoint sh contrapi:ci -c 'find / -xdev -name ".env*" 2>/dev/null; true')"
@@ -224,10 +247,11 @@ jobs:
         if: always()
         run: |
           docker logs vantage > "$RUNNER_TEMP/vantage.log" 2>&1 || true
+          docker logs strapi > "$RUNNER_TEMP/strapi.log" 2>&1 || true
           docker logs postgres > "$RUNNER_TEMP/postgres.log" 2>&1 || true
           status=0
           for name in DB_PASSWORD CI_ADMIN_PASSWORD; do
-            if grep -lF -- "${!name}" "$RUNNER_TEMP/vantage.log" "$RUNNER_TEMP/postgres.log"; then
+            if grep -lF -- "${!name}" "$RUNNER_TEMP/vantage.log" "$RUNNER_TEMP/strapi.log" "$RUNNER_TEMP/postgres.log"; then
               echo "$name appears in the logs above"; status=1
             fi
           done

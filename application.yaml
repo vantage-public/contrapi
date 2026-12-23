@@ -12,6 +12,11 @@ variables:
   # Spec: agents/chunks/08-media-library/notes/deployment.md, upload-and-formats.md
   media_max_mb: { type: string, default: "${profile.max_image}" }
   media_formats: { type: string, default: "thumbnail:245x156,large:1000,medium:750,small:500" }
+  # Chunk 10: whether the Strapi-compatible API (api/strapi.yaml) lets callers without an API
+  # token read drafts with `?status=draft`, as Strapi's Public role does. LaunchPad's preview
+  # relies on it (Q1, answered: on). Off: drafts need a token (403 without one).
+  # Spec: agents/chunks/10-rest-api/notes/access-and-tokens.md
+  strapi_public_drafts: { type: bool, default: true }
 # Each profile reads .env.<profile>; every one sets SECRET_POSTGRES_URL (Postgres).
 profiles:
   local: {}  # .env.local: the composer Postgres (composer.yaml)

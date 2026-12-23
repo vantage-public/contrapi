@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# DELETE /api/{plural}/{documentId} (collections) and DELETE /api/{plural} (single types) of the
+# Strapi-compatible API (round 3): the document's draft and published rows in `?locale=` (the
+# default without it; `locale=*` every locale; types without locales: every row), with their
+# component trees, translation records, review stage, history expiry and planned release actions
+# (lib/content.rhai delete_rows, as delete_entries deletes). Answers 204; 404 when there is no
+# such version. Only an API token that allows `delete` on the type; all or nothing.
+# Spec: agents/chunks/10-rest-api/notes/writes.md, access-and-tokens.md
+kind: script
+label: Strapi delete
+description: Delete a document's versions in a locale with an API token that allows it.
+params:
+  plural: { type: string }
+  locale: { type: string, required: false }
+  status: { type: string, required: false }
+  documentId: { type: string, required: false }
+body: |
+  import "strapi" as strapi;
+  import "content" as content;
+  let bearer = request.bearer;
+  let token = if bearer == () || bearer == "" { () } else { table("api_token").get(hash_secret(bearer)) };
+  let g = strapi::write_gate("delete", args, bearer, token, now());
+  if g.out != () { return respond(g.out.status, g.out.body); }
+  if strapi::token_touch_due(g.caller, now()) { table("api_token").patch(g.caller.id, #{ last_used_at: now() }); }
+  let t = g.table;
+  let every = args.locale == "*" || !content::is_localized(t);
+  let locale = if every { () } else { strapi::write_locale(t, args, content::default_locale(#{ locale_settings: table("locale_settings") })) };
+  let q = table(t);
+  if !g.single { q = q.where("document_id", args.documentId); }
+  if !every { q = q.where("locale", locale); }
+  let doomed = q.list();
+  if doomed.len() == 0 { return respond(404, strapi::body_of(strapi::not_found())); }
+  let h = #{};
+  for k in content::component_types() { h[k] = table(k); }
+  h[t] = table(t);
+  for k in ["translation", "entry_review", "history_version", "release_action", "release"] { h[k] = table(k); }
+  // The rows, their trees and their records go together or not at all.
+  atomic {
+    content::delete_rows(h, t, doomed, now(), app.history_retention_days);
+  };
+  log(`deleted ${doomed.len()} rows of ${t} (${locale ?? "every locale"}) with API token "${g.caller.name}"`);
+  return respond(204);

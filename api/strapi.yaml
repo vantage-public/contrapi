@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=./api-schema-1.json
+# Chunk 10: a Strapi v5-compatible REST API, so Strapi's LaunchPad frontends switch to contrapi by
+# changing one URL (NEXT_PUBLIC_API_URL, STRAPI_URL, VITE_STRAPI_URL). Strapi's URLs are
+# /api/<plural>[/<documentId>], so the API sits at the root (`path: /`) and owns every path of
+# its server: it runs on its own listener (VANTAGE_API=admin=…,strapi=…), never beside a web
+# frontend or `media:` routes. Every operation is an action; lib/strapi.rhai is the translator.
+# Auth is `none` in every profile: Strapi's Public role reads without credentials, and API tokens
+# (`Authorization: Bearer`, table api_token) are checked by lib/strapi.rhai. Writes need a token
+# that allows them.
+# Unknown paths outside /api/{plural}[/{documentId}] answer Vantage's own 404 problem+json.
+# Spec: agents/chunks/10-rest-api/notes/overview.md, access-and-tokens.md, writes.md
+title: Strapi-compatible content API
+description: >-
+  Strapi v5's REST content API over contrapi's content: /api/<plural> lists and single types,
+  /api/<plural>/<documentId>, with filters, populate, fields, sort, pagination, locale and status.
+kind: rest
+path: /
+actions: [strapi_find, strapi_find_one, strapi_create, strapi_update, strapi_delete]
+routes:
+  "GET /api/{plural}": strapi_find
+  "GET /api/{plural}/{documentId}": strapi_find_one
+  "POST /api/{plural}": strapi_create
+  "PUT /api/{plural}": strapi_update                  # single types
+  "PUT /api/{plural}/{documentId}": strapi_update
+  "DELETE /api/{plural}": strapi_delete               # single types
+  "DELETE /api/{plural}/{documentId}": strapi_delete
+# Per client address, in every profile (owner's decision 2026-12-24; rate_limit can't differ per
+# profile, FEEDBACK.md). A Next server rendering LaunchPad sends from one address. The later
+# benchmark against Strapi must stay under it or say that it measured the limiter.
+rate_limit: { per_second: 50, burst: 200 }
+auth:
+  local: none
+  ci: none
+  prod: none

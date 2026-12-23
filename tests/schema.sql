@@ -1574,3 +1574,20 @@ CREATE OR REPLACE VIEW file_usage_flat AS
       WHERE jsonb_typeof(x.v) = 'number'
     ) b
     WHERE b.file_id IS NOT NULL;
+
+-- ---------------------------------------------------------------- the content API (chunk 10)
+-- API tokens of the Strapi-compatible API (api/strapi.yaml): issued and revoked on the desktop
+-- (action/issue_api_token.yaml), checked by lib/strapi.rhai. `id` is the SHA-256 hex of the key;
+-- the key itself is never stored. On the `people` datasource: the editorial rule must not see it
+-- and no API serves it. Spec: agents/chunks/10-rest-api/notes/access-and-tokens.md
+CREATE TABLE IF NOT EXISTS api_token (
+  id           text PRIMARY KEY,
+  name         text NOT NULL UNIQUE,
+  description  text,
+  type         text NOT NULL CHECK (type IN ('read-only', 'full-access', 'custom')),
+  permissions  text,
+  expires_at   timestamptz,
+  last_used_at timestamptz,
+  revoked      boolean NOT NULL DEFAULT false,
+  created_at   timestamptz NOT NULL DEFAULT now()
+);

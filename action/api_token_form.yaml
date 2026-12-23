@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop: the dialog behind Settings › API tokens › "Issue token"; its answer goes to
+# issue_api_token. Spec: agents/chunks/10-rest-api/notes/access-and-tokens.md
+kind: form
+dialog:
+  title: Issue an API token
+  description: "A token for scripts and integrations of the Strapi-compatible API (Authorization: Bearer). Read-only reads everything, Full access also writes, Custom allows only the permissions listed."
+  confirm_label: Issue token
+  size: md
+form:
+  fields:
+    - { name: name, label: Name, type: string, required: true }
+    - { name: description, label: Description, type: string, required: false }
+    - name: type
+      label: Type
+      type: string
+      choices: [read-only, full-access, custom]
+      default: read-only
+      required: true
+    - { name: expires_in_days, label: Expires after (days; 0 = never), type: int, default: "0", required: false }
+    - name: permissions
+      label: Permissions (custom only)
+      type: string
+      placeholder: 'article.find, article.find_one, faq.update'
+      required: false

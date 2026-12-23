@@ -76,61 +76,13 @@ body: |
     }
     fail("This also deletes versions by other people: " + content::owners_text(content::version_owners(lh, others, names)) + ". Confirm to delete them too");
   }
-  // Every locale the call touches (all_locales reads the document's), for the translation records.
-  let gone = #{};
-  for r in doomed {
-    if r.locale != () { gone[args.type + ":" + r.document_id + ":" + r.locale] = r; }
-  }
-  // Collect each row's components while the entry rows still exist (breadth first).
+  // The writes (lib/content.rhai delete_rows, shared with the content API's DELETE, chunk 10):
+  // the rows and their component trees, their translation records (chunk 07), review stages
+  // (chunk 12, entry-stage-and-assignee.md), the expiry of their newest history version (chunk
+  // 13, retention.md) and their planned release actions (chunk 14, entries.md "Entry deleted").
   let h = #{};
   for k in content::component_types() { h[k] = table(k); }
-  let tree = [];
-  for r in doomed { tree += content::component_tree(h, args.type, r.id); }
-  for r in doomed { table(args.type).delete(r.id); }
-  // Children before parents; the component hooks allow it once the entry is gone.
-  let i = tree.len() - 1;
-  while i >= 0 {
-    let c = tree[i];
-    if h[c.table].get(c.id) != () { h[c.table].delete(c.id); }
-    i -= 1;
-  }
-  // Their translation records; records of the same documents translated from a deleted locale
-  // fall back to the default locale as their source.
-  for key in gone.keys() {
-    if table("translation").get(key) != () { table("translation").delete(key); }
-  }
-  for r in gone.values() {
-    for tr in table("translation").where("type", args.type).where("document_id", r.document_id).where("source_locale", r.locale).list() {
-      table("translation").patch(tr.id, #{ source_locale: (), source_updated_at: () });
-    }
-  }
-  // Chunk 12: the review stage and assignee of each deleted document × locale (one locale, or
-  // every locale) go with it. Spec: agents/chunks/12-review-workflows/notes/entry-stage-and-assignee.md
-  let reviews = #{};
-  for r in doomed { reviews[content::review_key(args.type, r.document_id, r.locale)] = true; }
-  for key in reviews.keys() {
-    if table("entry_review").get(key) != () { table("entry_review").delete(key); }
-  }
-  // Chunk 13: the history of each deleted document × locale stays until it expires: its newest
-  // version gets an expiry date now (no newer one will come); the desktop's purge removes them.
-  // Spec: agents/chunks/13-content-history/notes/retention.md
-  h.history_version = table("history_version");
-  content::expire_versions_of(h, args.type, doomed, now(), app.history_retention_days);
-  // Chunk 14: each deleted document × locale leaves the planned releases it is in (one locale,
-  // or every locale); releases that already ran keep their record (entry_title names it).
-  // Spec: agents/chunks/14-releases/notes/entries.md ("Entry deleted")
-  let planned = #{};
-  for key in reviews.keys() {
-    let p = key.split(":");
-    let q = table("release_action").where("entry_type", args.type).where("document_id", p[1]);
-    q = if p[2] == "" { q.where("locale", "is", null()) } else { q.where("locale", p[2]) };
-    for a in q.list() {
-      let rk = a.release_id.to_string();
-      if !(rk in planned) {
-        let r = table("release").get(a.release_id);
-        planned[rk] = r != () && r.state == "planned";
-      }
-      if planned[rk] { table("release_action").delete(a.id); }
-    }
-  }
-  #{ deleted: doomed.len(), documents: documents, components: tree.len() }
+  h[args.type] = table(args.type);
+  for k in ["translation", "entry_review", "history_version", "release_action", "release"] { h[k] = table(k); }
+  let components = content::delete_rows(h, args.type, doomed, now(), app.history_retention_days);
+  #{ deleted: doomed.len(), documents: documents, components: components }

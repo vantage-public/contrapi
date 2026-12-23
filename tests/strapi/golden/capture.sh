@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Capture golden request/response pairs from the reference Strapi (read-only GETs, plus two
 # refused writes that change nothing). Usage:
-#   agents/chunks/10-rest-api/fixtures/capture.sh [base-url]   (default http://localhost:1337)
+#   tests/strapi/golden/capture.sh [base-url]   (default http://localhost:1337)
 # Each line of requests.txt is `<name> <METHOD> <path-and-query>`; the answer goes to
 # <name>.json as { request, status, headers, body }. Re-run after a reseed; the reference
 # Strapi must be up (refs/launchpad-run.sh dev, its Postgres container started).

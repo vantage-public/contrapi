@@ -903,6 +903,65 @@ fn delete_tree(h, tree) {
     n
 }
 
+// The writes of deleting entry rows of type `t` (`doomed`, read by the caller, who has checked
+// who may delete them): each row's component tree (collected first, deleted after the rows,
+// children first), the `translation` records of the deleted document × locale pairs (records
+// translated from a deleted locale fall back to the default as their source), their review stage
+// (entry_review), an expiry date on their newest history version, and their planned release
+// actions. Shared by delete_entries and the content API's DELETE (chunk 10).
+// `h`: t, component_types(), translation, entry_review, history_version, release_action, release.
+// Returns how many component rows went.
+fn delete_rows(h, t, doomed, now, days) {
+    let gone = #{};
+    for r in doomed {
+        if r.locale != () { gone[t + ":" + r.document_id + ":" + r.locale] = r; }
+    }
+    // Collect each row's components while the entry rows still exist (breadth first).
+    let tree = [];
+    for r in doomed { tree += component_tree(h, t, r.id); }
+    for r in doomed { h[t].delete(r.id); }
+    // Children before parents; the component hooks allow it once the entry is gone.
+    let i = tree.len() - 1;
+    while i >= 0 {
+        let c = tree[i];
+        if h[c.table].get(c.id) != () { h[c.table].delete(c.id); }
+        i -= 1;
+    }
+    for key in gone.keys() {
+        if h.translation.get(key) != () { h.translation.delete(key); }
+    }
+    for r in gone.values() {
+        for tr in h.translation.where("type", t).where("document_id", r.document_id).where("source_locale", r.locale).list() {
+            h.translation.patch(tr.id, #{ source_locale: (), source_updated_at: () });
+        }
+    }
+    // Chunk 12: the review stage and assignee of each deleted document × locale go with it.
+    let reviews = #{};
+    for r in doomed { reviews[review_key(t, r.document_id, r.locale)] = true; }
+    for key in reviews.keys() {
+        if h.entry_review.get(key) != () { h.entry_review.delete(key); }
+    }
+    // Chunk 13: the history stays until it expires: the newest version gets an expiry date now.
+    expire_versions_of(h, t, doomed, now, days);
+    // Chunk 14: each deleted document × locale leaves the planned releases it is in; releases
+    // that already ran keep their record (entry_title names it).
+    let planned = #{};
+    for key in reviews.keys() {
+        let p = key.split(":");
+        let q = h.release_action.where("entry_type", t).where("document_id", p[1]);
+        q = if p[2] == "" { q.where("locale", "is", null()) } else { q.where("locale", p[2]) };
+        for a in q.list() {
+            let rk = a.release_id.to_string();
+            if !(rk in planned) {
+                let rel = h.release.get(a.release_id);
+                planned[rk] = rel != () && rel.state == "planned";
+            }
+            if planned[rk] { h.release_action.delete(a.id); }
+        }
+    }
+    tree.len()
+}
+
 // The draft (same row, same id) set back to the published version: its fields and updated_at,
 // and copies of the published trees with their stamps, so the status reads Published again.
 // `user_id` is who discards (the draft's updated_by), or () on the desktop.
