@@ -211,7 +211,7 @@ jobs:
           export IMAGE_URL=https://media.ci.invalid
           export MAX_IMAGE=20
           docker run -d --name vantage --network host -e PORT=8090 -e VANTAGE_PROFILE=ci -e SECRET_POSTGRES_URL \
-            -e MEDIA_BUCKET_URL -e IMAGE_BUCKET -e IMAGE_URL -e MAX_IMAGE contrapi:ci
+            -e MEDIA_BUCKET_URL -e IMAGE_BUCKET -e IMAGE_URL -e MAX_IMAGE contrapi:ci --static /app/web
           for _ in $(seq 60); do curl -fs "$API/v1/ready" > /dev/null && exit 0; sleep 1; done
           echo "vantage-server did not report ready in 60 s; its last lines:"; docker logs --tail 30 vantage 2>&1; exit 1
 

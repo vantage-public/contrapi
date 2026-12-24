@@ -47,5 +47,6 @@ COPY --from=web /app/out /app/web
 # This image is the hosted demo, so its sign-in page shows one button per demo account
 # (docs/demo-accounts.md). An installation of your own leaves this line out.
 COPY deploy/hosted-demo/settings.json /app/web/config/settings.json
+# The admin runs with `--static /app/web`; the content API (VANTAGE_API=strapi) runs without it, so
+# its address serves /api only (vantage-terraform's `contrapi`, `apis:`).
 ENV VANTAGE_API=${API}
-CMD ["--static", "/app/web"]
