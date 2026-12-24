@@ -16,4 +16,4 @@
 - [x] Seed: every relation imported
 - [x] REST API: relations in populate
 - [x] Pages that show relations measured
-- [ ] Report to the architect
+- [x] Report to the architect
