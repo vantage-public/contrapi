@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=./table-schema-1.json
-# The site's footer (Strapi global.footer), with three link lists. Its logo waits for chunk 03.
+# The site's footer (Strapi global.footer), with three link lists.
 # A row belongs to exactly one parent: one column per place, exactly one set (hook).
 # Spec: agents/chunks/04-components/notes/storage.md
 datasource: contrapi
@@ -8,6 +8,17 @@ columns:
   id: { type: string, flags: [id, auto] }
   global_id: { type: int, label: Global, references: { table: global, kind: has_one, name: global } }
   position: { type: int, label: Position }
+  # Chunk 03: its logo, a logo document (logo has no locale and no versions: the document id
+  # alone picks the row). Checked by the component hook ("The chosen entry isn't a logo").
+  logo_document_id:
+    type: string
+    label: Logo
+    references:
+      table: logo
+      kind: has_one
+      name: logo
+      keys: { document_id: logo_document_id }
+  logo.company: { type: string, label: Logo company }
   description: { type: string, flags: [title, searchable], label: Description }
   copyright: { type: string, label: Copyright }
   designed_developed_by: { type: string, label: Designed and developed by }

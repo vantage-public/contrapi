@@ -35,7 +35,8 @@ invariants:
           | "form" | "section" | "social_icon_link" | "form_input" | "graph_top_item" | "ray_items" => true,
         // Chunk 03: link components, stamped from the entry that stores them (storage.md): whoever
         // may edit that entry may connect, disconnect and reorder (Q1).
-        "article_category" => true,
+        "article_category" | "social_media_card_logo" | "brands_logo" | "faq_block_faq" | "pricing_plan"
+          | "related_articles_article" | "related_products_product" | "testimonials_testimonial" => true,
         "entry_queue" | "waiting_by_type" | "translation_todo" | "entry_review" => true,
         // Chunk 13: an entry's versions, created_by_id copied from its draft (the entry's creator).
         "history_version" => true,

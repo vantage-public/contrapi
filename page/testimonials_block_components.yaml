@@ -8,5 +8,5 @@ body:
     observe: testimonials_block
     params:
       search: true
-      columns: [heading, sub_heading, block_id, updated_at]
+      columns: [heading, sub_heading, block_id, testimonials_count, updated_at]
       default_sort: { column: heading, direction: asc }

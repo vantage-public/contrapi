@@ -37,7 +37,8 @@ postgres:
         "related_products_block", "form_section_block",
         "globe_card", "ray_card", "graph_card", "social_media_card", "step", "launch", "form",
         "section", "social_icon_link", "form_input", "graph_top_item", "ray_items", "product_image",
-        "article_category"];
+        "article_category", "social_media_card_logo", "brands_logo", "faq_block_faq", "pricing_plan",
+        "related_articles_article", "related_products_product", "testimonials_testimonial"];
     let t = args.get("type") ?? "";
     let is_type = types.contains(t);
     if !is_type && !components.contains(t) { throw `strapi_rows: unknown table ${t}`; }

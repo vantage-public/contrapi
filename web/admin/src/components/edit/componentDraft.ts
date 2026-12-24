@@ -22,6 +22,11 @@ export type ComponentRule = FieldRule & {
   main_field: string | null;
 };
 export const isComponentRule = (r: FieldRule): r is ComponentRule => r.kind === "component";
+/** Chunk 03: a list of link rows stored under the row (relations/relationDraft.ts isStoringListRule). */
+const isLinkListRule = (r: FieldRule): r is FieldRule & { component: string; entity: string; column: string } => {
+  const x = r as FieldRule & { link?: boolean; to_many?: boolean; inverse?: boolean; component?: string; column?: string | null };
+  return r.kind === "relation" && Boolean(x.link && x.to_many && !x.inverse && x.component && x.column);
+};
 
 /**
  * A dynamic zone as describe_fields sends it (chunk 05): a list of `block` rows (`entity`,
@@ -414,7 +419,14 @@ export class ComponentDraft {
       return c ? [c] : [];
     }
     const rules = this.rulesOf(table) ?? (await w.rules?.(table)) ?? [];
-    return rules.filter(isComponentRule);
+    // Chunk 03: a component's link lists (a pricing block's plans) are rows under it too; they
+    // go before it (the component hooks refuse a row whose children are still there).
+    const links: ComponentRule[] = rules.filter(isLinkListRule).map((r) => ({
+      name: r.name, kind: "component", label: r.label, required: false, max_length: null, min_length: null,
+      target: null, default: null, hint: null, component: r.component, single: false, entity: r.entity,
+      column: r.column, main_field: null,
+    }));
+    return [...rules.filter(isComponentRule), ...links];
   }
 
   /* ---------------------------------------------------------------- checking and saving */

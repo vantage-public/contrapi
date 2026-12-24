@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=./table-schema-1.json
 # The content of a Related products block (Strapi dynamic-zone.related-products): one row per block, under its `block` row.
-# Relation fields inside it wait for chunk 03.
+# Its products (chunk 03) are link rows of `related_products_product`.
 # Spec: agents/chunks/05-dynamic-zones/notes/storage.md; fields: agents/chunks/04-components/notes/storage.md
 datasource: contrapi
 title: Related products
@@ -18,6 +18,11 @@ columns:
   # never changed: the editorial rule (datasource/contrapi.yaml) guards the row by them.
   created_by_id: { type: string, label: Created by }
   locale: { type: string, label: Locale }
+  # Chunk 03: how many entries its products lists (component-relations.md).
+  products_count: { type: int, label: Products, rollup: { relation: products, op: count } }
+# Chunk 03: related_products_block.products, link rows under this row in its list's order (`position`).
+references:
+  products: { table: related_products_product, kind: has_many, foreign_key: related_products_block_id }
 # Every writer (web saves, actions, the desktop, scripts) passes these rules, in
 # lib/content.rhai (agents/chunks/05-dynamic-zones/notes/storage.md, "Hooks").
 hook:

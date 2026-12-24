@@ -1,0 +1,211 @@
+# Chunk 03: relations inside components and dynamic-zone blocks. A to-many relation of a
+# component (pricing_block.plans, brands_block.logos, …) is a link component under the component
+# row (`pricing_plan`: `pricing_block_id`, `plan_document_id`, `position`; `locale`, `is_list_row`,
+# `entry_type`, `entry_id`, `created_by_id` stamped from the component's entry row on insert). The
+# navbar's and footer's logo is a column (`logo_document_id`) of the component row. Both travel
+# with the entry's tree through publish, duplicate, the translation fill and history.
+# Spec: agents/chunks/03-relations/notes/component-relations.md, storage.md, consistency.md
+#
+# is_list_row is computed by Postgres on the content tables (tests/schema.sql); scenario tests
+# don't compute it, so the fixture carries it and every step that inserts content rows runs the
+# same stand-in for Postgres (`db: *postgres_computes`, as in product-relations.yaml). Link rows
+# don't need it: their key is stamped by the hook.
+#
+# Fixtures: locales (en, fr, es), admin-users, editorial-people, component-links:
+# - plans: Starter en draft 1 / published 2, Pro en draft 3 (never published), Solo en 4 / fr 5;
+#   product Booster en 1 (not a plan);
+# - page "pricing" doc0pagepricing… en draft 1 / published 2, fr draft 3 (Ed's), each with a
+#   pricing block (prc_r_01 / prc_r_02 / prc_r_03); the en blocks list Starter (pp_r_01 / pp_r_02);
+# - logos Acme and Orbit (no locale, no versions); global en draft 1 with navbar nav_l_01 (logo Acme).
+fixtures: [locales, admin-users, editorial-people, component-links]
+vars:
+  draft_page_plans: { vista: pricing_plan, where: { pricing_block_id: prc_r_01 } }
+  fr_page_plans:    { vista: pricing_plan, where: { pricing_block_id: prc_r_03 } }
+  pub_page_plans:   { vista: pricing_plan, where: { entry_type: page, entry_id: 2 } }
+  navbar:           { record: navbar, id: nav_l_01 }
+
+scenarios:
+  # ---------------------------------------------------------------- reads
+  component-links-reads:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The draft page's block reads the draft Starter, the published page's block the published one; the navbar names its logo
+        do: |
+          #{
+            draft: table("pricing_block").where("id", "prc_r_01").ref("plans").list().map(|l| l.plan_document_id),
+            draft_plan: table("pricing_plan").where("id", "pp_r_01").ref("plan").list().map(|p| p.id),
+            pub_plan: table("pricing_plan").where("id", "pp_r_02").ref("plan").list().map(|p| p.id),
+            logo: table("navbar").where("id", "nav_l_01").ref("logo").list().map(|l| l.company)
+          }
+        assert:
+          - result.draft == ["doc0planstarter000000000"]
+          - result.draft_plan == [1]
+          - result.pub_plan == [2]
+          - result.logo == ["Acme"]
+
+  # ---------------------------------------------------------------- links inside blocks
+  component-links:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor adds Pro to the pricing block of the page's draft; it is stamped from the page
+        do: |
+          table("pricing_plan").insert(#{ pricing_block_id: "prc_r_01", plan_document_id: "doc0planpro0000000000000" })
+        vars:
+          page_pro: { record: pricing_plan, from: result }
+        assert:
+          - draft_page_plans.count() == 2
+          - page_pro.position == 2
+          - page_pro.entry_type == "page"
+          - page_pro.entry_id == 1
+          - page_pro.locale == "en"
+          - page_pro.is_list_row == true
+          - page_pro.created_by_id == "usr_editor0001"
+          - page_pro.updated_at == date("2026-02-01T10:00:00Z")
+          - table("pricing_block").where("id", "prc_r_01").ref("plans").count() == 2
+        what_if:
+          - component-link-not-a-plan
+          - component-link-no-locale-version
+          - component-link-twice
+          - component-link-published-page
+          - component-link-change-ends
+      - step: The editor drags Pro above Starter; the moved links get new positions
+        clock: +1m
+        do: |
+          table("pricing_plan").patch(page_pro.id, #{ position: 1 });
+          table("pricing_plan").patch("pp_r_01", #{ position: 2 });
+        assert:
+          - page_pro.position == 1
+          - table("pricing_plan").get("pp_r_01").position == 2
+          - table("pricing_plan").get("pp_r_01").updated_at == date("2026-02-01T10:01:00Z")
+      - step: Publishing the page copies the block with both links in order; the published block reads Starter's published row
+        clock: +1m
+        do:
+          action: publish_entries
+          args: { type: page, document_ids: [doc0pagepricing000000000], locale: en }
+        db: &postgres_computes |
+          let key = |t, dp| |row, id| { if row != () && row.is_list_row != (!dp || row.published_at == ()) { set(t, id, #{ is_list_row: !dp || row.published_at == () }); } };
+          for t in ["article", "global", "page", "plan", "product", "redirection", "testimonial"] { db.ensures(t, key.call(t, true)); }
+          for t in ["blog_page", "category", "faq", "logo", "product_page"] { db.ensures(t, key.call(t, false)); }
+        assert:
+          - pub_page_plans.count() == 2
+          - pub_page_plans.sort("position").list().map(|l| l.plan_document_id) == ["doc0planpro0000000000000", "doc0planstarter000000000"]
+          - table("pricing_plan").where("entry_id", 2).where("is_list_row", true).count() == 0
+          - table("pricing_plan").where("entry_id", 2).where("plan_document_id", "doc0planstarter000000000").ref("plan").list()[0].id == 2
+          # Pro has no published row: the published page reads nothing for it until Pro is published
+          - table("pricing_plan").where("entry_id", 2).where("plan_document_id", "doc0planpro0000000000000").ref("plan").count() == 0
+          # the old published link went with the old published block
+          - table("pricing_plan").get("pp_r_02") == ()
+      - step: The editor removes Starter from the draft's block; the published page keeps it until the next publish
+        do: |
+          table("pricing_plan").delete("pp_r_01")
+        assert:
+          - draft_page_plans.count() == 1
+          - pub_page_plans.count() == 2
+          - table("plan").where("document_id", "doc0planstarter000000000").count() == 2
+
+  component-link-not-a-plan:
+    steps:
+      - step: A product's document id is refused in a pricing block's plans
+        do: |
+          table("pricing_plan").insert(#{ pricing_block_id: "prc_r_01", plan_document_id: "doc0prodbooster000000000" })
+        fails: "The chosen entry isn't a plan"
+
+  component-link-no-locale-version:
+    steps:
+      - step: The French page's block can't take Pro, which exists only in English
+        do: |
+          table("pricing_plan").insert(#{ pricing_block_id: "prc_r_03", plan_document_id: "doc0planpro0000000000000" })
+        fails: "The chosen plan has no French (fr) version"
+
+  component-link-twice:
+    steps:
+      - step: Starter is already in the block
+        do: |
+          table("pricing_plan").insert(#{ pricing_block_id: "prc_r_01", plan_document_id: "doc0planstarter000000000" })
+        fails: "This plan is already connected"
+
+  component-link-published-page:
+    steps:
+      - step: The published page's block can't take a plan
+        do: |
+          table("pricing_plan").insert(#{ pricing_block_id: "prc_r_02", plan_document_id: "doc0planpro0000000000000" })
+        fails: "The published version can't be edited"
+
+  component-link-change-ends:
+    steps:
+      - step: A link can't be pointed at another plan; remove it and add another
+        do: |
+          table("pricing_plan").patch("pp_r_01", #{ plan_document_id: "doc0planpro0000000000000" })
+        fails: "A connection's entries can't change"
+
+  # ---------------------------------------------------------------- the translation fill
+  component-links-fill:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The French page filled in from English keeps Solo (it has a French version) and leaves out Starter (none), counted
+        do: |
+          table("pricing_plan").insert(#{ pricing_block_id: "prc_r_01", plan_document_id: "doc0plansolo000000000000" });
+          actions.save_filled_translation(#{ type: "page", document_id: "doc0pagepricing000000000", locale: "fr", from_locale: "en" })
+        assert:
+          - result.dropped_links == 1
+          - table("pricing_plan").where("entry_type", "page").where("entry_id", 3).count() == 1
+          - table("pricing_plan").where("entry_type", "page").where("entry_id", 3).list()[0].plan_document_id == "doc0plansolo000000000000"
+          - table("pricing_plan").where("entry_type", "page").where("entry_id", 3).list()[0].locale == "fr"
+          - table("pricing_plan").where("entry_type", "page").where("entry_id", 3).ref("plan").list()[0].id == 5
+          # the French block's old content went with the fill
+          - fr_page_plans.count() == 0
+
+  # ---------------------------------------------------------------- duplicate
+  component-links-clone:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Duplicating the page copies its pricing block with its plans, stamped from the copy
+        do:
+          action: clone_entry
+          args: { type: page, document_id: doc0pagepricing000000000, locale: en }
+        db: *postgres_computes
+        assert:
+          - table("pricing_plan").where("entry_type", "page").where("entry_id", result.id).count() == 1
+          - table("pricing_plan").where("entry_type", "page").where("entry_id", result.id).list()[0].plan_document_id == "doc0planstarter000000000"
+          - table("pricing_plan").where("entry_type", "page").where("entry_id", result.id).list()[0].is_list_row == true
+          - table("pricing_plan").where("entry_type", "page").where("entry_id", result.id).list()[0].position == 1
+          - draft_page_plans.count() == 1
+
+  # ---------------------------------------------------------------- navbar and footer logo
+  navbar-logo:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor changes the navbar's logo to Orbit; the navbar changes (the global reads Modified once published)
+        do: |
+          table("navbar").patch("nav_l_01", #{ logo_document_id: "doc0logoorbit00000000000" })
+        assert:
+          - navbar.logo_document_id == "doc0logoorbit00000000000"
+          - navbar.updated_at == date("2026-02-01T10:00:00Z")
+          - table("navbar").where("id", "nav_l_01").ref("logo").list()[0].company == "Orbit"
+        what_if: [navbar-logo-not-a-logo]
+      - step: Publishing the global copies the navbar with its logo
+        clock: +1m
+        do:
+          action: publish_entries
+          args: { type: global, document_ids: [doc0global00000000000000], locale: en }
+        db: *postgres_computes
+        assert:
+          - table("navbar").where("id", "ne", "nav_l_01").count() == 1
+          - table("navbar").where("id", "ne", "nav_l_01").list()[0].logo_document_id == "doc0logoorbit00000000000"
+      - step: The editor clears the navbar's logo
+        do: |
+          table("navbar").patch("nav_l_01", #{ logo_document_id: () })
+        assert:
+          - navbar.logo_document_id == ()
+
+  navbar-logo-not-a-logo:
+    steps:
+      - step: A plan's document id is refused as the navbar's logo
+        do: |
+          table("navbar").patch("nav_l_01", #{ logo_document_id: "doc0planstarter000000000" })
+        fails: "The chosen entry isn't a logo"

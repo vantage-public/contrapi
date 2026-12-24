@@ -251,6 +251,57 @@ describe("a stored link list (article.categories)", () => {
   });
 });
 
+/* Chunk 03: links inside components (a pricing block's plans) hang from the component row's key. */
+const PRICING_PLANS = {
+  ...base, name: "plans", kind: "relation", label: "Plans", target: "plan", target_entity: "plans",
+  target_title: "name", target_dp: true, target_localized: true, to_many: true, single: false, inverse: false,
+  entity: "pricing_plans", column: "pricing_block_id", target_column: "plan_document_id", position_column: "position",
+  link: true, component: "pricing_plan", title_column: "plan.name", document_column: "plan_document_id",
+} as RelationRule & { component: string; column: string; position_column: string };
+
+describe("a link list inside a component (pricing_block.plans)", () => {
+  const block = "pricing_block:01";
+  const lk = listKey(block, "plans");
+  const plan = (id: string, doc: string, position: number): RowModel => ({ id, plan_document_id: doc, "plan.name": `Plan ${doc}`, position });
+  const setup = () => {
+    const d = new ComponentDraft((t) => (t === "pricing_block" ? [PRICING_PLANS] : []));
+    d.setLive(lk, "pricing_plan", "pricing_plans", [plan("p1", "starter", 1), plan("p2", "pro", 2)]);
+    return { d, src: new LinkListSource(d, PRICING_PLANS, block) };
+  };
+
+  it("adds under the block (its text id), reorders and shows the target's status", async () => {
+    const { d, src } = setup();
+    src.setStatuses({ pro: "draft" });
+    expect(src.item(lk, "p2")?.status).toBe("draft");
+    const k = src.add({ documentId: "team", title: "Team" });
+    expect(src.keys(lk)).toEqual(["p1", "p2", k]);
+    src.move(lk, 1, 0);
+    const { w, log } = api();
+    expect((await d.save("1", w)).ok).toBe(true);
+    expect(log.sort()).toEqual([
+      `create pricing_plans {"plan_document_id":"team","pricing_block_id":"pricing_block:01","position":3}`,
+      `patch p1 {"position":2}`,
+      `patch p2 {"position":1}`,
+    ]);
+  });
+
+  it("removing the block deletes its links first", async () => {
+    const d = new ComponentDraft((t) => (t === "pricing_block" ? [PRICING_PLANS] : []));
+    const zone = listKey(ROOT, "pricing");
+    d.setLive(zone, "pricing_block", "pricing_blocks", [{ id: block, heading: "Pricing", position: 1 }]);
+    d.remove(block);
+    const log: string[] = [];
+    const w: Writer = {
+      create: async () => ({ ok: true }),
+      patch: async () => ({ ok: true }),
+      remove: async (m) => { log.push(`remove ${m.id}`); return { ok: true }; },
+      children: async (entity, column, parentId) => (entity === "pricing_plans" && column === "pricing_block_id" && parentId === block ? [plan("p1", "starter", 1)] : []),
+    };
+    expect((await d.save("1", w)).ok).toBe(true);
+    expect(log).toEqual(["remove p1", `remove ${block}`]);
+  });
+});
+
 describe("an inverse link list (category.articles)", () => {
   const art = (linkId: string, doc: string, pos: number): LinkItem => ({
     key: linkId, documentId: doc, title: `Article ${doc}`, status: "draft", position: pos, model: { id: linkId } as RowModel,

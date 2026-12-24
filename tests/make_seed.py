@@ -161,6 +161,46 @@ def media_seed_sql():
     return out
 
 
+COMPONENT_LINKS = ["social_media_card_logo", "brands_logo", "faq_block_faq", "pricing_plan",
+                   "related_articles_article", "related_products_product", "testimonials_testimonial"]
+
+
+def component_links_sql():
+    """Chunk 03's component links (247 rows, agents/chunks/03-relations/seed/component_links.json)
+    and the navbar / footer logos (component_logo.json). `is_list_row` is a placeholder until the
+    COMPONENT LINK STAMPS statements set it from the entry row."""
+    out = []
+    links = json.loads((SEED_03 / "component_links.json").read_text())
+    total = sum(len(v) for v in links.values())
+    out.append(f"-- component links: {total} rows (chunk 03, agents/chunks/03-relations/seed/component_links.json)")
+    for t in COMPONENT_LINKS:
+        for r in links[t]:
+            cols = [c for c in r if c != "id"]
+            parent = next(c for c in cols if c.endswith("_id") and not c.endswith("_document_id"))
+            target = next(c for c in cols if c.endswith("_document_id"))
+            out.append(f"INSERT INTO {t} (id, {parent}, {target}, position, is_list_row) VALUES "
+                       f"({lit(r['id'])}, {lit(r[parent])}, {lit(r[target])}, {lit(r['position'])}, true);")
+    logos = json.loads((SEED_03 / "component_logo.json").read_text())
+    out.append("-- navbar and footer logos (chunk 03, agents/chunks/03-relations/seed/component_logo.json)")
+    for t in ["navbar", "footer"]:
+        for r in logos[t]:
+            out.append(f"UPDATE {t} SET logo_document_id = {lit(r['logo_document_id'])} WHERE id = {lit(r['id'])};")
+    return out
+
+
+# `make_seed.py component_links`: only chunk 03's component links and logos (to stdout), for a
+# database that has the rest.
+if len(sys.argv) > 1 and sys.argv[1] == "component_links":
+    schema_text = (ROOT / "tests" / "schema.sql").read_text()
+    print("BEGIN;")
+    print("\n".join([f"DELETE FROM {t};" for t in COMPONENT_LINKS]
+                    + ["UPDATE navbar SET logo_document_id = NULL;", "UPDATE footer SET logo_document_id = NULL;"]
+                    + component_links_sql()))
+    print(schema_text[schema_text.index("-- COMPONENT LINK STAMPS BEGIN"):schema_text.index("-- COMPONENT LINK STAMPS END")].rstrip())
+    print("COMMIT;")
+    sys.exit(0)
+
+
 MEDIA_DELETE = ["DELETE FROM product_image;",
                 "UPDATE article SET image_id = NULL;", "UPDATE logo SET image_id = NULL;",
                 "UPDATE seo SET meta_image_id = NULL;", "UPDATE person SET image_id = NULL;",
@@ -201,6 +241,7 @@ lines = [
     "-- Media library (chunk 08): the field values and files go before the rows they point at.",
     *MEDIA_DELETE,
     "DELETE FROM article_category;",
+    *[f"DELETE FROM {t};" for t in COMPONENT_LINKS],
     *[f"DELETE FROM {t};" for t in reversed(list(COMPONENTS))],
     *[f"DELETE FROM {t};" for t in reversed(ZONE_TABLES)],
     *[f"DELETE FROM {t};" for t in ORDER],
@@ -283,6 +324,13 @@ for r in links:
 start = schema.index("-- LINK STAMPS BEGIN")
 end = schema.index("-- LINK STAMPS END")
 lines.append(schema[start:end].rstrip())
+# Chunk 03: the relations inside components (component-relations.md "Seed"): the seven link
+# tables' rows under their component rows, then their stamps from the component row and its
+# entry (COMPONENT LINK STAMPS in tests/schema.sql), and the navbars' and footers' logos.
+lines += component_links_sql()
+start = schema.index("-- COMPONENT LINK STAMPS BEGIN")
+end = schema.index("-- COMPONENT LINK STAMPS END")
+lines.append(schema[start:end].rstrip())
 # Chunk 08: folders, files, formats and the field values (after the owners: product_image rows
 # take their product's creator and locale).
 lines.append("-- media library (chunk 08, agents/chunks/08-media-library/seed/)")
@@ -300,7 +348,7 @@ for t in ["plan", "category"]:
 # (agents/chunks/07-translations/notes/worklist-and-outdated.md, "Seed").
 NON_DP = "('blog_page', 'category', 'faq', 'product_page')"
 # Link rows (chunk 03) aren't translated: left out as table/translation_todo.yaml leaves them out.
-TREE = "(SELECT {agg} FROM entry_tree_row r WHERE r.entry_type = e.type AND r.entry_id = e.id AND left(r.id, 17) <> 'article_category:')"
+TREE = "(SELECT {agg} FROM entry_tree_row r WHERE r.entry_type = e.type AND r.entry_id = e.id AND split_part(r.id, ':', 1) NOT IN ('article_category', 'social_media_card_logo', 'brands_logo', 'faq_block_faq', 'pricing_plan', 'related_articles_article', 'related_products_product', 'testimonials_testimonial'))"
 lines += [
     "-- translation: one row per seeded non-default locale version (chunk 07)",
     "INSERT INTO translation (id, type, document_id, locale, source_locale, source_updated_at, source_rows, translated_at, translated_by_id)",

@@ -21,6 +21,13 @@ DELETE FROM file_format;
 DELETE FROM file;
 DELETE FROM folder;
 DELETE FROM article_category;
+DELETE FROM social_media_card_logo;
+DELETE FROM brands_logo;
+DELETE FROM faq_block_faq;
+DELETE FROM pricing_plan;
+DELETE FROM related_articles_article;
+DELETE FROM related_products_product;
+DELETE FROM testimonials_testimonial;
 DELETE FROM person;
 DELETE FROM perk;
 DELETE FROM button;
@@ -1107,6 +1114,315 @@ UPDATE article_category l SET entry_type = 'article', entry_id = a.id, created_b
   WHERE a.id = l.article_id AND (l.entry_type IS DISTINCT FROM 'article' OR l.entry_id IS DISTINCT FROM a.id
     OR l.created_by_id IS DISTINCT FROM a.created_by_id OR l.locale IS DISTINCT FROM a.locale
     OR l.is_list_row IS DISTINCT FROM a.is_list_row OR l.updated_at IS NULL);
+-- component links: 247 rows (chunk 03, agents/chunks/03-relations/seed/component_links.json)
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000001', 'social_media_card:0000000000000001', 'kh24n4eag4oklb676rgcb28d', 1, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000002', 'social_media_card:0000000000000001', 'zeczuuehd7pywf205l18xy7o', 2, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000003', 'social_media_card:0000000000000001', 'q3f481268vjlbmr4boamm165', 3, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000004', 'social_media_card:0000000000000001', 'th4j1t8fcr8f0aur0v2ncvh7', 4, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000005', 'social_media_card:0000000000000001', 'ftgcxdmb16c5sb653caqm2bs', 5, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000006', 'social_media_card:0000000000000001', 'ypvin20yujwwok0j0vddsi3p', 6, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000007', 'social_media_card:0000000000000001', 'ob2j8ro4un2b1vl2x0dhw9ag', 7, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000008', 'social_media_card:0000000000000002', 'q3f481268vjlbmr4boamm165', 1, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000009', 'social_media_card:0000000000000002', 'th4j1t8fcr8f0aur0v2ncvh7', 2, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000010', 'social_media_card:0000000000000002', 'kh24n4eag4oklb676rgcb28d', 3, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000011', 'social_media_card:0000000000000002', 'zeczuuehd7pywf205l18xy7o', 4, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000012', 'social_media_card:0000000000000002', 'ftgcxdmb16c5sb653caqm2bs', 5, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000013', 'social_media_card:0000000000000002', 'ypvin20yujwwok0j0vddsi3p', 6, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000014', 'social_media_card:0000000000000002', 'ob2j8ro4un2b1vl2x0dhw9ag', 7, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000015', 'social_media_card:0000000000000003', 'q3f481268vjlbmr4boamm165', 1, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000016', 'social_media_card:0000000000000003', 'th4j1t8fcr8f0aur0v2ncvh7', 2, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000017', 'social_media_card:0000000000000003', 'kh24n4eag4oklb676rgcb28d', 3, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000018', 'social_media_card:0000000000000003', 'zeczuuehd7pywf205l18xy7o', 4, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000019', 'social_media_card:0000000000000003', 'ftgcxdmb16c5sb653caqm2bs', 5, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000020', 'social_media_card:0000000000000003', 'ypvin20yujwwok0j0vddsi3p', 6, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000021', 'social_media_card:0000000000000003', 'ob2j8ro4un2b1vl2x0dhw9ag', 7, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000022', 'social_media_card:0000000000000004', 'kh24n4eag4oklb676rgcb28d', 1, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000023', 'social_media_card:0000000000000004', 'zeczuuehd7pywf205l18xy7o', 2, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000024', 'social_media_card:0000000000000004', 'q3f481268vjlbmr4boamm165', 3, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000025', 'social_media_card:0000000000000004', 'th4j1t8fcr8f0aur0v2ncvh7', 4, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000026', 'social_media_card:0000000000000004', 'ftgcxdmb16c5sb653caqm2bs', 5, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000027', 'social_media_card:0000000000000004', 'ypvin20yujwwok0j0vddsi3p', 6, true);
+INSERT INTO social_media_card_logo (id, social_media_card_id, logo_document_id, position, is_list_row) VALUES ('social_media_card_logo:0000000000000028', 'social_media_card:0000000000000004', 'ob2j8ro4un2b1vl2x0dhw9ag', 7, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000001', 'brands_block:0000000000000001', 'cn583xrprefc0z2r75a4vvqn', 1, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000004', 'brands_block:0000000000000001', 'ld0nudx8yxiym0dulq6k6o1o', 2, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000002', 'brands_block:0000000000000001', 't8zpyodcu9odeecuznajtz2e', 3, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000005', 'brands_block:0000000000000001', 'ye3mxvz85n44tevcmqslyo3j', 4, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000003', 'brands_block:0000000000000001', 'qjjiemvopc44oik678axubro', 5, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000006', 'brands_block:0000000000000001', 'cnbbzmsa8htv10izyrqb4ijc', 6, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000007', 'brands_block:0000000000000001', 'tbvgmv625fm0m8imm6jak7l5', 7, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000008', 'brands_block:0000000000000001', 'buatyrpykuoxvnitn1ydkhjk', 8, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000016', 'brands_block:0000000000000002', 'qjjiemvopc44oik678axubro', 1, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000017', 'brands_block:0000000000000002', 'cnbbzmsa8htv10izyrqb4ijc', 2, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000018', 'brands_block:0000000000000002', 'tbvgmv625fm0m8imm6jak7l5', 3, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000019', 'brands_block:0000000000000002', 'buatyrpykuoxvnitn1ydkhjk', 4, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000028', 'brands_block:0000000000000002', 'cn583xrprefc0z2r75a4vvqn', 5, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000029', 'brands_block:0000000000000002', 'ld0nudx8yxiym0dulq6k6o1o', 6, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000030', 'brands_block:0000000000000002', 't8zpyodcu9odeecuznajtz2e', 7, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000031', 'brands_block:0000000000000002', 'ye3mxvz85n44tevcmqslyo3j', 8, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000020', 'brands_block:0000000000000003', 'qjjiemvopc44oik678axubro', 1, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000021', 'brands_block:0000000000000003', 'cnbbzmsa8htv10izyrqb4ijc', 2, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000022', 'brands_block:0000000000000003', 'tbvgmv625fm0m8imm6jak7l5', 3, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000023', 'brands_block:0000000000000003', 'buatyrpykuoxvnitn1ydkhjk', 4, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000024', 'brands_block:0000000000000003', 'cn583xrprefc0z2r75a4vvqn', 5, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000025', 'brands_block:0000000000000003', 'ld0nudx8yxiym0dulq6k6o1o', 6, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000026', 'brands_block:0000000000000003', 't8zpyodcu9odeecuznajtz2e', 7, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000027', 'brands_block:0000000000000003', 'ye3mxvz85n44tevcmqslyo3j', 8, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000009', 'brands_block:0000000000000004', 'qjjiemvopc44oik678axubro', 1, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000010', 'brands_block:0000000000000004', 'cnbbzmsa8htv10izyrqb4ijc', 2, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000011', 'brands_block:0000000000000004', 'tbvgmv625fm0m8imm6jak7l5', 3, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000012', 'brands_block:0000000000000004', 'buatyrpykuoxvnitn1ydkhjk', 4, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000013', 'brands_block:0000000000000004', 'cn583xrprefc0z2r75a4vvqn', 5, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000014', 'brands_block:0000000000000004', 'ld0nudx8yxiym0dulq6k6o1o', 6, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000015', 'brands_block:0000000000000004', 't8zpyodcu9odeecuznajtz2e', 7, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000048', 'brands_block:0000000000000004', 'ye3mxvz85n44tevcmqslyo3j', 8, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000032', 'brands_block:0000000000000005', 'qjjiemvopc44oik678axubro', 1, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000033', 'brands_block:0000000000000005', 'cnbbzmsa8htv10izyrqb4ijc', 2, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000034', 'brands_block:0000000000000005', 'tbvgmv625fm0m8imm6jak7l5', 3, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000035', 'brands_block:0000000000000005', 'buatyrpykuoxvnitn1ydkhjk', 4, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000036', 'brands_block:0000000000000005', 'cn583xrprefc0z2r75a4vvqn', 5, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000037', 'brands_block:0000000000000005', 'ld0nudx8yxiym0dulq6k6o1o', 6, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000038', 'brands_block:0000000000000005', 't8zpyodcu9odeecuznajtz2e', 7, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000039', 'brands_block:0000000000000005', 'ye3mxvz85n44tevcmqslyo3j', 8, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000040', 'brands_block:0000000000000006', 'qjjiemvopc44oik678axubro', 1, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000041', 'brands_block:0000000000000006', 'cnbbzmsa8htv10izyrqb4ijc', 2, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000042', 'brands_block:0000000000000006', 'tbvgmv625fm0m8imm6jak7l5', 3, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000043', 'brands_block:0000000000000006', 'buatyrpykuoxvnitn1ydkhjk', 4, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000044', 'brands_block:0000000000000006', 'cn583xrprefc0z2r75a4vvqn', 5, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000045', 'brands_block:0000000000000006', 'ld0nudx8yxiym0dulq6k6o1o', 6, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000046', 'brands_block:0000000000000006', 't8zpyodcu9odeecuznajtz2e', 7, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000047', 'brands_block:0000000000000006', 'ye3mxvz85n44tevcmqslyo3j', 8, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000049', 'brands_block:0000000000000007', 'qjjiemvopc44oik678axubro', 1, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000050', 'brands_block:0000000000000007', 'cnbbzmsa8htv10izyrqb4ijc', 2, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000051', 'brands_block:0000000000000007', 'tbvgmv625fm0m8imm6jak7l5', 3, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000052', 'brands_block:0000000000000007', 'buatyrpykuoxvnitn1ydkhjk', 4, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000053', 'brands_block:0000000000000007', 'cn583xrprefc0z2r75a4vvqn', 5, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000054', 'brands_block:0000000000000007', 'ld0nudx8yxiym0dulq6k6o1o', 6, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000055', 'brands_block:0000000000000007', 't8zpyodcu9odeecuznajtz2e', 7, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000056', 'brands_block:0000000000000007', 'ye3mxvz85n44tevcmqslyo3j', 8, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000057', 'brands_block:0000000000000008', 'cn583xrprefc0z2r75a4vvqn', 1, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000058', 'brands_block:0000000000000008', 'ld0nudx8yxiym0dulq6k6o1o', 2, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000059', 'brands_block:0000000000000008', 't8zpyodcu9odeecuznajtz2e', 3, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000060', 'brands_block:0000000000000008', 'ye3mxvz85n44tevcmqslyo3j', 4, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000061', 'brands_block:0000000000000008', 'qjjiemvopc44oik678axubro', 5, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000062', 'brands_block:0000000000000008', 'cnbbzmsa8htv10izyrqb4ijc', 6, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000063', 'brands_block:0000000000000008', 'tbvgmv625fm0m8imm6jak7l5', 7, true);
+INSERT INTO brands_logo (id, brands_block_id, logo_document_id, position, is_list_row) VALUES ('brands_logo:0000000000000064', 'brands_block:0000000000000008', 'buatyrpykuoxvnitn1ydkhjk', 8, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000001', 'faq_block:0000000000000001', 'jj6saqw6qnszawsvalcc7uqz', 1, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000002', 'faq_block:0000000000000001', 'alz9e38srinjeb3qelg9shxs', 2, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000003', 'faq_block:0000000000000001', 'gjgi3rlniru9rsx6xdt1pxwa', 3, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000004', 'faq_block:0000000000000001', 'hvudc0q3ykes3dklhth5amr6', 4, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000005', 'faq_block:0000000000000001', 'fiakgut1yf97lr2utkicjwka', 5, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000006', 'faq_block:0000000000000001', 'usv3te47a9xpr2w18no95ttj', 6, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000007', 'faq_block:0000000000000001', 'n91o8tzvokmu3zfpqxfahec4', 7, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000008', 'faq_block:0000000000000002', 'jj6saqw6qnszawsvalcc7uqz', 1, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000009', 'faq_block:0000000000000002', 'alz9e38srinjeb3qelg9shxs', 2, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000010', 'faq_block:0000000000000002', 'gjgi3rlniru9rsx6xdt1pxwa', 3, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000011', 'faq_block:0000000000000002', 'fiakgut1yf97lr2utkicjwka', 4, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000012', 'faq_block:0000000000000002', 'hvudc0q3ykes3dklhth5amr6', 5, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000013', 'faq_block:0000000000000002', 'n91o8tzvokmu3zfpqxfahec4', 6, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000014', 'faq_block:0000000000000002', 'usv3te47a9xpr2w18no95ttj', 7, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000015', 'faq_block:0000000000000003', 'jj6saqw6qnszawsvalcc7uqz', 1, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000016', 'faq_block:0000000000000003', 'alz9e38srinjeb3qelg9shxs', 2, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000017', 'faq_block:0000000000000003', 'gjgi3rlniru9rsx6xdt1pxwa', 3, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000018', 'faq_block:0000000000000003', 'hvudc0q3ykes3dklhth5amr6', 4, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000019', 'faq_block:0000000000000003', 'fiakgut1yf97lr2utkicjwka', 5, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000020', 'faq_block:0000000000000003', 'usv3te47a9xpr2w18no95ttj', 6, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000021', 'faq_block:0000000000000003', 'n91o8tzvokmu3zfpqxfahec4', 7, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000022', 'faq_block:0000000000000004', 'jj6saqw6qnszawsvalcc7uqz', 1, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000023', 'faq_block:0000000000000004', 'alz9e38srinjeb3qelg9shxs', 2, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000024', 'faq_block:0000000000000004', 'gjgi3rlniru9rsx6xdt1pxwa', 3, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000025', 'faq_block:0000000000000004', 'fiakgut1yf97lr2utkicjwka', 4, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000026', 'faq_block:0000000000000004', 'hvudc0q3ykes3dklhth5amr6', 5, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000027', 'faq_block:0000000000000004', 'n91o8tzvokmu3zfpqxfahec4', 6, true);
+INSERT INTO faq_block_faq (id, faq_block_id, faq_document_id, position, is_list_row) VALUES ('faq_block_faq:0000000000000028', 'faq_block:0000000000000004', 'usv3te47a9xpr2w18no95ttj', 7, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000001', 'pricing_block:0000000000000001', 'sltcgbanxa3rmlgj6zob1ex9', 1, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000002', 'pricing_block:0000000000000001', 'ysf6c3nbf9n2ik07vr572kve', 2, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000003', 'pricing_block:0000000000000001', 'rdvhrmnjyh1phnxur3yw9wk2', 3, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000004', 'pricing_block:0000000000000001', 'dnz7ts4ymiwdmvemtbebn4k6', 4, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000005', 'pricing_block:0000000000000002', 'sltcgbanxa3rmlgj6zob1ex9', 1, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000006', 'pricing_block:0000000000000002', 'ysf6c3nbf9n2ik07vr572kve', 2, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000007', 'pricing_block:0000000000000002', 'rdvhrmnjyh1phnxur3yw9wk2', 3, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000008', 'pricing_block:0000000000000002', 'dnz7ts4ymiwdmvemtbebn4k6', 4, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000009', 'pricing_block:0000000000000003', 'sltcgbanxa3rmlgj6zob1ex9', 1, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000010', 'pricing_block:0000000000000003', 'ysf6c3nbf9n2ik07vr572kve', 2, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000011', 'pricing_block:0000000000000003', 'rdvhrmnjyh1phnxur3yw9wk2', 3, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000012', 'pricing_block:0000000000000003', 'dnz7ts4ymiwdmvemtbebn4k6', 4, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000013', 'pricing_block:0000000000000004', 'sltcgbanxa3rmlgj6zob1ex9', 1, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000014', 'pricing_block:0000000000000004', 'ysf6c3nbf9n2ik07vr572kve', 2, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000015', 'pricing_block:0000000000000004', 'rdvhrmnjyh1phnxur3yw9wk2', 3, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000016', 'pricing_block:0000000000000004', 'dnz7ts4ymiwdmvemtbebn4k6', 4, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000017', 'pricing_block:0000000000000005', 'sltcgbanxa3rmlgj6zob1ex9', 1, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000018', 'pricing_block:0000000000000005', 'ysf6c3nbf9n2ik07vr572kve', 2, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000019', 'pricing_block:0000000000000005', 'rdvhrmnjyh1phnxur3yw9wk2', 3, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000020', 'pricing_block:0000000000000005', 'dnz7ts4ymiwdmvemtbebn4k6', 4, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000021', 'pricing_block:0000000000000006', 'sltcgbanxa3rmlgj6zob1ex9', 1, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000022', 'pricing_block:0000000000000006', 'ysf6c3nbf9n2ik07vr572kve', 2, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000023', 'pricing_block:0000000000000006', 'rdvhrmnjyh1phnxur3yw9wk2', 3, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000024', 'pricing_block:0000000000000006', 'dnz7ts4ymiwdmvemtbebn4k6', 4, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000025', 'pricing_block:0000000000000007', 'sltcgbanxa3rmlgj6zob1ex9', 1, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000026', 'pricing_block:0000000000000007', 'ysf6c3nbf9n2ik07vr572kve', 2, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000027', 'pricing_block:0000000000000007', 'rdvhrmnjyh1phnxur3yw9wk2', 3, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000028', 'pricing_block:0000000000000007', 'dnz7ts4ymiwdmvemtbebn4k6', 4, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000029', 'pricing_block:0000000000000008', 'sltcgbanxa3rmlgj6zob1ex9', 1, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000030', 'pricing_block:0000000000000008', 'ysf6c3nbf9n2ik07vr572kve', 2, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000031', 'pricing_block:0000000000000008', 'rdvhrmnjyh1phnxur3yw9wk2', 3, true);
+INSERT INTO pricing_plan (id, pricing_block_id, plan_document_id, position, is_list_row) VALUES ('pricing_plan:0000000000000032', 'pricing_block:0000000000000008', 'dnz7ts4ymiwdmvemtbebn4k6', 4, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000001', 'related_articles_block:0000000000000001', 'styfyd8glh6nboxhl6ei9gsh', 1, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000002', 'related_articles_block:0000000000000001', 'oqtq05m9iz4bryv5ryjf5wz2', 2, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000003', 'related_articles_block:0000000000000002', 'p6khbwj0s2g1y8xgtl8rpsys', 1, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000004', 'related_articles_block:0000000000000002', 'styfyd8glh6nboxhl6ei9gsh', 2, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000013', 'related_articles_block:0000000000000003', 'oqtq05m9iz4bryv5ryjf5wz2', 1, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000009', 'related_articles_block:0000000000000004', 'styfyd8glh6nboxhl6ei9gsh', 1, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000010', 'related_articles_block:0000000000000004', 'oqtq05m9iz4bryv5ryjf5wz2', 2, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000015', 'related_articles_block:0000000000000005', 'p6khbwj0s2g1y8xgtl8rpsys', 1, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000016', 'related_articles_block:0000000000000005', 'styfyd8glh6nboxhl6ei9gsh', 2, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000005', 'related_articles_block:0000000000000006', 'p6khbwj0s2g1y8xgtl8rpsys', 1, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000006', 'related_articles_block:0000000000000006', 'oqtq05m9iz4bryv5ryjf5wz2', 2, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000007', 'related_articles_block:0000000000000007', 'p6khbwj0s2g1y8xgtl8rpsys', 1, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000008', 'related_articles_block:0000000000000007', 'oqtq05m9iz4bryv5ryjf5wz2', 2, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000011', 'related_articles_block:0000000000000008', 'styfyd8glh6nboxhl6ei9gsh', 1, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000012', 'related_articles_block:0000000000000008', 'oqtq05m9iz4bryv5ryjf5wz2', 2, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000014', 'related_articles_block:0000000000000009', 'oqtq05m9iz4bryv5ryjf5wz2', 1, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000017', 'related_articles_block:0000000000000010', 'p6khbwj0s2g1y8xgtl8rpsys', 1, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000018', 'related_articles_block:0000000000000010', 'styfyd8glh6nboxhl6ei9gsh', 2, true);
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000019', 'related_articles_block:0000000000000011', 'styfyd8glh6nboxhl6ei9gsh', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000001', 'related_products_block:0000000000000001', 'okwmgmnt070hwh9t4496sxb5', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000002', 'related_products_block:0000000000000001', 'gqw7wwpeuf4lisyaubf4dtxm', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000003', 'related_products_block:0000000000000001', 'hptfn0nu6p5tgrbprrd83x45', 3, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000004', 'related_products_block:0000000000000001', 'qa8nr6db29sixxeh0c9vwmyl', 4, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000021', 'related_products_block:0000000000000002', 'gqw7wwpeuf4lisyaubf4dtxm', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000022', 'related_products_block:0000000000000002', 'okwmgmnt070hwh9t4496sxb5', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000023', 'related_products_block:0000000000000002', 'hptfn0nu6p5tgrbprrd83x45', 3, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000009', 'related_products_block:0000000000000003', 'qa8nr6db29sixxeh0c9vwmyl', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000010', 'related_products_block:0000000000000003', 'ivpx8l7v0rxegp4qs74xatkx', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000011', 'related_products_block:0000000000000003', 'gqw7wwpeuf4lisyaubf4dtxm', 3, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000018', 'related_products_block:0000000000000004', 'okwmgmnt070hwh9t4496sxb5', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000019', 'related_products_block:0000000000000004', 'hptfn0nu6p5tgrbprrd83x45', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000020', 'related_products_block:0000000000000004', 'qa8nr6db29sixxeh0c9vwmyl', 3, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000015', 'related_products_block:0000000000000005', 'ivpx8l7v0rxegp4qs74xatkx', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000016', 'related_products_block:0000000000000005', 'okwmgmnt070hwh9t4496sxb5', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000017', 'related_products_block:0000000000000005', 'qa8nr6db29sixxeh0c9vwmyl', 3, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000005', 'related_products_block:0000000000000006', 'okwmgmnt070hwh9t4496sxb5', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000006', 'related_products_block:0000000000000006', 'gqw7wwpeuf4lisyaubf4dtxm', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000007', 'related_products_block:0000000000000006', 'hptfn0nu6p5tgrbprrd83x45', 3, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000008', 'related_products_block:0000000000000006', 'qa8nr6db29sixxeh0c9vwmyl', 4, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000012', 'related_products_block:0000000000000007', 'qa8nr6db29sixxeh0c9vwmyl', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000013', 'related_products_block:0000000000000007', 'ivpx8l7v0rxegp4qs74xatkx', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000014', 'related_products_block:0000000000000007', 'gqw7wwpeuf4lisyaubf4dtxm', 3, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000024', 'related_products_block:0000000000000008', 'gqw7wwpeuf4lisyaubf4dtxm', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000025', 'related_products_block:0000000000000008', 'okwmgmnt070hwh9t4496sxb5', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000026', 'related_products_block:0000000000000008', 'hptfn0nu6p5tgrbprrd83x45', 3, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000033', 'related_products_block:0000000000000009', 'qa8nr6db29sixxeh0c9vwmyl', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000034', 'related_products_block:0000000000000009', 'ivpx8l7v0rxegp4qs74xatkx', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000035', 'related_products_block:0000000000000009', 'gqw7wwpeuf4lisyaubf4dtxm', 3, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000036', 'related_products_block:0000000000000010', 'okwmgmnt070hwh9t4496sxb5', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000037', 'related_products_block:0000000000000010', 'gqw7wwpeuf4lisyaubf4dtxm', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000038', 'related_products_block:0000000000000010', 'hptfn0nu6p5tgrbprrd83x45', 3, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000039', 'related_products_block:0000000000000010', 'qa8nr6db29sixxeh0c9vwmyl', 4, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000040', 'related_products_block:0000000000000011', 'ivpx8l7v0rxegp4qs74xatkx', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000041', 'related_products_block:0000000000000011', 'okwmgmnt070hwh9t4496sxb5', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000027', 'related_products_block:0000000000000012', 'ivpx8l7v0rxegp4qs74xatkx', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000028', 'related_products_block:0000000000000012', 'okwmgmnt070hwh9t4496sxb5', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000029', 'related_products_block:0000000000000012', 'qa8nr6db29sixxeh0c9vwmyl', 3, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000042', 'related_products_block:0000000000000013', 'okwmgmnt070hwh9t4496sxb5', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000043', 'related_products_block:0000000000000013', 'hptfn0nu6p5tgrbprrd83x45', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000044', 'related_products_block:0000000000000013', 'qa8nr6db29sixxeh0c9vwmyl', 3, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000030', 'related_products_block:0000000000000014', 'okwmgmnt070hwh9t4496sxb5', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000031', 'related_products_block:0000000000000014', 'hptfn0nu6p5tgrbprrd83x45', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000032', 'related_products_block:0000000000000014', 'qa8nr6db29sixxeh0c9vwmyl', 3, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000045', 'related_products_block:0000000000000015', 'gqw7wwpeuf4lisyaubf4dtxm', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000046', 'related_products_block:0000000000000015', 'okwmgmnt070hwh9t4496sxb5', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000047', 'related_products_block:0000000000000015', 'hptfn0nu6p5tgrbprrd83x45', 3, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000048', 'related_products_block:0000000000000016', 'gqw7wwpeuf4lisyaubf4dtxm', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000049', 'related_products_block:0000000000000016', 'okwmgmnt070hwh9t4496sxb5', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000050', 'related_products_block:0000000000000016', 'hptfn0nu6p5tgrbprrd83x45', 3, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000051', 'related_products_block:0000000000000017', 'qa8nr6db29sixxeh0c9vwmyl', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000052', 'related_products_block:0000000000000017', 'ivpx8l7v0rxegp4qs74xatkx', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000053', 'related_products_block:0000000000000017', 'gqw7wwpeuf4lisyaubf4dtxm', 3, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000054', 'related_products_block:0000000000000018', 'okwmgmnt070hwh9t4496sxb5', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000055', 'related_products_block:0000000000000018', 'gqw7wwpeuf4lisyaubf4dtxm', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000056', 'related_products_block:0000000000000018', 'hptfn0nu6p5tgrbprrd83x45', 3, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000057', 'related_products_block:0000000000000018', 'qa8nr6db29sixxeh0c9vwmyl', 4, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000058', 'related_products_block:0000000000000019', 'ivpx8l7v0rxegp4qs74xatkx', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000059', 'related_products_block:0000000000000019', 'okwmgmnt070hwh9t4496sxb5', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000060', 'related_products_block:0000000000000020', 'okwmgmnt070hwh9t4496sxb5', 1, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000061', 'related_products_block:0000000000000020', 'hptfn0nu6p5tgrbprrd83x45', 2, true);
+INSERT INTO related_products_product (id, related_products_block_id, product_document_id, position, is_list_row) VALUES ('related_products_product:0000000000000062', 'related_products_block:0000000000000020', 'qa8nr6db29sixxeh0c9vwmyl', 3, true);
+INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_document_id, position, is_list_row) VALUES ('testimonials_testimonial:0000000000000001', 'testimonials_block:0000000000000001', 'd8w83hagb4ay3ajmk5zrb2d8', 1, true);
+INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_document_id, position, is_list_row) VALUES ('testimonials_testimonial:0000000000000002', 'testimonials_block:0000000000000001', 'ny2c7b5g5pa3i8h4b7vi79a0', 2, true);
+INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_document_id, position, is_list_row) VALUES ('testimonials_testimonial:0000000000000003', 'testimonials_block:0000000000000001', 'wvo6g0jw5594u8cx590yqxdk', 3, true);
+INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_document_id, position, is_list_row) VALUES ('testimonials_testimonial:0000000000000004', 'testimonials_block:0000000000000001', 'gbsa3jr6cntie19vqkvndbyx', 4, true);
+INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_document_id, position, is_list_row) VALUES ('testimonials_testimonial:0000000000000005', 'testimonials_block:0000000000000001', 'kr7r5q2iza2vzlajh2i938j7', 5, true);
+INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_document_id, position, is_list_row) VALUES ('testimonials_testimonial:0000000000000006', 'testimonials_block:0000000000000001', 'tbao7dw1fgbph9imuzmsooeg', 6, true);
+INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_document_id, position, is_list_row) VALUES ('testimonials_testimonial:0000000000000007', 'testimonials_block:0000000000000001', 'un76c4x9venhuczod59sp6sn', 7, true);
+INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_document_id, position, is_list_row) VALUES ('testimonials_testimonial:0000000000000008', 'testimonials_block:0000000000000002', 'd8w83hagb4ay3ajmk5zrb2d8', 1, true);
+INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_document_id, position, is_list_row) VALUES ('testimonials_testimonial:0000000000000009', 'testimonials_block:0000000000000002', 'ny2c7b5g5pa3i8h4b7vi79a0', 2, true);
+INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_document_id, position, is_list_row) VALUES ('testimonials_testimonial:0000000000000010', 'testimonials_block:0000000000000002', 'wvo6g0jw5594u8cx590yqxdk', 3, true);
+INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_document_id, position, is_list_row) VALUES ('testimonials_testimonial:0000000000000011', 'testimonials_block:0000000000000002', 'gbsa3jr6cntie19vqkvndbyx', 4, true);
+INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_document_id, position, is_list_row) VALUES ('testimonials_testimonial:0000000000000012', 'testimonials_block:0000000000000002', 'kr7r5q2iza2vzlajh2i938j7', 5, true);
+INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_document_id, position, is_list_row) VALUES ('testimonials_testimonial:0000000000000013', 'testimonials_block:0000000000000002', 'tbao7dw1fgbph9imuzmsooeg', 6, true);
+INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_document_id, position, is_list_row) VALUES ('testimonials_testimonial:0000000000000014', 'testimonials_block:0000000000000002', 'un76c4x9venhuczod59sp6sn', 7, true);
+-- navbar and footer logos (chunk 03, agents/chunks/03-relations/seed/component_logo.json)
+UPDATE navbar SET logo_document_id = 'qb5sukjx6sdpaamsqe0p1ptm' WHERE id = 'navbar:0000000000000001';
+UPDATE navbar SET logo_document_id = 'qb5sukjx6sdpaamsqe0p1ptm' WHERE id = 'navbar:0000000000000002';
+UPDATE navbar SET logo_document_id = 'qb5sukjx6sdpaamsqe0p1ptm' WHERE id = 'navbar:0000000000000003';
+UPDATE navbar SET logo_document_id = 'qb5sukjx6sdpaamsqe0p1ptm' WHERE id = 'navbar:0000000000000004';
+UPDATE footer SET logo_document_id = 'qb5sukjx6sdpaamsqe0p1ptm' WHERE id = 'footer:0000000000000001';
+UPDATE footer SET logo_document_id = 'qb5sukjx6sdpaamsqe0p1ptm' WHERE id = 'footer:0000000000000002';
+UPDATE footer SET logo_document_id = 'qb5sukjx6sdpaamsqe0p1ptm' WHERE id = 'footer:0000000000000003';
+UPDATE footer SET logo_document_id = 'qb5sukjx6sdpaamsqe0p1ptm' WHERE id = 'footer:0000000000000004';
+-- COMPONENT LINK STAMPS BEGIN (tests/make_seed.py appends this section to tests/seed.sql, after the links)
+-- Links written without their stamps (the seed's) take their component row's entry, creator and
+-- locale, and the entry row's version key (true on a draft and on types without draft & publish).
+UPDATE social_media_card_logo l SET entry_type = c.entry_type, entry_id = c.entry_id, created_by_id = c.created_by_id,
+    locale = c.locale, updated_at = coalesce(l.updated_at, c.updated_at),
+    is_list_row = (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page'))
+  FROM social_media_card c JOIN content_entry e ON e.type = c.entry_type AND e.id = c.entry_id
+  WHERE c.id = l.social_media_card_id AND (l.entry_type IS DISTINCT FROM c.entry_type OR l.entry_id IS DISTINCT FROM c.entry_id
+    OR l.created_by_id IS DISTINCT FROM c.created_by_id OR l.locale IS DISTINCT FROM c.locale OR l.updated_at IS NULL
+    OR l.is_list_row IS DISTINCT FROM (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page')));
+UPDATE brands_logo l SET entry_type = c.entry_type, entry_id = c.entry_id, created_by_id = c.created_by_id,
+    locale = c.locale, updated_at = coalesce(l.updated_at, c.updated_at),
+    is_list_row = (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page'))
+  FROM brands_block c JOIN content_entry e ON e.type = c.entry_type AND e.id = c.entry_id
+  WHERE c.id = l.brands_block_id AND (l.entry_type IS DISTINCT FROM c.entry_type OR l.entry_id IS DISTINCT FROM c.entry_id
+    OR l.created_by_id IS DISTINCT FROM c.created_by_id OR l.locale IS DISTINCT FROM c.locale OR l.updated_at IS NULL
+    OR l.is_list_row IS DISTINCT FROM (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page')));
+UPDATE faq_block_faq l SET entry_type = c.entry_type, entry_id = c.entry_id, created_by_id = c.created_by_id,
+    locale = c.locale, updated_at = coalesce(l.updated_at, c.updated_at),
+    is_list_row = (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page'))
+  FROM faq_block c JOIN content_entry e ON e.type = c.entry_type AND e.id = c.entry_id
+  WHERE c.id = l.faq_block_id AND (l.entry_type IS DISTINCT FROM c.entry_type OR l.entry_id IS DISTINCT FROM c.entry_id
+    OR l.created_by_id IS DISTINCT FROM c.created_by_id OR l.locale IS DISTINCT FROM c.locale OR l.updated_at IS NULL
+    OR l.is_list_row IS DISTINCT FROM (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page')));
+UPDATE pricing_plan l SET entry_type = c.entry_type, entry_id = c.entry_id, created_by_id = c.created_by_id,
+    locale = c.locale, updated_at = coalesce(l.updated_at, c.updated_at),
+    is_list_row = (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page'))
+  FROM pricing_block c JOIN content_entry e ON e.type = c.entry_type AND e.id = c.entry_id
+  WHERE c.id = l.pricing_block_id AND (l.entry_type IS DISTINCT FROM c.entry_type OR l.entry_id IS DISTINCT FROM c.entry_id
+    OR l.created_by_id IS DISTINCT FROM c.created_by_id OR l.locale IS DISTINCT FROM c.locale OR l.updated_at IS NULL
+    OR l.is_list_row IS DISTINCT FROM (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page')));
+UPDATE related_articles_article l SET entry_type = c.entry_type, entry_id = c.entry_id, created_by_id = c.created_by_id,
+    locale = c.locale, updated_at = coalesce(l.updated_at, c.updated_at),
+    is_list_row = (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page'))
+  FROM related_articles_block c JOIN content_entry e ON e.type = c.entry_type AND e.id = c.entry_id
+  WHERE c.id = l.related_articles_block_id AND (l.entry_type IS DISTINCT FROM c.entry_type OR l.entry_id IS DISTINCT FROM c.entry_id
+    OR l.created_by_id IS DISTINCT FROM c.created_by_id OR l.locale IS DISTINCT FROM c.locale OR l.updated_at IS NULL
+    OR l.is_list_row IS DISTINCT FROM (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page')));
+UPDATE related_products_product l SET entry_type = c.entry_type, entry_id = c.entry_id, created_by_id = c.created_by_id,
+    locale = c.locale, updated_at = coalesce(l.updated_at, c.updated_at),
+    is_list_row = (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page'))
+  FROM related_products_block c JOIN content_entry e ON e.type = c.entry_type AND e.id = c.entry_id
+  WHERE c.id = l.related_products_block_id AND (l.entry_type IS DISTINCT FROM c.entry_type OR l.entry_id IS DISTINCT FROM c.entry_id
+    OR l.created_by_id IS DISTINCT FROM c.created_by_id OR l.locale IS DISTINCT FROM c.locale OR l.updated_at IS NULL
+    OR l.is_list_row IS DISTINCT FROM (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page')));
+UPDATE testimonials_testimonial l SET entry_type = c.entry_type, entry_id = c.entry_id, created_by_id = c.created_by_id,
+    locale = c.locale, updated_at = coalesce(l.updated_at, c.updated_at),
+    is_list_row = (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page'))
+  FROM testimonials_block c JOIN content_entry e ON e.type = c.entry_type AND e.id = c.entry_id
+  WHERE c.id = l.testimonials_block_id AND (l.entry_type IS DISTINCT FROM c.entry_type OR l.entry_id IS DISTINCT FROM c.entry_id
+    OR l.created_by_id IS DISTINCT FROM c.created_by_id OR l.locale IS DISTINCT FROM c.locale OR l.updated_at IS NULL
+    OR l.is_list_row IS DISTINCT FROM (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page')));
 -- media library (chunk 08, agents/chunks/08-media-library/seed/)
 INSERT INTO folder (id, document_id, name, path_id, path, parent_id, created_at, updated_at, created_by_id, updated_by_id) VALUES (1, 'xbd0ec1lkgfcx3z3vcuaebd7', 'logos', 1, '/1', NULL, '2024-08-07T18:11:43.945Z', '2024-08-07T18:11:43.945Z', 'usr_tester', 'usr_tester');
 INSERT INTO folder (id, document_id, name, path_id, path, parent_id, created_at, updated_at, created_by_id, updated_by_id) VALUES (2, 'ngo3iqty47bbidgcyl17rusy', 'users', 2, '/2', NULL, '2024-08-07T18:12:41.472Z', '2024-08-07T18:12:41.472Z', 'usr_tester', 'usr_tester');
@@ -1376,8 +1692,8 @@ SELECT t.type || ':' || t.document_id || ':' || t.locale, t.type, t.document_id,
        CASE WHEN t.updated_at >= s.stamp THEN s.stamp ELSE t.updated_at END, s.rows, t.updated_at, NULL
 FROM localized_entry t
 JOIN (SELECT e.type, e.document_id,
-             GREATEST(e.updated_at, (SELECT max(r.updated_at) FROM entry_tree_row r WHERE r.entry_type = e.type AND r.entry_id = e.id AND left(r.id, 17) <> 'article_category:')) AS stamp,
-             (SELECT count(*) FROM entry_tree_row r WHERE r.entry_type = e.type AND r.entry_id = e.id AND left(r.id, 17) <> 'article_category:')::int AS rows
+             GREATEST(e.updated_at, (SELECT max(r.updated_at) FROM entry_tree_row r WHERE r.entry_type = e.type AND r.entry_id = e.id AND split_part(r.id, ':', 1) NOT IN ('article_category', 'social_media_card_logo', 'brands_logo', 'faq_block_faq', 'pricing_plan', 'related_articles_article', 'related_products_product', 'testimonials_testimonial'))) AS stamp,
+             (SELECT count(*) FROM entry_tree_row r WHERE r.entry_type = e.type AND r.entry_id = e.id AND split_part(r.id, ':', 1) NOT IN ('article_category', 'social_media_card_logo', 'brands_logo', 'faq_block_faq', 'pricing_plan', 'related_articles_article', 'related_products_product', 'testimonials_testimonial'))::int AS rows
       FROM localized_entry e WHERE e.locale = 'en' AND (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'product_page'))) s
   ON s.type = t.type AND s.document_id = t.document_id
 WHERE t.locale <> 'en' AND (t.published_at IS NULL OR t.type IN ('blog_page', 'category', 'faq', 'product_page'));

@@ -128,7 +128,7 @@ invariants:
       - { type: action, name: strapi_update }
 # The status reads the tree tables: their changes re-read open lists and records (status.md).
 postgres:
-  listen: [product, perk, product_image, block, related_products_block, cta_block, button, entry_review, review_stage, review_workflow_type, plan, category]
+  listen: [product, perk, product_image, block, related_products_block, cta_block, button, entry_review, review_stage, review_workflow_type, plan, category, related_products_product]
 # Every writer (web saves, actions, the desktop, scripts): ids, stamps and the field rules,
 # in lib/content.rhai (agents/chunks/02-edit-view/notes/save-and-create.md, validation.md).
 hook:

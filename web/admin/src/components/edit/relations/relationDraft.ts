@@ -24,6 +24,8 @@ export type RelationRule = FieldRule & {
   target_title: string;
   /** the target has draft & publish: its rows show a status badge */
   target_dp: boolean;
+  /** the target has locales: the picker and reads keep to the entry's (false for logo) */
+  target_localized?: boolean;
   to_many: boolean;
   single: boolean;
   /** stored on the other side: the field writes `target_column` / `position_column` on `entity`'s rows */
@@ -370,9 +372,17 @@ export class RelationDraft implements RelationListSource {
 export class LinkListSource implements RelationListSource {
   /** Titles of rows added here (the link row's dotted title arrives only once it is saved). */
   private titles = new Map<string, { title: string; status?: unknown }>();
-  constructor(private draft: ComponentDraft, private rule: RelationRule & { component: string; column: string; position_column: string }) {}
+  /** The listed targets' statuses by document id (a link row carries none of its own). */
+  private statuses: Record<string, unknown> = {};
+  /**
+   * `parentKey`: the row the links hang from, ROOT for the entry (article.categories) or a
+   * component row's key (chunk 03: a pricing block's plans, a social media card's logos).
+   */
+  constructor(private draft: ComponentDraft, private rule: RelationRule & { component: string; column: string; position_column: string },
+    private parentKey: string = ROOT) {}
 
-  get lk() { return listKey(ROOT, this.rule.name); }
+  get lk() { return listKey(this.parentKey, this.rule.name); }
+  setStatuses(s: Record<string, unknown>) { this.statuses = s; }
   private componentRule(): ComponentRule {
     const r = this.rule;
     return {
@@ -400,7 +410,7 @@ export class LinkListSource implements RelationListSource {
     const dotted = this.rule.title_column ? this.draft.value(key, this.rule.title_column) : null;
     const title = mine?.title ?? (dotted === null || dotted === undefined || String(dotted) === "" ? "Untitled" : String(dotted));
     const pos = this.draft.value(key, "position");
-    return { key, documentId: String(doc), title, status: mine?.status, position: typeof pos === "number" ? pos : null, model: { id: key } };
+    return { key, documentId: String(doc), title, status: mine?.status ?? this.statuses[String(doc)], position: typeof pos === "number" ? pos : null, model: { id: key } };
   }
 
   private adoptedFrom(key: string): string | null {
@@ -418,7 +428,7 @@ export class LinkListSource implements RelationListSource {
     // A link removed on screen and picked again comes back (one link per pair).
     const back = this.draft.removedIn(this.lk).find((k) => this.draft.value(k, this.rule.target_column) === o.documentId);
     if (back) { this.draft.restore(back); return back; }
-    const key = this.draft.add(ROOT, this.componentRule());
+    const key = this.draft.add(this.parentKey, this.componentRule());
     this.titles.set(key, { title: o.title, status: o.status });
     this.draft.set(key, this.rule.target_column, o.documentId);
     return key;

@@ -19,6 +19,11 @@ columns:
   # never changed: the editorial rule (datasource/contrapi.yaml) guards the row by them.
   created_by_id: { type: string, label: Created by }
   locale: { type: string, label: Locale }
+  # Chunk 03: how many entries its logos lists (component-relations.md).
+  logos_count: { type: int, label: Logos, rollup: { relation: logos, op: count } }
+# Chunk 03: social_media_card.logos, link rows under this row in its list's order (`position`).
+references:
+  logos: { table: social_media_card_logo, kind: has_many, foreign_key: social_media_card_id }
 # Every writer (web saves, actions, the desktop, scripts) passes these rules, in
 # lib/content.rhai (agents/chunks/05-dynamic-zones/notes/storage.md, "Hooks").
 hook:

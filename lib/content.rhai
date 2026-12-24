@@ -824,7 +824,7 @@ fn relation_problem(h, list, record, stored) {
         let rows = h[f.target].where("document_id", v.to_string());
         if rows.count() == 0 { return `The chosen entry isn't ${type_article(f.target)}`; }
         if is_localized(f.target) && record.locale != () && rows.where("locale", record.locale).count() == 0 {
-            return `The chosen ${type_name(f.target).to_lower()} has no ${locale_name(h, record.locale)} version`;
+            return `The chosen ${target_word(f.target)} has no ${locale_name(h, record.locale)} version`;
         }
     }
     ()
@@ -875,6 +875,7 @@ fn missing_relation_fields(h, t, rec, source, locale) {
 }
 
 fn type_article(t) {
+    if t == "faq" { return "an FAQ"; }
     let n = type_name(t).to_lower();
     if ["a", "e", "i", "o", "u"].contains(n.sub_string(0, 1)) { "an " + n } else { "a " + n }
 }
@@ -1134,15 +1135,35 @@ fn is_component(k) { component_types().contains(k) }
 // document id; it hangs under its storing row by a parent column and a `position` like `perk`,
 // so every tree helper (component_tree, copy_tree, delete_tree, snapshots, the status) carries
 // it. On insert it is also stamped with its entry row's `is_list_row` (the version key the
-// other side reads it by). The seven component links (component-relations.md) join this list
-// when their tables are built. Spec: agents/chunks/03-relations/notes/storage.md
-fn link_types() { ["article_category"] }
+// other side reads it by). The seven component links hang under component rows (a block's
+// content row, a social media card). Spec: agents/chunks/03-relations/notes/storage.md,
+// component-relations.md
+fn link_types() {
+    ["article_category", "social_media_card_logo", "brands_logo", "faq_block_faq", "pricing_plan",
+     "related_articles_article", "related_products_product", "testimonials_testimonial"]
+}
 fn is_link(k) { link_types().contains(k) }
 
 // The type a link points at and the column holding the target's document id.
 fn link_target(k) {
-    if k == "article_category" { #{ type: "category", column: "category_document_id" } } else { () }
+    let m = #{ article_category: "category", social_media_card_logo: "logo", brands_logo: "logo",
+               faq_block_faq: "faq", pricing_plan: "plan", related_articles_article: "article",
+               related_products_product: "product", testimonials_testimonial: "testimonial" };
+    let t = m[k];
+    if t == () { () } else { #{ type: t, column: t + "_document_id" } }
 }
+
+// A link's own field: the target's document id, one entry of a to-many list.
+fn link_field(k, label) {
+    let lt = link_target(k);
+    let f = relation_field(lt.column, label, lt.type);
+    f.to_many = true;
+    f.single = false;
+    f
+}
+
+// A target type as a message names it ("category", "FAQ").
+fn target_word(t) { if t == "faq" { "FAQ" } else { type_name(t).to_lower() } }
 
 // A content row's version key as Postgres computes it (tests/schema.sql): true on a draft and on
 // the only row of a type without draft & publish, false on a published row. Read from the row
@@ -1196,7 +1217,7 @@ fn link_validate(k, h, record, stored, op) {
     let rows = h[lt.type].where("document_id", v.to_string());
     if rows.count() == 0 { return `The chosen entry isn't ${type_article(lt.type)}`; }
     if is_localized(lt.type) && record.locale != () && rows.where("locale", record.locale).count() == 0 {
-        return `The chosen ${type_name(lt.type).to_lower()} has no ${locale_name(h, record.locale)} version`;
+        return `The chosen ${target_word(lt.type)} has no ${locale_name(h, record.locale)} version`;
     }
     if op == "insert" {
         let set = set_places(k, record);
@@ -1204,7 +1225,7 @@ fn link_validate(k, h, record, stored, op) {
             let p = set[0];
             let same = h[k].where(p.column, as_parent_id(p.parent, record[p.column])).where(lt.column, v.to_string());
             if record.id != () { same = same.where("id", "ne", record.id); }
-            if same.count() > 0 { return `This ${type_name(lt.type).to_lower()} is already connected`; }
+            if same.count() > 0 { return `This ${target_word(lt.type)} is already connected`; }
         }
     }
     ()
@@ -1291,7 +1312,9 @@ fn component_label(k) {
                social_media_card: "Social media card", step: "Step", launch: "Launch", form: "Form",
                section: "Section", social_icon_link: "Social icon link", form_input: "Input",
                graph_top_item: "Top item", ray_items: "Ray items", product_image: "Image",
-               article_category: "Category" };
+               article_category: "Category", social_media_card_logo: "Logo", brands_logo: "Logo",
+               faq_block_faq: "FAQ", pricing_plan: "Plan", related_articles_article: "Article",
+               related_products_product: "Product", testimonials_testimonial: "Testimonial" };
     let l = m[k];
     if l == () { k } else { l }
 }
@@ -1304,7 +1327,12 @@ fn component_entity(k) {
                social_media_card: "social_media_cards", step: "steps", launch: "launches",
                form: "forms", section: "sections", social_icon_link: "social_icon_links",
                form_input: "form_inputs", graph_top_item: "graph_top_items", ray_items: "ray_items",
-               product_image: "product_images", article_category: "article_categories" };
+               product_image: "product_images", article_category: "article_categories",
+               social_media_card_logo: "social_media_card_logos", brands_logo: "brands_logos",
+               faq_block_faq: "faq_block_faqs", pricing_plan: "pricing_plans",
+               related_articles_article: "related_articles_articles",
+               related_products_product: "related_products_products",
+               testimonials_testimonial: "testimonials_testimonials" };
     let e = m[k];
     if e == () && is_block_component(k) { k + "s" } else { e }
 }
@@ -1336,7 +1364,11 @@ fn component_fields(k) {
         list.push(field("meta_viewport", "string", "Meta viewport"));
         list.push(field("canonical_url", "string", "Canonical URL"));
         list.push(media_field("meta_image_id", "Meta image", ["image", "file", "video"], false));
+    } else if k == "navbar" {
+        // Chunk 03: navbar.logo, a to-one to a logo document (component-relations.md).
+        list.push(relation_field("logo_document_id", "Logo", "logo"));
     } else if k == "footer" {
+        list.push(relation_field("logo_document_id", "Logo", "logo"));
         list.push(field("description", "string", "Description"));
         list.push(field("copyright", "string", "Copyright"));
         list.push(field("designed_developed_by", "string", "Designed and developed by"));
@@ -1401,6 +1433,9 @@ fn component_fields(k) {
         // of articles (not a change of the article: component_normalise leaves updated_at).
         list.push(relation_field("category_document_id", "Category", "category"));
         list.push(field("article_position", "int", "Order in category"));
+    } else if is_link(k) {
+        // Chunk 03: a component link, one target document per row (component-relations.md).
+        list.push(link_field(k, component_label(k)));
     }
     list
 }
@@ -1414,6 +1449,7 @@ fn main_field(k) {
                launch: "mission_number", form_input: "name", graph_top_item: "number",
                ray_items: "item_1", section: "heading",
                article_category: "category_document_id" };
+    if is_link(k) { return link_target(k).column; }
     m[k]
 }
 
@@ -1486,7 +1522,17 @@ fn all_places() {
         place("link", "social_icon_link_id", "social_icon_link", "link", "Link", false),
         place("graph_top_item", "graph_card_id", "graph_card", "top_items", "Top items", false),
         place("ray_items", "ray_card_before_ray_items_id", "ray_card", "before_ray_items", "Before ray items", true),
-        place("ray_items", "ray_card_after_ray_items_id", "ray_card", "after_ray_items", "After ray items", true)
+        place("ray_items", "ray_card_after_ray_items_id", "ray_card", "after_ray_items", "After ray items", true),
+        // Chunk 03: the relation fields inside components, link components under the component
+        // row (component-relations.md). The form places them after heading / sub heading
+        // (social media card: before span, form_fields).
+        place("social_media_card_logo", "social_media_card_id", "social_media_card", "logos", "Logos", false),
+        place("brands_logo", "brands_block_id", "brands_block", "logos", "Logos", false),
+        place("faq_block_faq", "faq_block_id", "faq_block", "faqs", "FAQs", false),
+        place("pricing_plan", "pricing_block_id", "pricing_block", "plans", "Plans", false),
+        place("related_articles_article", "related_articles_block_id", "related_articles_block", "articles", "Articles", false),
+        place("related_products_product", "related_products_block_id", "related_products_block", "products", "Products", false),
+        place("testimonials_testimonial", "testimonials_block_id", "testimonials_block", "testimonials", "Testimonials", false)
     ];
     list
 }
@@ -1530,6 +1576,8 @@ fn relation_rule(name, label, t, target, column, to_many, inverse, position_colu
     r.target_entity = type_entity(target);
     r.target_title = title_field(target);
     r.target_dp = has_draft_and_publish(target);
+    // Chunk 03: a target without locales (logo) is picked and read without the entry's locale.
+    r.target_localized = is_localized(target);
     r.to_many = to_many;
     r.single = !to_many;
     r.inverse = inverse;
@@ -1577,7 +1625,7 @@ fn form_relations(t, list) {
 // Chunk 05: a zone gives one field of kind `dynamic_zone` with its allowed components; a block
 // component whose layout starts with its nested components (children_first) lists them first.
 fn form_fields(t) {
-    let list = if is_component(t) { component_fields(t) } else { form_relations(t, fields(t)) };
+    let list = if is_component(t) { component_relations(t, component_fields(t)) } else { form_relations(t, fields(t)) };
     let nested = [];
     for p in child_places(t) {
         if p.table == "block" {
@@ -1629,7 +1677,33 @@ fn form_fields(t) {
         f.main_field = main_field(p.table);
         nested.push(f);
     }
+    // Chunk 03: a social media card's logos sit between its description and its span (LaunchPad's
+    // attribute order, component-relations.md "Placement").
+    if t == "social_media_card" {
+        let links = nested.filter(|r| r.link == true);
+        let out = [];
+        for f in list {
+            if f.name == "span" { out += links; }
+            out.push(f);
+        }
+        return out + nested.filter(|r| r.link != true);
+    }
     if children_first(t) { nested + list } else { list + nested }
+}
+
+// Chunk 03: a component's to-one relation fields (navbar.logo, footer.logo) as the web form gets
+// them: the relation rule, keeping the column as its name (the component draft writes it).
+fn component_relations(k, list) {
+    if is_link(k) { return list; }
+    let out = [];
+    for f in list {
+        if f.kind != "relation" || f.single != true { out.push(f); continue; }
+        let r = relation_rule(f.name, f.label, k, f.target, f.name, false, false, ());
+        r.entity = component_entity(k);
+        r.required = f.required;
+        out.push(r);
+    }
+    out
 }
 
 // The first broken field rule of a component row, or (). `draft`: the entry is the draft of a
@@ -1797,6 +1871,12 @@ fn component_validate(k, h, record, stored, op, session) {
         let m = media_problem(h.file, component_fields(k), record, if op == "insert" { () } else { stored });
         if m != () { return m; }
     }
+    // Chunk 03: a to-one relation of a component (navbar.logo, footer.logo) names a document of
+    // its target type, as a content type's (relation_problem). Links check theirs in link_validate.
+    if !is_link(k) {
+        let r = relation_problem(h, component_fields(k), record, if op == "insert" { () } else { stored });
+        if r != () { return r; }
+    }
     if k == "product_image" && record.file_id != () {
         let same = h.product_image.where(p.column, as_parent_id(p.parent, record[p.column])).where("file_id", record.file_id);
         if record.id != () { same = same.where("id", "ne", record.id); }
@@ -1879,6 +1959,16 @@ fn copy_tree_with(h, parent_type, from_id, to_id, keep_stamps, opts) {
         let rec = #{};
         for col in copy_columns(c.table) { rec[col] = c.row[col]; }
         if !keep_stamps && c.table == "article_category" { rec.remove("article_position"); }
+        // A component's to-one (navbar.logo) whose target has no row there is left empty, counted
+        // with the links (a logo has no locale: only a deleted one is left out).
+        if !is_link(c.table) && opts.drop_missing_targets == true {
+            for f in component_fields(c.table) {
+                if f.kind != "relation" || rec[f.name] == () { continue; }
+                let rows = h[f.target].where("document_id", rec[f.name].to_string());
+                if is_localized(f.target) { rows = rows.where("locale", dest_locale); }
+                if rows.count() == 0 { rec[f.name] = (); dropped += 1; }
+            }
+        }
         rec.position = c.row.position;
         if keep_stamps && c.row.updated_at != () { rec.updated_at = c.row.updated_at; }
         rec[c.column] = parent;
@@ -2689,6 +2779,14 @@ fn restore_snapshot(h, t, draft, data, user_id, now) {
             let probe = r;
             probe.locale = draft.locale;
             if !link_target_exists(h, it.table, probe) { continue; }
+        } else {
+            // A component's to-one (navbar.logo) whose target is gone is restored empty.
+            for f in component_fields(it.table) {
+                if f.kind != "relation" || r[f.name] == () { continue; }
+                let rows = h[f.target].where("document_id", r[f.name].to_string());
+                if is_localized(f.target) { rows = rows.where("locale", draft.locale); }
+                if rows.count() == 0 { r[f.name] = (); }
+            }
         }
         r.position = it.position;
         r[it.column] = parent;

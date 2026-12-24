@@ -8,5 +8,5 @@ body:
     observe: navbar
     params:
       search: true
-      columns: [id, global_id, updated_at]
+      columns: [id, global_id, logo.company, updated_at]
       default_sort: { column: global_id, direction: asc }

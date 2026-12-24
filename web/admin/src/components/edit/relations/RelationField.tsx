@@ -116,7 +116,7 @@ const OptionsLoader = observer(({ rule, locale, term, exclude, size, onChange }:
 }) => {
   const db = useDb();
   const where: Record<string, unknown> = { is_list_row: true };
-  if (locale) where.locale = locale;
+  if (locale && rule.target_localized !== false) where.locale = locale;
   if (term) where.search_text = { like: term };
   if (exclude.length) where.document_id = { not_in: exclude };
   const win = useWindow<ContentRow>(entityOf(db, rule.target_entity).where(where).sort(rule.target_title, "asc"), 0, size);
@@ -300,7 +300,7 @@ const TargetStatuses = observer(({ rule, docs, locale, onChange }: {
 }) => {
   const db = useDb();
   const where: Record<string, unknown> = { is_list_row: true, document_id: { in: docs } };
-  if (locale) where.locale = locale;
+  if (locale && rule.target_localized !== false) where.locale = locale;
   const { items } = useCollection<ContentRow>(entityOf(db, rule.target_entity).where(where));
   const map: Record<string, unknown> = {};
   for (const r of items) map[String(r.document_id ?? "")] = r.status;
@@ -349,7 +349,7 @@ const ToOneItem = observer(({ rule, documentId, locale, readOnly, onRemove }: {
 }) => {
   const db = useDb();
   const where: Record<string, unknown> = { document_id: documentId, is_list_row: true };
-  if (locale) where.locale = locale;
+  if (locale && rule.target_localized !== false) where.locale = locale;
   const { items, loadState, error } = useCollection<ContentRow>(entityOf(db, rule.target_entity).where(where));
   const row = items[0];
   const settled = loadState === "complete" || loadState === "partial" || Boolean(error);
@@ -365,18 +365,24 @@ const ToOneItem = observer(({ rule, documentId, locale, readOnly, onRemove }: {
  * `position` order. Save, Discard and the unsaved-changes guard are the form's; a refused write
  * shows its message under the field and on its row.
  */
-export const StoringRelationField = observer(({ rule, entry, draft, parentId, readOnly }: {
+export const StoringRelationField = observer(({ rule, entry, draft, parentId, readOnly, parentKey = ROOT }: {
   rule: RelationRule & { component: string; column: string; position_column: string };
   entry: RelationEntry; draft: ComponentDraft; parentId: string | null; readOnly: boolean;
+  /** Chunk 03: the row the links hang from: the entry (ROOT) or a component row's key. */
+  parentKey?: string;
 }) => {
   useDraftVersion(draft);
-  const source = useMemo(() => new LinkListSource(draft, rule), [draft, rule]);
-  const lk = listKey(ROOT, rule.name);
+  const source = useMemo(() => new LinkListSource(draft, rule, parentKey), [draft, rule, parentKey]);
+  const [statuses, setStatuses] = useState<Record<string, unknown>>({});
+  source.setStatuses(statuses);
+  const lk = listKey(parentKey, rule.name);
   const keys = source.keys(lk);
   const error = source.error(lk);
+  const docs = source.documentIds(lk);
   return (
     <section className="flex flex-col gap-1" aria-label={rule.label}>
-      {parentId !== null ? <LinkRows rule={rule} draft={draft} parentId={parentId} /> : <NoLinkRows rule={rule} draft={draft} />}
+      {parentId !== null ? <LinkRows rule={rule} draft={draft} parentId={parentId} parentKey={parentKey} /> : <NoLinkRows rule={rule} draft={draft} parentKey={parentKey} />}
+      {rule.target_dp && docs.length > 0 && <TargetStatuses rule={rule} docs={docs} locale={entry.locale} onChange={setStatuses} />}
       <Label text={rule.label} count={source.isLoaded(lk) ? keys.length : undefined} />
       {!readOnly && (
         <RelationPicker rule={rule} locale={entry.locale} exclude={source.documentIds(lk)}
@@ -390,12 +396,14 @@ export const StoringRelationField = observer(({ rule, entry, draft, parentId, re
 });
 
 /** Reads the entry's link rows (live, by position) into the form's draft. Renders nothing. */
-const LinkRows = observer(({ rule, draft, parentId }: {
-  rule: RelationRule & { component: string; column: string }; draft: ComponentDraft; parentId: string;
+const LinkRows = observer(({ rule, draft, parentId, parentKey }: {
+  rule: RelationRule & { component: string; column: string }; draft: ComponentDraft; parentId: string; parentKey: string;
 }) => {
   const db = useDb();
-  const { items, loadState } = useCollection<RowModel>(entityOf(db, rule.entity).where({ [rule.column]: Number(parentId) }).sort("position", "asc"));
-  const lk = listKey(ROOT, rule.name);
+  // An entry's id is a number, a component row's text.
+  const id = parentKey === ROOT ? Number(parentId) : parentId;
+  const { items, loadState } = useCollection<RowModel>(entityOf(db, rule.entity).where({ [rule.column]: id }).sort("position", "asc"));
+  const lk = listKey(parentKey, rule.name);
   const ready = loadState === "complete" || loadState === "partial";
   const sig = items.map((r) => `${r.id}@${String(r.position)}|${String(r[rule.title_column ?? ""] ?? "")}`).join(",");
   useEffect(() => {
@@ -406,8 +414,8 @@ const LinkRows = observer(({ rule, draft, parentId }: {
 });
 
 /** An entry not created yet has no link rows. */
-function NoLinkRows({ rule, draft }: { rule: RelationRule & { component: string }; draft: ComponentDraft }) {
-  const lk = listKey(ROOT, rule.name);
+function NoLinkRows({ rule, draft, parentKey }: { rule: RelationRule & { component: string }; draft: ComponentDraft; parentKey: string }) {
+  const lk = listKey(parentKey, rule.name);
   useEffect(() => { if (!draft.isLoaded(lk)) draft.setLive(lk, rule.component, rule.entity, []); }, [lk, draft, rule]);
   return null;
 }

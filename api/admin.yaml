@@ -135,16 +135,16 @@ entities:
       default_sort: position
   - name: navbars
     observe: navbar
-    writable: [global_id, position]
+    writable: [global_id, position, logo_document_id]
     params:
-      columns: [global_id, position, updated_at]
+      columns: [global_id, position, updated_at, logo_document_id, logo.company]
       filter: [global_id]
       default_sort: position
   - name: footers
     observe: footer
-    writable: [description, copyright, designed_developed_by, built_with, global_id, position]
+    writable: [description, copyright, designed_developed_by, built_with, global_id, position, logo_document_id]
     params:
-      columns: [description, copyright, designed_developed_by, built_with, global_id, position, updated_at]
+      columns: [description, copyright, designed_developed_by, built_with, global_id, position, updated_at, logo_document_id, logo.company]
       filter: [global_id]
       default_sort: position
   - name: links
@@ -187,6 +187,59 @@ entities:
     params:
       columns: [id, article_id, category_document_id, position, article_position, locale, is_list_row, category.name, article.title, article.document_id]
       filter: [article_id, category_document_id, locale, is_list_row]
+      default_sort: position
+  # Chunk 03: the relation fields inside components and blocks, link components under the
+  # component row (component-relations.md "API"). Written by the edit form's component draft
+  # (rows of its list, `position`); the link hooks stamp the rest and refuse a target that isn't
+  # of the field's type in the link's locale. The REST API still answers these relations empty.
+  - name: social_media_card_logos
+    observe: social_media_card_logo
+    writable: [social_media_card_id, logo_document_id, position]
+    params:
+      columns: [id, social_media_card_id, logo_document_id, position, locale, is_list_row, logo.company]
+      filter: [social_media_card_id, logo_document_id, locale, is_list_row]
+      default_sort: position
+  - name: brands_logos
+    observe: brands_logo
+    writable: [brands_block_id, logo_document_id, position]
+    params:
+      columns: [id, brands_block_id, logo_document_id, position, locale, is_list_row, logo.company]
+      filter: [brands_block_id, logo_document_id, locale, is_list_row]
+      default_sort: position
+  - name: faq_block_faqs
+    observe: faq_block_faq
+    writable: [faq_block_id, faq_document_id, position]
+    params:
+      columns: [id, faq_block_id, faq_document_id, position, locale, is_list_row, faq.question]
+      filter: [faq_block_id, faq_document_id, locale, is_list_row]
+      default_sort: position
+  - name: pricing_plans
+    observe: pricing_plan
+    writable: [pricing_block_id, plan_document_id, position]
+    params:
+      columns: [id, pricing_block_id, plan_document_id, position, locale, is_list_row, plan.name]
+      filter: [pricing_block_id, plan_document_id, locale, is_list_row]
+      default_sort: position
+  - name: related_articles_articles
+    observe: related_articles_article
+    writable: [related_articles_block_id, article_document_id, position]
+    params:
+      columns: [id, related_articles_block_id, article_document_id, position, locale, is_list_row, article.title]
+      filter: [related_articles_block_id, article_document_id, locale, is_list_row]
+      default_sort: position
+  - name: related_products_products
+    observe: related_products_product
+    writable: [related_products_block_id, product_document_id, position]
+    params:
+      columns: [id, related_products_block_id, product_document_id, position, locale, is_list_row, product.name]
+      filter: [related_products_block_id, product_document_id, locale, is_list_row]
+      default_sort: position
+  - name: testimonials_testimonials
+    observe: testimonials_testimonial
+    writable: [testimonials_block_id, testimonial_document_id, position]
+    params:
+      columns: [id, testimonials_block_id, testimonial_document_id, position, locale, is_list_row, testimonial.text]
+      filter: [testimonials_block_id, testimonial_document_id, locale, is_list_row]
       default_sort: position
   - name: people
     observe: person

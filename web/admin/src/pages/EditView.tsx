@@ -504,7 +504,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
     if (fill && (isComponentRule(rule) || isZoneRule(rule) || isMediaListRule(rule))) {
       return (
         <PendingCopy from={name(fill.from)} onUndo={undoFill}>
-          <ComponentsProvider draft={sourceDraft} readOnly>
+          <ComponentsProvider draft={sourceDraft} readOnly locale={t.localized ? fill.from : null}>
             {isComponentRule(rule)
               ? <ComponentArea rule={rule} parentKey={ROOT} parentId={fill.sourceId} />
               : isMediaListRule(rule) ? <MediaListArea rule={rule} parentKey={ROOT} parentId={fill.sourceId} />
@@ -710,7 +710,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
             {!rules ? <EditSkeleton /> : tab === "published" && hasPublished ? (
               <PublishedVersion t={t} documentId={documentId} locale={locale} rules={rules} />
             ) : (
-              <ComponentsProvider draft={draft} readOnly={deleted || !canEdit}>
+              <ComponentsProvider draft={draft} readOnly={deleted || !canEdit} locale={t.localized ? locale : null}>
                 <FormGrid t={t} rules={rules} render={renderField} />
               </ComponentsProvider>
             )}
@@ -896,7 +896,7 @@ const PublishedVersion = observer(({ t, documentId, locale, rules }: {
       <p className="mb-4 rounded bg-neutral-100 px-3 py-2 text-sm text-neutral-600">
         The published version, read-only. Edit the draft and publish it to change it.
       </p>
-      <ComponentsProvider draft={draft} readOnly>
+      <ComponentsProvider draft={draft} readOnly locale={t.localized ? locale : null}>
         <FormGrid t={t} rules={rules} render={render} />
       </ComponentsProvider>
     </div>
@@ -1102,7 +1102,7 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
     </PendingCopy>
   ) : fill && (isComponentRule(rule) || isZoneRule(rule) || isMediaListRule(rule)) ? (
     <PendingCopy from={name(fill.from)} onUndo={undoFill}>
-      <ComponentsProvider draft={sourceDraft} readOnly>
+      <ComponentsProvider draft={sourceDraft} readOnly locale={t.localized ? fill.from : null}>
         {isComponentRule(rule)
           ? <ComponentArea rule={rule} parentKey={ROOT} parentId={fill.sourceId} />
           : isMediaListRule(rule) ? <MediaListArea rule={rule} parentKey={ROOT} parentId={fill.sourceId} />
@@ -1203,7 +1203,7 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
         </div>
         <div className="min-w-0 rounded-md bg-neutral-0 p-6 shadow-sm">
           {rules ? (
-            <ComponentsProvider draft={draft}>
+            <ComponentsProvider draft={draft} locale={t.localized ? locale : null}>
               <FormGrid t={t} rules={rules} render={renderField} />
             </ComponentsProvider>
           ) : <EditSkeleton />}

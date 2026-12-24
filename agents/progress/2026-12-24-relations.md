@@ -7,7 +7,7 @@
 - [x] Web relation field: to-one picker with search (plan.product, category.product)
 - [x] Web relation field: to-many lists with order (product.plans, product.categories)
 - [x] article <-> category through the link table, both lists ordered
-- [ ] Links inside components and blocks (7 link components)
+- [x] Links inside components and blocks (7 link components)
 - [ ] Related entries: status badges, open in a dialog, relation columns in lists
 - [ ] Publish warning for unpublished related entries
 - [ ] Delete cleans relations on both sides

@@ -8,5 +8,5 @@ body:
     observe: footer
     params:
       search: true
-      columns: [description, copyright, global_id, updated_at]
+      columns: [description, copyright, global_id, logo.company, updated_at]
       default_sort: { column: global_id, direction: asc }

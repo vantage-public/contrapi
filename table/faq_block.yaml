@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=./table-schema-1.json
 # The content of a FAQ block (Strapi dynamic-zone.faq): one row per block, under its `block` row.
-# Relation fields inside it wait for chunk 03.
+# Its faqs (chunk 03) are link rows of `faq_block_faq`.
 # Spec: agents/chunks/05-dynamic-zones/notes/storage.md; fields: agents/chunks/04-components/notes/storage.md
 datasource: contrapi
 title: FAQ
@@ -18,6 +18,11 @@ columns:
   # never changed: the editorial rule (datasource/contrapi.yaml) guards the row by them.
   created_by_id: { type: string, label: Created by }
   locale: { type: string, label: Locale }
+  # Chunk 03: how many entries its faqs lists (component-relations.md).
+  faqs_count: { type: int, label: FAQs, rollup: { relation: faqs, op: count } }
+# Chunk 03: faq_block.faqs, link rows under this row in its list's order (`position`).
+references:
+  faqs: { table: faq_block_faq, kind: has_many, foreign_key: faq_block_id }
 # Every writer (web saves, actions, the desktop, scripts) passes these rules, in
 # lib/content.rhai (agents/chunks/05-dynamic-zones/notes/storage.md, "Hooks").
 hook:
