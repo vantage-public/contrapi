@@ -82,10 +82,11 @@ Scenarios: `../scenarios/relations.yaml`. Re-specced 2026-12-22 against what chu
   target document **in that locale** (any locale when the target type isn't localized), on every
   version; clears `product_document_id` / `logo_document_id` (and `product_position`) on the
   rows that point at it. Returns how many it changed (the actions add it to their counts).
-  - The published-row lock: the link `before_delete` lets a link whose target is gone go, and
-    the content and component validates let a patch through whose only change is clearing a
-    pointer at a gone target (`storage.md`). Integrity cleanups, like component rows whose entry
-    is gone; nothing else passes.
+  - The published-row lock: the delete actions open the rows they clean with the `publishing`
+    flag, as publishing does (set first, cleared last), and only the actions listed in each
+    table's `publishing` invariant (publish, release, delete_entries, delete_locale and the
+    content API's create, update and delete) may set it. No read decides it: what a caller can
+    or can't see never opens the lock (security review, 2026-12-24).
   - Rights: editors and super admins pass the editorial rule in the target's language (a link
     has its source's locale, the same as the target's). An author deleting their own category
     clears links under other people's articles; `delete_entries` already runs with the author
@@ -100,9 +101,11 @@ Scenarios: `../scenarios/relations.yaml`. Re-specced 2026-12-22 against what chu
     all call it; `delete_entries` returns `unlinked`, and the toast says "Deleted document. 2
     relations from other entries removed".
   - Cleanups keep the source's stamps: `keep_cleanup_stamps` (the `before_patch` of plan,
-    category, navbar, footer) drops `updated_at`, `updated_by_id` and `published_at` from a patch
-    that only clears pointers at gone targets (`gone_target_cleanup`), so both versions lose the
-    same pointer, the status doesn't turn Modified and nobody reads as having edited the entry.
+    navbar, footer) drops `updated_at` and `updated_by_id` from a patch that only clears
+    relations while the row (or the component's entry) is open by a delete action's flag, so
+    both versions lose the same pointer, the status doesn't turn Modified and nobody reads as
+    having edited the entry. A category has no draft & publish and no flag: its cleanup stamps it
+    like any change.
     Link rows are deleted, so they have no stamps to keep; the entry's `content_updated_at`
     (the tree's newest stamp) doesn't move either.
 - Why clean up at all, when a link to a missing row reads nothing anyway: a later translation

@@ -229,7 +229,10 @@ scenarios:
           # a cleanup, not an edit: the stamps stay, so the status doesn't change
           - starter_pub.updated_at == date("2026-01-02T09:00:00Z")
           - starter_draft.updated_at == date("2026-01-02T09:00:00Z")
-          - table("category").get(1).updated_at == date("2026-01-02T09:00:00Z")
+          # a category has no draft & publish (no flag to open it, no status): its change is stamped
+          - table("category").get(1).updated_at == date("2026-02-01T10:00:00Z")
+          # the delete closed every row it opened
+          - table("plan").where("publishing", true).count() == 0
           - table("product").where("document_id", "doc0prodbooster000000000").count() == 1
         what_if: [author-deletes-own-product, cleanup-only-for-gone-targets]
 
@@ -254,6 +257,54 @@ scenarios:
         do: |
           table("plan").patch(2, #{ product_document_id: () })
         fails: "The published version can't be edited"
+
+  # Security review 2026-12-24: the cleanup exception is the delete actions' (they open the rows
+  # with the `publishing` flag), never a read that the caller's rights narrow.
+  author-published-plan-locked:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ed gives Ann's Solo his product Lander and publishes it
+        do: |
+          table("plan").patch(4, #{ product_document_id: "doc0prodlander0000000000" });
+          actions.publish_entries(#{ type: "plan", document_ids: ["doc0plansolo000000000000"], locale: "en" })
+        db: *postgres_computes
+        assert:
+          - table("plan").where("document_id", "doc0plansolo000000000000").where("published_at", "is_not", null()).first().product_document_id == "doc0prodlander0000000000"
+      - step: Ann can't clear the product of her own published Solo (Ed's Lander, which she can't read)
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+        do: |
+          let pub = table("plan").where("document_id", "doc0plansolo000000000000").where("published_at", "is_not", null()).first();
+          table("plan").patch(pub.id, #{ product_document_id: () })
+        fails: "The published version can't be edited"
+        what_if: [author-cant-open-published-plan]
+
+  author-cant-open-published-plan:
+    steps:
+      - step: Nor can she open it with the flag the delete cleanup uses; only the publishing and delete actions may set it
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+        do: |
+          let pub = table("plan").where("document_id", "doc0plansolo000000000000").where("published_at", "is_not", null()).first();
+          table("plan").patch(pub.id, #{ publishing: true, product_document_id: () })
+        fails: "Only publishing opens the published version"
+
+  author-clears-draft-product:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ed gives Ann's Solo draft his product Lander
+        do: |
+          table("plan").patch(4, #{ product_document_id: "doc0prodlander0000000000" })
+        assert:
+          - solo_en.updated_at == date("2026-02-01T10:00:00Z")
+      - step: Ann clears it on her draft; that is an edit, so the draft's stamp moves (Modified once published)
+        clock: +1m
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+        do: |
+          table("plan").patch(4, #{ product_document_id: () })
+        assert:
+          - solo_en.product_document_id == ()
+          - solo_en.updated_at == date("2026-02-01T10:01:00Z")
 
   plan-product-restore-deleted:
     session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }

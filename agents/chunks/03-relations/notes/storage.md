@@ -242,8 +242,9 @@ component `validate` after `component_validate`; `h` holds `walk_tables()`):
 - the published-row lock, owner and language rules: already `component_validate` /
   `entry_refusal` and the editorial rule ("The published version can't be edited; edit the
   draft and publish it", "You may only change your own entries").
-- `before_delete`: `component_delete_refusal`, plus: a link whose **target is gone** in its
-  locale may always go (cleanup after the target was deleted, `consistency.md`).
+- `before_delete`: `component_delete_refusal`. The delete actions' cleanup of links whose
+  target was deleted gets past the published-row lock by opening the entry with the
+  `publishing` flag, never by a read (`consistency.md`, "Delete").
 - `article_position` / `position` default (before_insert): `with_position` gives `position`;
   `article_position` = last in `(category_document_id, locale, is_list_row)` + 1.
 - `component_normalise` for links: `updated_at` moves on insert and when `position` changes,
@@ -257,10 +258,9 @@ Content tables (`content::validate`, plan and category; `h` gains `product`):
 - `normalise`: `product_document_id` cleared → `product_position` = `()`; set or changed with no
   `product_position` given → last of that product's list (same locale, same `is_list_row`) + 1.
 - `content_changed` ignores `product_position` (the order belongs to the product's list).
-- Clearing a pointer at a gone target on a published row (delete cleanup): the published-row
-  lock lets a patch through whose only change is `product_document_id → ()` while no product
-  row exists for it in the row's locale (an integrity cleanup, like a component whose entry is
-  gone). Nothing else gets past the lock.
+- Clearing a pointer at a deleted target on a published row (delete cleanup): the delete
+  actions open the row with the `publishing` flag, which only the actions in the table's
+  `publishing` invariant may set. Nothing else gets past the lock.
 
 ### API (`api/admin.yaml`)
 

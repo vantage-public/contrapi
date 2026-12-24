@@ -127,6 +127,12 @@ invariants:
       # its bodies check the API token first (no session: the token is the boundary).
       - { type: action, name: strapi_create }
       - { type: action, name: strapi_update }
+      # Chunk 03 (consistency.md "Delete"): deleting an entry opens the entries that pointed at it
+      # (this row's to-one relations, the links and logos in its tree) for the cleanup only, as
+      # publishing does (lib/content.rhai unlink_target); the bodies check who may delete first.
+      - { type: action, name: delete_entries, when: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("author")' }
+      - { type: action, name: delete_locale }
+      - { type: action, name: strapi_delete }
 # The status reads the tree tables: their changes re-read open lists and records (status.md).
 postgres:
   listen: [plan, button, perk, entry_review, review_stage, review_workflow_type, product]
@@ -142,9 +148,10 @@ hook:
     content::product_position(#{ plan: table("plan") }, "plan", record, record)
   before_patch: |
     import "content" as content;
-    // Clearing a deleted product (content::unlink_target) keeps the plan's stamps.
-    let h = #{ plan: table("plan"), product: table("product") };
-    content::product_position(h, "plan", content::keep_cleanup_stamps(h, content::fields("plan"), patch, stored), stored)
+    // Clearing a deleted product keeps the plan's stamps only while content::unlink_target holds
+    // the row open (its `publishing` flag, which only the publishing and delete actions may set).
+    let open = stored != () && stored.publishing == true;
+    content::product_position(#{ plan: table("plan") }, "plan", content::keep_cleanup_stamps(content::fields("plan"), patch, stored, open), stored)
   validate: |
     import "content" as content;
     let refusal = content::validate("plan", #{ plan: table("plan"), locale: table("locale"), product: table("product") }, record, stored, op, session);

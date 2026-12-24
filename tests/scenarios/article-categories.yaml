@@ -162,6 +162,15 @@ scenarios:
           table("article_category").delete("lnk_t_03")
         fails: "The published version can't be edited"
 
+  # Security review 2026-12-24: only the delete actions clean links on a published entry.
+  author-disconnect-published-version:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+    steps:
+      - step: Ann can't remove Ed's Rockets (which she can't read) from her own published Orbit
+        do: |
+          table("article_category").delete("lnk_t_03")
+        fails: "The published version can't be edited"
+
   # ---------------------------------------------------------------- the other side
   category-articles:
     session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }

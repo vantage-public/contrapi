@@ -119,6 +119,12 @@ invariants:
       # its bodies check the API token first (no session: the token is the boundary).
       - { type: action, name: strapi_create }
       - { type: action, name: strapi_update }
+      # Chunk 03 (consistency.md "Delete"): deleting an entry opens the entries that pointed at it
+      # (this row's to-one relations, the links and logos in its tree) for the cleanup only, as
+      # publishing does (lib/content.rhai unlink_target); the bodies check who may delete first.
+      - { type: action, name: delete_entries, when: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("author")' }
+      - { type: action, name: delete_locale }
+      - { type: action, name: strapi_delete }
 # The status reads the tree tables: their changes re-read open lists and records (status.md).
 postgres:
   listen: [article, file, seo, block, related_articles_block, cta_block, button, entry_review, review_stage, review_workflow_type, article_category, related_articles_article]

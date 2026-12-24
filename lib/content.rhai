@@ -791,11 +791,11 @@ fn validate(type_key, h, record, stored, op, session) {
             // The published row is written only while publish_entries holds it open (the
             // `publishing` flag, which only that action may set: the tables' own rule).
             // The desktop admin may hotfix it (06 Q4).
-            // Chunk 03: clearing a pointer at a deleted target (unlink_target) is an integrity
-            // cleanup, let through like a component whose entry is gone; nothing else is.
+            // Chunk 03: the delete actions' cleanup (unlink_target) opens the row with the same
+            // flag; whether a target is gone is never decided here (a read the caller's rights
+            // narrow would decide it; security review 2026-12-24).
             if stored.published_at != () && !desktop
-                && record.publishing != true && stored.publishing != true
-                && !gone_target_cleanup(h, fields(type_key), record, stored) {
+                && record.publishing != true && stored.publishing != true {
                 return "The published version can't be edited; edit the draft and publish it";
             }
         }
@@ -833,17 +833,15 @@ fn relation_problem(h, list, record, stored) {
     ()
 }
 
-// Chunk 03 (consistency.md, "Delete"): is the change from `stored` to `record` only the clearing
-// of to-one relation fields (of `list`) whose target has no row any more in the row's locale (any
-// row, for a target without locales)? That is unlink_target's cleanup after a delete: the
-// published-row lock lets it through and it keeps the row's stamps. `h` holds the targets' tables.
-fn gone_target_cleanup(h, list, record, stored) {
+// Chunk 03: is the change from `stored` to `record` only the clearing of to-one relation fields
+// (of `list`)? Reads nothing: whether this is unlink_target's cleanup is said by the row being
+// open (keep_cleanup_stamps), never by a read of the target (security review 2026-12-24).
+fn clears_relations_only(list, record, stored) {
     if stored == () { return false; }
     let cleared = 0;
     for f in list {
         if record[f.name] == stored[f.name] { continue; }
-        if f.kind != "relation" || f.single != true || record[f.name] != () || !(f.target in h) { return false; }
-        if target_row_exists(h, f.target, stored[f.name], stored.locale) { return false; }
+        if f.kind != "relation" || f.single != true || record[f.name] != () { return false; }
         cleared += 1;
     }
     cleared > 0
@@ -857,16 +855,18 @@ fn target_row_exists(h, t, doc, locale) {
     rows.count() > 0
 }
 
-// `before_patch` of the tables with to-one relations (plan, category, navbar, footer): a cleanup
-// (gone_target_cleanup) keeps the row's stamps (updated_at, updated_by_id, a type without draft &
-// publish's published_at), so it doesn't read as an edit: both versions lose the same pointer
-// and the status stays as it was (Strapi's cascade doesn't touch the source either).
-fn keep_cleanup_stamps(h, list, patch, stored) {
-    if stored == () { return patch; }
+// `before_patch` of the tables with to-one relations whose entry has draft & publish (plan,
+// navbar, footer): unlink_target's cleanup keeps the row's stamps (updated_at, updated_by_id), so
+// it doesn't read as an edit: both versions lose the same pointer and the status stays as it was
+// (Strapi's cascade doesn't touch the source either). It is that cleanup only when the entry row
+// is open (`open`: its `publishing` flag, which only the publishing and delete actions may set)
+// and the patch only clears relations. Any other write keeps the usual stamps.
+fn keep_cleanup_stamps(list, patch, stored, open) {
+    if stored == () || open != true { return patch; }
     let rec = stored;
     for k in patch.keys() { rec[k] = patch[k]; }
-    if gone_target_cleanup(h, list, rec, stored) {
-        for k in ["updated_at", "updated_by_id", "published_at"] {
+    if clears_relations_only(list, rec, stored) {
+        for k in ["updated_at", "updated_by_id"] {
             if k in patch { patch.remove(k); }
         }
     }
@@ -1275,7 +1275,8 @@ fn link_validate(k, h, record, stored, op) {
 }
 
 // Does the link's target still have a row in the link's locale (any row when the target type
-// isn't localized)? A link whose target is gone may always be deleted (cleanup).
+// isn't localized)? Used to leave such links out of copies and restores (copy_tree_with,
+// restore_snapshot), where the link hook judges every row written anyway.
 fn link_target_exists(h, k, row) {
     let lt = link_target(k);
     let v = row[lt.column];
@@ -1285,9 +1286,10 @@ fn link_target_exists(h, k, row) {
     rows.count() > 0
 }
 
-// The `before_delete` refusal of a link: none when its target is gone, else the component rules.
+// The `before_delete` refusal of a link: the component rules. A link on a published entry goes
+// only while its entry is open (publishing, or unlink_target after a delete); whether its target
+// is gone isn't asked: that read is narrowed by the caller's rights (security review 2026-12-24).
 fn link_delete_refusal(k, h, id, row, session) {
-    if row != () && !link_target_exists(h, k, row) { return (); }
     component_delete_refusal(k, h, id, row, session)
 }
 
@@ -1319,9 +1321,14 @@ fn pointers_to(t) {
 // and to-one columns pointing at it are cleared (with their position column), on every version.
 // Only that locale's (a link and a to-one have their source's locale, the same as the target's);
 // any locale when `t` has no locales, or `locale` is () (all locales deleted). Nothing happens
-// while the document still has a row there. The link `before_delete` and the published-row locks
-// let exactly these through (link_delete_refusal, gone_target_cleanup). `h` holds walk_tables().
-// Returns how many rows it changed.
+// while the document still has a row there.
+// The entry rows of draft & publish types that hold these pointers (a plan; the article, page,
+// global or product whose tree holds the link or logo) are opened first with their `publishing`
+// flag and closed last, as publish_draft opens the published row: the published-row lock lets the
+// writes through, and a cleared to-one keeps its stamps (keep_cleanup_stamps). Only the publishing
+// and delete actions may set the flag (the tables' `publishing` invariant), so no other write gets
+// past the lock; nothing here depends on what the caller can read (security review 2026-12-24).
+// `h` holds walk_tables(). Returns how many rows it changed.
 fn unlink_target(h, t, document_id, locale) {
     if document_id == () { return 0; }
     let doc = document_id.to_string();
@@ -1329,22 +1336,35 @@ fn unlink_target(h, t, document_id, locale) {
     let left = h[t].where("document_id", doc);
     if where_locale { left = left.where("locale", locale); }
     if left.count() > 0 { return 0; }
-    let n = 0;
+    // What changes, and the entries holding it.
+    let work = [];
+    let entries = #{};
     for p in pointers_to(t) {
         let q = h[p.table].where(p.column, doc);
         if where_locale { q = q.where("locale", locale); }
         for r in q.list() {
-            if p.link {
-                if h[p.table].get(r.id) != () { h[p.table].delete(r.id); n += 1; }
-            } else {
-                let patch = #{};
-                patch[p.column] = ();
-                if is_type(p.table) { for c in position_columns(p.table) { patch[c] = (); } }
-                h[p.table].patch(r.id, patch);
-                n += 1;
+            work.push(#{ p: p, id: r.id });
+            let e = if is_type(p.table) { #{ type: p.table, row: r } } else { entry_of(h, p.table, r) };
+            if e != () && has_draft_and_publish(e.type) && e.row.publishing != true {
+                entries[e.type + "|" + e.row.id] = #{ type: e.type, id: as_parent_id(e.type, e.row.id) };
             }
         }
     }
+    for e in entries.values() { h[e.type].patch(e.id, #{ publishing: true }); }
+    let n = 0;
+    for w in work {
+        let p = w.p;
+        if p.link {
+            if h[p.table].get(w.id) != () { h[p.table].delete(w.id); n += 1; }
+        } else {
+            let patch = #{};
+            patch[p.column] = ();
+            if is_type(p.table) { for c in position_columns(p.table) { patch[c] = (); } }
+            h[p.table].patch(w.id, patch);
+            n += 1;
+        }
+    }
+    for e in entries.values() { h[e.type].patch(e.id, #{ publishing: false }); }
     n
 }
 
@@ -1967,6 +1987,14 @@ fn entry_of(h, k, record) {
     }
 }
 
+// Is the entry a component row belongs to held open by its `publishing` flag (publishing, or
+// unlink_target after a delete)? Only those actions may set it. False when the entry isn't found.
+fn entry_open(h, k, row) {
+    if row == () { return false; }
+    let e = entry_of(h, k, row);
+    e != () && e.row.publishing == true
+}
+
 // Rule 4 of storage.md: the published row is read-only, except while publish_entries holds its
 // `publishing` flag; the desktop admin passes the lock (06 Q4). Who may change the entry's
 // components is the editorial rule's, by the stamps (chunk 09).
@@ -2012,10 +2040,9 @@ fn component_validate(k, h, record, stored, op, session) {
     }
     let entry = entry_of(h, k, record);
     if entry == () { return "The entry this belongs to no longer exists"; }
-    // Chunk 03: clearing a to-one (navbar.logo) whose target was deleted passes the lock
-    // (unlink_target's cleanup, as validate lets it through on a content row).
-    let cleanup = op != "insert" && !is_link(k) && gone_target_cleanup(h, component_fields(k), record, stored);
-    let refusal = if cleanup { () } else { entry_refusal(entry, session) };
+    // Chunk 03: unlink_target's cleanup (navbar.logo cleared after the logo was deleted) passes
+    // because it opens the entry with its `publishing` flag, like publishing.
+    let refusal = entry_refusal(entry, session);
     if refusal != () { return refusal; }
     let draft = has_draft_and_publish(entry.type) && entry.row.published_at == ();
     let c = component_check(k, record, draft);

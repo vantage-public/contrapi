@@ -50,8 +50,11 @@ hook:
     import "content" as content;
     let refusal = content::component_moved("footer", patch, stored);
     if refusal != () { throw refusal; }
-    // Clearing a deleted logo (content::unlink_target) keeps the footer's stamp.
-    content::keep_cleanup_stamps(#{ logo: table("logo") }, content::component_fields("footer"), patch, stored)
+    // Clearing a deleted logo keeps the footer's stamp only while content::unlink_target holds its
+    // entry open (the entry's `publishing` flag, which only the publishing and delete actions set).
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    content::keep_cleanup_stamps(content::component_fields("footer"), patch, stored, content::entry_open(h, "footer", stored))
   validate: |
     import "content" as content;
     let h = #{};
