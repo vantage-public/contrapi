@@ -30,6 +30,9 @@ body: |
     actions.media_forget(#{ staged_keys: [args.key] });
     return #{ state: "dropped", id: id };
   }
+  // The upload's place in the image tool's queue (scripts/media-queue.py): one at a time, the
+  // oldest confirm first, so its sizes go ahead of uploads that arrived after it.
+  let ticket = `${now().format("%Y%m%d%H%M%S%.6f")}-${id}`;
   let replacing = f.state == "ready";
   let expected_size = if expect.len() > 1 { parse_int(expect[1]) } else { f.size_bytes };
   // A failed upload: the row says why; a replace keeps serving the file it had.
@@ -53,7 +56,7 @@ body: |
     actions.media_keep_original(#{ key: args.key });
   }
   // 4. What the bytes are.
-  let found = actions.media_identify(#{ key: args.key });
+  let found = actions.media_identify(#{ key: args.key, ticket: ticket });
   if found.kind == "unknown" || !media::is_accepted(found.kind, found.mime) {
     return give_up.call("This type of file isn't accepted", true);
   }
@@ -78,7 +81,7 @@ body: |
     if tries >= 3 { fail("Couldn't find a free address for this file"); }
   }
   // 6. Make and publish.
-  let made = actions.media_derive(#{ file_id: id, key: args.key, mime: found.mime, plan: plan });
+  let made = actions.media_derive(#{ file_id: id, key: args.key, mime: found.mime, plan: plan, ticket: ticket });
   let outputs = made.outputs;
   let orig = outputs.filter(|o| o.format == "original");
   if orig.len() == 0 { fail("The file couldn't be published"); }

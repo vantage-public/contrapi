@@ -21,7 +21,9 @@ ARG API=admin
 # ImageMagick and file(1), and Python's standard library for SVGs (scripts/media-svg.py; SVG
 # never reaches ImageMagick). The base image is Debian bookworm running as `vantage`: install as
 # root, then back to `vantage`. Our restrictive ImageMagick policy replaces the system one too, so
-# ImageMagick run any other way inside the image has the same limits as the tool's.
+# ImageMagick run any other way inside the image has the same limits as the tool's. The tool runs
+# one command at a time, oldest upload first (scripts/media-queue.py): a 48 MP photo takes most of
+# the 512 MB the hosted server gets.
 USER root
 RUN apt-get update \
  && apt-get install -y --no-install-recommends imagemagick file python3 \
@@ -30,6 +32,7 @@ COPY scripts/imagemagick/policy.xml /etc/ImageMagick-6/policy.xml
 USER vantage
 COPY --chmod=755 scripts/media-tool /app/project/scripts/media-tool
 COPY scripts/media-svg.py /app/project/scripts/media-svg.py
+COPY scripts/media-queue.py /app/project/scripts/media-queue.py
 COPY scripts/imagemagick/policy.xml /app/project/scripts/imagemagick/policy.xml
 # What the server reads. No page/ (the API exposes no page actions), no script/ or policy/
 # (none in the project); add a COPY line when one appears.

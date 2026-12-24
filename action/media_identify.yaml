@@ -9,8 +9,11 @@ label: Identify file
 allow: 'session.roles.contains("super_admin") || session.roles.contains("editor") || session.roles.contains("author") || session.roles.contains("translator")'
 params:
   key: { type: string }
+  ticket: { type: string }
 body: |
   let p = table("media_original").action("save_to_file", #{ key: args.key });
-  let r = table("media_probe").where("input", p).first();
+  let q = table("media_probe").where("input", p);
+  if args.ticket != () { q = q.where("ticket", args.ticket); }
+  let r = q.first();
   if r == () { return #{ kind: "unknown", mime: "application/octet-stream", width: (), height: (), frames: 0, valid: false }; }
   #{ kind: r.kind, mime: r.mime, width: r.width, height: r.height, frames: r.frames, valid: r.valid }
