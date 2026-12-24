@@ -1,8 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { findType } from "../src/contentTypes";
 import {
-  blocksText, displayValue, eventText, groupPreview, historyPath, historySubtitle, versionDate, type PreviewField,
+  blocksText, displayValue, eventText, groupPreview, historyPath, historySubtitle, missingRelationsText, versionDate, type PreviewField,
 } from "../src/history";
+import { deletedText } from "../src/components/DeleteDialog";
+
+describe("relations in history and delete (chunk 03)", () => {
+  it("shows a relation's target title, not its document id", () => {
+    expect(displayValue("relation", "doc0planpro0000000000000", "Pro")).toBe("Pro");
+    expect(displayValue("relation", "doc0planpro0000000000000", "(deleted)")).toBe("(deleted)");
+    expect(displayValue("relation", null, null)).toBe("");
+  });
+  it("counts relations that can't come back and relations a delete removed", () => {
+    expect(missingRelationsText(1)).toBe("1 related entry no longer exists");
+    expect(missingRelationsText(3)).toBe("3 related entries no longer exist");
+    expect(deletedText("Deleted document", 0)).toBe("Deleted document");
+    expect(deletedText("2 entries deleted", 3)).toBe("2 entries deleted. 3 relations from other entries removed");
+  });
+});
 
 const f = (path: string, label: string, value: unknown = "x", extra: Partial<PreviewField> = {}): PreviewField => ({
   path, label, kind: "string", value, changed: false, added: false, ...extra,

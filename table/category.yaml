@@ -95,7 +95,9 @@ hook:
     content::product_position(#{ category: table("category") }, "category", record, record)
   before_patch: |
     import "content" as content;
-    content::product_position(#{ category: table("category") }, "category", patch, stored)
+    // Clearing a deleted product (content::unlink_target) keeps the category's stamps.
+    let h = #{ category: table("category"), product: table("product") };
+    content::product_position(h, "category", content::keep_cleanup_stamps(h, content::fields("category"), patch, stored), stored)
   validate: |
     import "content" as content;
     let refusal = content::validate("category", #{ category: table("category"), locale: table("locale"), product: table("product") }, record, stored, op, session);

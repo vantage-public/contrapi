@@ -50,7 +50,8 @@ hook:
     import "content" as content;
     let refusal = content::component_moved("footer", patch, stored);
     if refusal != () { throw refusal; }
-    patch
+    // Clearing a deleted logo (content::unlink_target) keeps the footer's stamp.
+    content::keep_cleanup_stamps(#{ logo: table("logo") }, content::component_fields("footer"), patch, stored)
   validate: |
     import "content" as content;
     let h = #{};

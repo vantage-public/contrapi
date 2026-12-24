@@ -45,7 +45,8 @@ hook:
     import "content" as content;
     let refusal = content::component_moved("navbar", patch, stored);
     if refusal != () { throw refusal; }
-    patch
+    // Clearing a deleted logo (content::unlink_target) keeps the navbar's stamp.
+    content::keep_cleanup_stamps(#{ logo: table("logo") }, content::component_fields("navbar"), patch, stored)
   validate: |
     import "content" as content;
     let h = #{};

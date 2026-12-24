@@ -540,7 +540,8 @@ entities:
 # create_translation, save_filled_translation, mark_translated, translation_diff: translations
 # (chunk 07; the role, owner and locale checks are inside). add_locale and delete_locale are
 # desktop only and not listed. publish_entries, unpublish_entries and check_publish take
-# `locales` for several locales at once.
+# `locales` for several locales at once. count_draft_relations (chunk 03): how many related
+# entries of a draft have no published version, for the warning before Publish (read-only).
 # Chunk 09: every action checks the caller's roles and languages in its body (lib/content.rhai)
 # and the editorial rule holds every write; the content entities' `row_actions` (with the
 # action files' `when:`) only tell the web, per record, which of them this person may use
@@ -586,7 +587,7 @@ entities:
       default_sort: entry_title
 
 actions: [sign_in, sign_out, me, record_actions, delete_entries, check_delete, create_entry, clone_entry, generate_uid, check_uid, describe_fields,
-          publish_entries, unpublish_entries, discard_draft, check_publish,
+          publish_entries, unpublish_entries, discard_draft, check_publish, count_draft_relations,
           create_translation, save_filled_translation, mark_translated, translation_diff,
           move_stage, assign_entry, review_options, assignee_options,
           snapshot_version, restore_version, version_preview,

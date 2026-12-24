@@ -12,7 +12,7 @@ import { NoPermissions } from "../components/NoPermissions";
 import { listQuery } from "../filters";
 import { useLocales } from "../locales";
 import { translatePath } from "../translations";
-import { DeleteDialog, type DeleteRequest } from "../components/DeleteDialog";
+import { DeleteDialog, deletedText, type DeleteRequest } from "../components/DeleteDialog";
 import { showToast } from "../components/Toaster";
 import { LocalePicker, StatusBadge, Tip } from "../components/ui";
 import { LocaleSwitcher } from "../components/LocaleSwitcher";
@@ -28,7 +28,7 @@ import {
   ChangedElsewhereBanner, ClashNotice, EntryNavigator, EntryPanel, InformationPanel, ShortcutsSheet, UnsavedDialog,
   type ElsewhereState, type PublishState,
 } from "../components/edit/panels";
-import { DiscardDialog, EditTabs, UnpublishDialog } from "../components/edit/publish";
+import { DiscardDialog, DraftRelationsDialog, EditTabs, UnpublishDialog } from "../components/edit/publish";
 import type { FieldRule } from "../components/edit/fields";
 import { ReviewPanel, useReviewFilterInfo, useReviewOptions, useReviewTypes, useStages } from "../review";
 import { RelationField, StoringRelationField, useRelations } from "../components/edit/relations/RelationField";
@@ -422,11 +422,26 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
     onPublish: () => { void publish(); },
   } : undefined;
 
+  // Chunk 03: before publishing, how many related entries have no published version; above 0 the
+  // warning asks first (consistency.md "Publish"). A failed count doesn't stop the publish.
+  const [draftRelations, setDraftRelations] = useState<number | null>(null);
   async function publish() {
     if (!publishState || publishState.disabled || publishing || saving.current) return;
     setPublishing(true);
     try {
       if (dirty && !(await save())) return;
+      const c = await db.run.count_draft_relations.start({ type: t.key, document_ids: [documentId], ...localeArg }).done;
+      const n = c.ok ? Number((c.value as { count?: number } | undefined)?.count ?? 0) : 0;
+      if (n > 0) { setDraftRelations(n); return; }
+      await publishNow();
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  async function publishNow() {
+    setPublishing(true);
+    try {
       const o = await db.run.publish_entries.start({ type: t.key, document_ids: [documentId], ...localeArg }).done;
       if (!o.ok) {
         // A field's refusal goes under the field; a component's under its component field.
@@ -745,6 +760,15 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
       {dialog === "discard" && (
         <DiscardDialog pending={dialogPending} error={dialogError} onCancel={() => setDialog(null)} onConfirm={() => { void discard(); }} />
       )}
+      {draftRelations !== null && (
+        <DraftRelationsDialog
+          count={draftRelations}
+          pending={publishing}
+          error={null}
+          onCancel={() => setDraftRelations(null)}
+          onConfirm={() => { setDraftRelations(null); void publishNow(); }}
+        />
+      )}
       {addingToRelease && (
         <AddToReleaseDialog type={t.key} locale={t.localized ? locale : null} documentIds={[documentId]} onClose={() => setAddingToRelease(false)} />
       )}
@@ -754,11 +778,11 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
           locale={locale}
           request={deleting}
           onClose={() => setDeleting(null)}
-          onDeleted={() => {
+          onDeleted={(_n, unlinked) => {
             deletedByMe.current = true;
             setDeleting(null);
             allowNext();
-            showToast("Deleted document");
+            showToast(deletedText("Deleted document", unlinked));
             navigate(t.kind === "single" ? "/content-manager" : listPath(t, locale, list));
           }}
         />

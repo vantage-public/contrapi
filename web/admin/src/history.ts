@@ -33,7 +33,17 @@ export type VersionRow = {
   restored_from: string | null;
 };
 
-export type PreviewField = { path: string; label: string; kind: string; value: unknown; changed: boolean; added: boolean };
+/** A relation item (kind `relation`) carries its target type and the target's `title` (chunk 03):
+ *  "Untitled" when it has none, "(deleted)" when it no longer exists in the version's locale. */
+export type PreviewField = {
+  path: string; label: string; kind: string; value: unknown; changed: boolean; added: boolean;
+  target?: string | null; title?: string | null;
+};
+
+/** "1 related entry no longer exists", "3 related entries no longer exist": a version's relations that can't come back. */
+export function missingRelationsText(n: number): string {
+  return n === 1 ? "1 related entry no longer exists" : `${n} related entries no longer exist`;
+}
 export type UnknownField = { path: string; label: string; value: unknown };
 
 /** version_preview's answer. */
@@ -141,8 +151,10 @@ export function groupPreview(fields: readonly PreviewField[]): PreviewSection[] 
 }
 
 /** A stored value as the read-only form shows it. Rich text (Blocks JSON) reads as its text. */
-export function displayValue(kind: string, value: unknown): string {
+export function displayValue(kind: string, value: unknown, title?: string | null): string {
   if (value === null || value === undefined || value === "") return "";
+  // A relation shows its target's title, not the document id it stores (chunk 03).
+  if (kind === "relation" && title) return title;
   if (kind === "bool") return value === true ? "true" : "false";
   if (kind === "blocks") return blocksText(String(value));
   return typeof value === "string" ? value : JSON.stringify(value);

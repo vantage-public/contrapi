@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { editPath, findType, type ContentType } from "../contentTypes";
 import { entityOf, useDb, type ContentRow } from "../db";
-import { GONE, historyPath, historySubtitle, versionDate, type Preview, type VersionRow } from "../history";
+import { GONE, historyPath, historySubtitle, missingRelationsText, versionDate, type Preview, type VersionRow } from "../history";
 import { useLocales } from "../locales";
 import { useRecordActionsOf } from "../person";
 import { NoPermissions } from "../components/NoPermissions";
@@ -122,7 +122,9 @@ const HistoryView = observer(({ t, entry, documentId, locale }: { t: ContentType
     setPending(false);
     setConfirming(false);
     if (!o.ok) { showToast(refusalText(o.error.message), "error"); return; }
-    showToast("Version restored");
+    // Chunk 03: relations whose entries were deleted since couldn't come back; say how many.
+    const missing = Number((o.value as { missing_relations?: number } | undefined)?.missing_relations ?? 0);
+    showToast(missing > 0 ? `Version restored. ${missingRelationsText(missing)} and couldn't be restored` : "Version restored");
     navigate(editPath(t, documentId, locale));
   }
 
@@ -187,6 +189,7 @@ const HistoryView = observer(({ t, entry, documentId, locale }: { t: ContentType
       {confirming && (
         <RestoreDialog
           published={status === "published" || status === "modified"}
+          missing={preview?.value && preview.value.missing_relations > 0 ? `${missingRelationsText(preview.value.missing_relations)} and won't be restored.` : null}
           pending={pending}
           onCancel={() => setConfirming(false)}
           onConfirm={() => { void restore(); }}

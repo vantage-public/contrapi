@@ -9,9 +9,9 @@
 - [x] article <-> category through the link table, both lists ordered
 - [x] Links inside components and blocks (7 link components)
 - [ ] Related entries: status badges, open in a dialog, relation columns in lists
-- [ ] Publish warning for unpublished related entries
-- [ ] Delete cleans relations on both sides
-- [ ] History versions hold links; restore skips and counts missing ones
+- [x] Publish warning for unpublished related entries
+- [x] Delete cleans relations on both sides
+- [x] History versions hold links; restore skips and counts missing ones
 - [ ] Desktop: relation tabs and the article categories page
 - [ ] Seed: every relation imported
 - [ ] REST API: relations in populate

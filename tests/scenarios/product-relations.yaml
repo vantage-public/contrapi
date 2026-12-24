@@ -191,6 +191,99 @@ scenarios:
           - result.dropped_links == 1
           - table("plan").get(5).product_document_id == ()
 
+  # ---------------------------------------------------------------- consistency (consistency.md)
+  plan-product-draft-warning:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Before publishing, Pro's product Booster is published (nothing to warn about); Starter moved to Lander, never published, counts one
+        do: |
+          let before = actions.count_draft_relations(#{ type: "plan", document_ids: ["doc0planpro0000000000000"], locale: "en" });
+          table("plan").patch(1, #{ product_document_id: "doc0prodlander0000000000" });
+          let after = actions.count_draft_relations(#{ type: "plan", document_ids: ["doc0planstarter000000000"], locale: "en" });
+          let bulk = actions.count_draft_relations(#{ type: "plan", document_ids: ["doc0planstarter000000000", "doc0planpro0000000000000"], locale: "en" });
+          #{ before: before.count, after: after.count, bulk: bulk.count }
+        assert:
+          - result.before == 0
+          - result.after == 1
+          # bulk publish shows the total over the entries
+          - result.bulk == 1
+
+  delete-product-cleans-relations:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor deletes Booster in English; every plan and category pointing at it loses its product, the published Starter too; the French Rockets keeps the French Booster
+        do:
+          action: delete_entries
+          args: { type: product, document_ids: [doc0prodbooster000000000], locale: en }
+        assert:
+          # Starter draft and published, Pro, the English Rockets
+          - result.unlinked == 4
+          - starter_draft.product_document_id == ()
+          - starter_draft.product_position == ()
+          - starter_pub.product_document_id == ()
+          - table("plan").get(3).product_document_id == ()
+          - table("category").get(1).product_document_id == ()
+          - table("category").get(2).product_document_id == "doc0prodbooster000000000"
+          # a cleanup, not an edit: the stamps stay, so the status doesn't change
+          - starter_pub.updated_at == date("2026-01-02T09:00:00Z")
+          - starter_draft.updated_at == date("2026-01-02T09:00:00Z")
+          - table("category").get(1).updated_at == date("2026-01-02T09:00:00Z")
+          - table("product").where("document_id", "doc0prodbooster000000000").count() == 1
+        what_if: [author-deletes-own-product, cleanup-only-for-gone-targets]
+
+  author-deletes-own-product:
+    steps:
+      - step: Ann deletes her Booster in every locale; Ed's plans and categories that pointed at it are cleared too
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+        do:
+          action: delete_entries
+          args: { type: product, document_ids: [doc0prodbooster000000000], all_locales: true }
+        assert:
+          - result.unlinked == 5
+          - starter_draft.product_document_id == ()
+          - starter_pub.product_document_id == ()
+          - table("plan").get(3).product_document_id == ()
+          - table("category").get(2).product_document_id == ()
+
+  cleanup-only-for-gone-targets:
+    steps:
+      - step: The published Starter still can't be unlinked from a product that exists
+        as: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+        do: |
+          table("plan").patch(2, #{ product_document_id: () })
+        fails: "The published version can't be edited"
+
+  plan-product-restore-deleted:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: A version of Starter pointing at Lander is kept
+        do: |
+          table("plan").patch(1, #{ product_document_id: "doc0prodlander0000000000" });
+          actions.snapshot_version(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        vars:
+          lander_version: { record: history_version, from: result.version_id }
+        assert:
+          - lander_version.entry_type == "plan"
+      - step: Starter goes back to Booster, then Lander is deleted; the version's preview names Lander "(deleted)" and counts it
+        clock: +1m
+        do: |
+          table("plan").patch(1, #{ product_document_id: "doc0prodbooster000000000" });
+          actions.delete_entries(#{ type: "product", document_ids: ["doc0prodlander0000000000"], locale: "en" });
+          actions.version_preview(#{ version_id: lander_version.id })
+        assert:
+          - result.missing_relations == 1
+          - result.fields.filter(|f| f.path == "product_document_id")[0].title == "(deleted)"
+      - step: Restoring it leaves the product empty and says one relation couldn't come back
+        clock: +1m
+        do: |
+          actions.restore_version(#{ version_id: lander_version.id })
+        assert:
+          - result.missing_relations == 1
+          - starter_draft.product_document_id == ()
+
   # ---------------------------------------------------------------- category.product, product.categories
   category-product-reads:
     session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }

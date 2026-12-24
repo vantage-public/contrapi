@@ -142,7 +142,9 @@ hook:
     content::product_position(#{ plan: table("plan") }, "plan", record, record)
   before_patch: |
     import "content" as content;
-    content::product_position(#{ plan: table("plan") }, "plan", patch, stored)
+    // Clearing a deleted product (content::unlink_target) keeps the plan's stamps.
+    let h = #{ plan: table("plan"), product: table("product") };
+    content::product_position(h, "plan", content::keep_cleanup_stamps(h, content::fields("plan"), patch, stored), stored)
   validate: |
     import "content" as content;
     let refusal = content::validate("plan", #{ plan: table("plan"), locale: table("locale"), product: table("product") }, record, stored, op, session);

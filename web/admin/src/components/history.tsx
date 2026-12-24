@@ -2,7 +2,7 @@ import { ArrowLeft, Info, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 import { relativeDate } from "../format";
 import {
-  displayValue, eventText, groupPreview, versionDate, type Preview, type PreviewField, type VersionRow,
+  displayValue, eventText, groupPreview, missingRelationsText, versionDate, type Preview, type PreviewField, type VersionRow,
 } from "../history";
 import { ConfirmShell } from "./edit/publish";
 import { StatusBadge, Tip } from "./ui";
@@ -118,7 +118,7 @@ function Tag({ children }: { children: ReactNode }) {
 }
 
 function ReadOnlyField({ f, label }: { f: PreviewField; label: string }) {
-  const text = displayValue(f.kind, f.value);
+  const text = displayValue(f.kind, f.value, f.title);
   const multi = f.kind === "text" || f.kind === "blocks" || f.kind === "json";
   return (
     <div className="flex flex-col gap-1">
@@ -169,7 +169,7 @@ export function PreviewPane({ preview, loading, error, onRetry, notice }: {
             {s.items.map((it) => it.label && it.fields.length === 1 ? (
               // A list item with one field (a perk's text): one line, "1 · Basic analytics".
               <div key={it.key} className="flex items-center gap-2 rounded border border-neutral-200 bg-neutral-100 px-3 py-1.5 text-neutral-800">
-                <span className="min-w-0 flex-1 truncate">{it.label} · {displayValue(it.fields[0]!.kind, it.fields[0]!.value)}</span>
+                <span className="min-w-0 flex-1 truncate">{it.label} · {displayValue(it.fields[0]!.kind, it.fields[0]!.value, it.fields[0]!.title)}</span>
                 {it.fields[0]!.changed && <Tag>Changed</Tag>}
                 {it.fields[0]!.added && <Tag>New field</Tag>}
               </div>
@@ -197,7 +197,10 @@ export function PreviewPane({ preview, loading, error, onRetry, notice }: {
       )}
       {(preview.missing_relations > 0 || preview.missing_assets > 0) && (
         <p className="text-sm text-neutral-600">
-          {[preview.missing_relations > 0 && `${preview.missing_relations} missing relations`, preview.missing_assets > 0 && `${preview.missing_assets} missing assets`].filter(Boolean).join(" and ")} will be left out.
+          {[
+            preview.missing_relations > 0 && `${missingRelationsText(preview.missing_relations)} and won't be restored.`,
+            preview.missing_assets > 0 && `${preview.missing_assets} missing assets will be left out.`,
+          ].filter(Boolean).join(" ")}
         </p>
       )}
     </div>

@@ -19,6 +19,7 @@ params:
   version_id: { type: string, label: Version }
 returns:
   components: { type: int }
+  missing_relations: { type: int }
   version_id: { type: string }
 body: |
   import "content" as content;
@@ -53,7 +54,9 @@ body: |
   }
   let now = now();
   let user_id = if desktop { () } else { session.user_id };
-  let n = content::restore_snapshot(h, t, draft, parse_json(v.data), user_id, now);
+  // Chunk 03: links to entries deleted since (in this locale) are left out and to-one relations
+  // to them come back empty; `missing_relations` counts them (consistency.md, "Content history").
+  let r = content::restore_snapshot(h, t, draft, parse_json(v.data), user_id, now);
   let w = content::write_snapshot(h, t, content::version_row(h, t, v.document_id, v.locale), "restored",
     #{ author: content::version_author(session, desktop), days: app.history_retention_days, now: now, restored_from: v.id });
-  #{ components: n, version_id: w.id }
+  #{ components: r.rows, missing_relations: r.missing_relations, version_id: w.id }

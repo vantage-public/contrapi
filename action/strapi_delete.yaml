@@ -31,12 +31,13 @@ body: |
   let doomed = q.list();
   if doomed.len() == 0 { return respond(404, strapi::body_of(strapi::not_found())); }
   let h = #{};
-  for k in content::component_types() { h[k] = table(k); }
-  h[t] = table(t);
+  for k in content::walk_tables() { h[k] = table(k); }
   for k in ["translation", "entry_review", "history_version", "release_action", "release"] { h[k] = table(k); }
-  // The rows, their trees and their records go together or not at all.
+  // The rows, their trees and their records go together or not at all; so do the links and
+  // to-one relations of other entries that pointed at them (chunk 03, consistency.md "Delete").
   atomic {
     content::delete_rows(h, t, doomed, now(), app.history_retention_days);
+    content::unlink_rows(h, t, doomed);
   };
   log(`deleted ${doomed.len()} rows of ${t} (${locale ?? "every locale"}) with API token "${g.caller.name}"`);
   return respond(204);

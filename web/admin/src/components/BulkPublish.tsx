@@ -81,10 +81,32 @@ export const BulkPublishDialog = observer(({
     onPublished(chosen);
   }
 
+  // Chunk 03: the ticked drafts' related entries without a published version, in total
+  // (count_draft_relations; consistency.md "Publish"), said in the confirmation.
+  const [draftRelations, setDraftRelations] = useState<number | null>(null);
+  const chosenKey = chosen.join(",");
+  useEffect(() => {
+    if (!confirming || chosen.length === 0) return;
+    let live = true;
+    setDraftRelations(null);
+    void db.run.count_draft_relations.start({ type: t.key, document_ids: chosen, ...localeArg }).done.then((o) => {
+      if (live) setDraftRelations(o.ok ? Number((o.value as { count?: number } | undefined)?.count ?? 0) : 0);
+    });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [confirming, chosenKey]);
+
   if (confirming) {
+    const n = draftRelations ?? 0;
     return (
-      <ConfirmShell pending={pending} error={null} pendingLabel="Publishing…" confirmLabel="Publish" onCancel={() => setConfirming(false)} onConfirm={() => { void publish(); }}>
+      <ConfirmShell pending={pending || draftRelations === null} error={null} pendingLabel={pending ? "Publishing…" : "Checking…"} confirmLabel="Publish" onCancel={() => setConfirming(false)} onConfirm={() => { void publish(); }}>
         <Dialog.Description>Are you sure you want to publish {chosen.length === 1 ? "this entry" : `these ${chosen.length} entries`}?</Dialog.Description>
+        {n > 0 && (
+          <p role="status" className="self-stretch rounded border border-amber-300 bg-amber-50 px-3 py-2 text-left text-sm text-neutral-800">
+            {chosen.length === 1 ? "This entry is" : "These entries are"} related to {n === 1 ? "1 draft entry" : `${n} draft entries`}.{" "}
+            {n === 1 ? "It will appear on the live site once that entry is published." : "They will appear on the live site once those entries are published."}
+          </p>
+        )}
       </ConfirmShell>
     );
   }

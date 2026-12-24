@@ -791,8 +791,11 @@ fn validate(type_key, h, record, stored, op, session) {
             // The published row is written only while publish_entries holds it open (the
             // `publishing` flag, which only that action may set: the tables' own rule).
             // The desktop admin may hotfix it (06 Q4).
+            // Chunk 03: clearing a pointer at a deleted target (unlink_target) is an integrity
+            // cleanup, let through like a component whose entry is gone; nothing else is.
             if stored.published_at != () && !desktop
-                && record.publishing != true && stored.publishing != true {
+                && record.publishing != true && stored.publishing != true
+                && !gone_target_cleanup(h, fields(type_key), record, stored) {
                 return "The published version can't be edited; edit the draft and publish it";
             }
         }
@@ -828,6 +831,46 @@ fn relation_problem(h, list, record, stored) {
         }
     }
     ()
+}
+
+// Chunk 03 (consistency.md, "Delete"): is the change from `stored` to `record` only the clearing
+// of to-one relation fields (of `list`) whose target has no row any more in the row's locale (any
+// row, for a target without locales)? That is unlink_target's cleanup after a delete: the
+// published-row lock lets it through and it keeps the row's stamps. `h` holds the targets' tables.
+fn gone_target_cleanup(h, list, record, stored) {
+    if stored == () { return false; }
+    let cleared = 0;
+    for f in list {
+        if record[f.name] == stored[f.name] { continue; }
+        if f.kind != "relation" || f.single != true || record[f.name] != () || !(f.target in h) { return false; }
+        if target_row_exists(h, f.target, stored[f.name], stored.locale) { return false; }
+        cleared += 1;
+    }
+    cleared > 0
+}
+
+// Does document `doc` of type `t` have a row in `locale` (any row when `t` has no locales)?
+fn target_row_exists(h, t, doc, locale) {
+    if doc == () { return false; }
+    let rows = h[t].where("document_id", doc.to_string());
+    if is_localized(t) && locale != () { rows = rows.where("locale", locale); }
+    rows.count() > 0
+}
+
+// `before_patch` of the tables with to-one relations (plan, category, navbar, footer): a cleanup
+// (gone_target_cleanup) keeps the row's stamps (updated_at, updated_by_id, a type without draft &
+// publish's published_at), so it doesn't read as an edit: both versions lose the same pointer
+// and the status stays as it was (Strapi's cascade doesn't touch the source either).
+fn keep_cleanup_stamps(h, list, patch, stored) {
+    if stored == () { return patch; }
+    let rec = stored;
+    for k in patch.keys() { rec[k] = patch[k]; }
+    if gone_target_cleanup(h, list, rec, stored) {
+        for k in ["updated_at", "updated_by_id", "published_at"] {
+            if k in patch { patch.remove(k); }
+        }
+    }
+    patch
 }
 
 // Chunk 03: the columns that hold a row's place in the list on the other side of its to-one
@@ -1246,6 +1289,114 @@ fn link_target_exists(h, k, row) {
 fn link_delete_refusal(k, h, id, row, session) {
     if row != () && !link_target_exists(h, k, row) { return (); }
     component_delete_refusal(k, h, id, row, session)
+}
+
+// Every place that stores a pointer at a document of type `t`: #{ table, column, link } for the
+// link tables whose target is `t` (link: true) and the to-one relation columns of content types
+// and components (plan.product_document_id, navbar.logo_document_id; link: false).
+fn pointers_to(t) {
+    let out = [];
+    for k in link_types() {
+        let lt = link_target(k);
+        if lt.type == t { out.push(#{ table: k, column: lt.column, link: true }); }
+    }
+    for s in types() {
+        for f in fields(s) {
+            if f.kind == "relation" && f.single == true && f.target == t { out.push(#{ table: s, column: f.name, link: false }); }
+        }
+    }
+    for k in component_types() {
+        if is_link(k) { continue; }
+        for f in component_fields(k) {
+            if f.kind == "relation" && f.single == true && f.target == t { out.push(#{ table: k, column: f.name, link: false }); }
+        }
+    }
+    out
+}
+
+// Consistency.md Addition 2: after the rows of document `document_id` of type `t` in `locale` are
+// deleted (in the same atomic run), the pointers at it go: link rows with that target are deleted
+// and to-one columns pointing at it are cleared (with their position column), on every version.
+// Only that locale's (a link and a to-one have their source's locale, the same as the target's);
+// any locale when `t` has no locales, or `locale` is () (all locales deleted). Nothing happens
+// while the document still has a row there. The link `before_delete` and the published-row locks
+// let exactly these through (link_delete_refusal, gone_target_cleanup). `h` holds walk_tables().
+// Returns how many rows it changed.
+fn unlink_target(h, t, document_id, locale) {
+    if document_id == () { return 0; }
+    let doc = document_id.to_string();
+    let where_locale = is_localized(t) && locale != ();
+    let left = h[t].where("document_id", doc);
+    if where_locale { left = left.where("locale", locale); }
+    if left.count() > 0 { return 0; }
+    let n = 0;
+    for p in pointers_to(t) {
+        let q = h[p.table].where(p.column, doc);
+        if where_locale { q = q.where("locale", locale); }
+        for r in q.list() {
+            if p.link {
+                if h[p.table].get(r.id) != () { h[p.table].delete(r.id); n += 1; }
+            } else {
+                let patch = #{};
+                patch[p.column] = ();
+                if is_type(p.table) { for c in position_columns(p.table) { patch[c] = (); } }
+                h[p.table].patch(r.id, patch);
+                n += 1;
+            }
+        }
+    }
+    n
+}
+
+// unlink_target for each document × locale of `rows` (entry rows of type `t` just deleted, as
+// read before): the total.
+fn unlink_rows(h, t, rows) {
+    let done = #{};
+    let n = 0;
+    for r in rows {
+        let key = r.document_id + "|" + (if r.locale == () { "" } else { r.locale });
+        if key in done { continue; }
+        done[key] = true;
+        n += unlink_target(h, t, r.document_id, r.locale);
+    }
+    n
+}
+
+// Consistency.md Addition 1, the publish warning: how many of the relation targets of `draft` (an
+// entry row of type `t`) are of draft & publish types and have no published row in the target's
+// locale (plan.product; the links of its tree to plans, articles, products, testimonials; a
+// component's to-one). Each target document counts once per entry. `h` holds walk_tables().
+fn draft_relation_count(h, t, draft) {
+    let targets = [];
+    for f in fields(t) {
+        if f.kind == "relation" && f.single == true && has_draft_and_publish(f.target) && draft[f.name] != () {
+            targets.push(#{ type: f.target, doc: draft[f.name].to_string() });
+        }
+    }
+    for c in component_tree(h, t, draft.id) {
+        if is_link(c.table) {
+            let lt = link_target(c.table);
+            if has_draft_and_publish(lt.type) && c.row[lt.column] != () {
+                targets.push(#{ type: lt.type, doc: c.row[lt.column].to_string() });
+            }
+        } else {
+            for f in component_fields(c.table) {
+                if f.kind == "relation" && f.single == true && has_draft_and_publish(f.target) && c.row[f.name] != () {
+                    targets.push(#{ type: f.target, doc: c.row[f.name].to_string() });
+                }
+            }
+        }
+    }
+    let seen = #{};
+    let n = 0;
+    for x in targets {
+        let key = x.type + "|" + x.doc;
+        if key in seen { continue; }
+        seen[key] = true;
+        let loc = if is_localized(x.type) { draft.locale } else { () };
+        if published_row(h[x.type], x.type, x.doc, loc) == () { n += 1; }
+    }
+    n
 }
 
 // Every table a walk from a component row to its entry may read.
@@ -1861,7 +2012,10 @@ fn component_validate(k, h, record, stored, op, session) {
     }
     let entry = entry_of(h, k, record);
     if entry == () { return "The entry this belongs to no longer exists"; }
-    let refusal = entry_refusal(entry, session);
+    // Chunk 03: clearing a to-one (navbar.logo) whose target was deleted passes the lock
+    // (unlink_target's cleanup, as validate lets it through on a content row).
+    let cleanup = op != "insert" && !is_link(k) && gone_target_cleanup(h, component_fields(k), record, stored);
+    let refusal = if cleanup { () } else { entry_refusal(entry, session) };
     if refusal != () { return refusal; }
     let draft = has_draft_and_publish(entry.type) && entry.row.published_at == ();
     let c = component_check(k, record, draft);
@@ -2671,7 +2825,7 @@ fn snapshot_items(t, data) {
     let names = field_names(t);
     for f in fields(t) {
         out.push(#{ path: f.name, label: f.label, kind: f.kind, values: f.values,
-                    value: fm[f.name], added: !(f.name in fm) });
+                    value: fm[f.name], added: !(f.name in fm), target: f.target });
     }
     for k in fm.keys() {
         if !names.contains(k) { unknown.push(#{ path: k, label: k, value: fm[k] }); }
@@ -2719,7 +2873,7 @@ fn snapshot_walk(idx, tree, kids, kind, component, index, path, label) {
             let cols = idx.columns[cp.table];
             for f in component_fields(cp.table) {
                 own.push(#{ path: p + "." + f.name, label: l + " › " + f.label, kind: f.kind,
-                            values: f.values, value: fm[f.name], added: !(f.name in fm) });
+                            values: f.values, value: fm[f.name], added: !(f.name in fm), target: f.target });
             }
             for k in fm.keys() {
                 if !cols.contains(k) { unknown.push(#{ path: p + "." + k, label: l + " › " + k, value: fm[k] }); }
@@ -2737,15 +2891,22 @@ fn snapshot_walk(idx, tree, kids, kind, component, index, path, label) {
 // field it lacks, added since, becomes empty; snapshot keys that are no field any more are
 // skipped), stamped now by `user_id`; the draft's tree replaced by new rows from the snapshot's
 // tree, parents first (an item whose table is no component any more, or whose place is gone,
-// is skipped with its subtree). The published row is never touched. Returns how many component
-// rows it inserted. Links (chunk 03) and media (chunk 08) come later.
+// is skipped with its subtree). The published row is never touched. Chunk 03: a link whose target
+// has no row in the draft's locale any more is skipped, a to-one pointing at one is restored
+// empty; both are counted. Returns #{ rows (component rows inserted), missing_relations }.
 fn restore_snapshot(h, t, draft, data, user_id, now) {
     let fm = if data.fields == () { #{} } else { data.fields };
     let rec = #{};
+    let missing = 0;
     for f in fields(t) { rec[f.name] = fm[f.name]; }
     // Chunk 08: a file deleted since the version is left out (the field becomes empty).
     for f in fields(t) {
         if f.kind == "media" && rec[f.name] != () && "file" in h && h.file.get(rec[f.name]) == () { rec[f.name] = (); }
+        if f.kind == "relation" && f.single == true && rec[f.name] != () && f.target in h
+            && !target_row_exists(h, f.target, rec[f.name], draft.locale) {
+            rec[f.name] = ();
+            missing += 1;
+        }
     }
     rec.updated_at = now;
     if user_id != () { rec.updated_by_id = user_id; }
@@ -2774,18 +2935,16 @@ fn restore_snapshot(h, t, draft, data, user_id, now) {
         }
         if gone { continue; }
         // Chunk 03: a link whose target has no row in the draft's locale any more is left out
-        // (the link hook would refuse it; counting them is a later task, consistency.md).
+        // and counted (the link hook would refuse it; consistency.md, "Content history").
         if is_link(it.table) {
             let probe = r;
             probe.locale = draft.locale;
-            if !link_target_exists(h, it.table, probe) { continue; }
+            if !link_target_exists(h, it.table, probe) { missing += 1; continue; }
         } else {
-            // A component's to-one (navbar.logo) whose target is gone is restored empty.
+            // A component's to-one (navbar.logo) whose target is gone is restored empty, counted.
             for f in component_fields(it.table) {
                 if f.kind != "relation" || r[f.name] == () { continue; }
-                let rows = h[f.target].where("document_id", r[f.name].to_string());
-                if is_localized(f.target) { rows = rows.where("locale", draft.locale); }
-                if rows.count() == 0 { r[f.name] = (); }
+                if !target_row_exists(h, f.target, r[f.name], draft.locale) { r[f.name] = (); missing += 1; }
             }
         }
         r.position = it.position;
@@ -2793,12 +2952,48 @@ fn restore_snapshot(h, t, draft, data, user_id, now) {
         ids[i.to_string()] = h[it.table].insert(r);
         n += 1;
     }
-    n
+    #{ rows: n, missing_relations: missing }
+}
+
+// Chunk 03 (consistency.md, "Content history"): the relation items of a version preview (kind
+// `relation`, with their `target` type) get `title`, the target's title in `locale` ("Untitled"
+// when it has none, "(deleted)" when the document has no row there any more). One read per target
+// type. `h` holds the target tables. Returns #{ items, missing } (missing: how many are gone).
+fn link_titles(h, items, locale) {
+    let wanted = #{};
+    for it in items {
+        if it.kind != "relation" || it.value == () || it.target == () || !(it.target in h) { continue; }
+        if wanted[it.target] == () { wanted[it.target] = []; }
+        let d = it.value.to_string();
+        if !wanted[it.target].contains(d) { wanted[it.target].push(d); }
+    }
+    let titles = #{};
+    for tt in wanted.keys() {
+        let q = h[tt].where("document_id", "in", wanted[tt]);
+        if is_localized(tt) { q = if locale == () { q.where("locale", "is", null()) } else { q.where("locale", locale) }; }
+        for r in q.list() {
+            let key = tt + "|" + r.document_id;
+            // The draft names it (the only row on types without draft & publish).
+            if !(key in titles) || r.published_at == () { titles[key] = entry_label(tt, r); }
+        }
+    }
+    let missing = 0;
+    let out = [];
+    for it in items {
+        if it.kind == "relation" && it.value != () && it.target != () && it.target in h {
+            let key = it.target + "|" + it.value.to_string();
+            if key in titles { it.title = titles[key]; } else { it.title = "(deleted)"; missing += 1; }
+        }
+        out.push(it);
+    }
+    #{ items: out, missing: missing }
 }
 
 // What the History page shows for version `v`: the version_preview answer. `prev`: the version
 // before it (or ()); `current`: it is the newest and the draft still matches it.
-fn version_preview(t, v, prev, current) {
+// Chunk 03: `h` holds the relation targets' tables; relation items carry the target's `title`
+// (link_titles) and `missing_relations` counts the targets gone from the version's locale.
+fn version_preview(h, t, v, prev, current) {
     let data = parse_json(v.data);
     let snap = snapshot_items(t, data);
     let before = #{};
@@ -2809,13 +3004,14 @@ fn version_preview(t, v, prev, current) {
     for it in snap.items {
         let changed = !it.added && (!(it.path in before) || !same_value(before[it.path], it.value));
         list.push(#{ path: it.path, label: it.label, kind: it.kind, value: it.value,
-                     changed: prev != () && changed, added: it.added });
+                     changed: prev != () && changed, added: it.added, target: it.target });
     }
+    let titled = link_titles(h, list, v.locale);
     let title = data.fields[title_field(t)];
     #{
         entry: #{ type: t, document_id: v.document_id, locale: v.locale,
                   title: if title == () || title.to_string() == "" { "Untitled" } else { title.to_string() } },
-        fields: list, unknown: snap.unknown,
-        missing_relations: 0, missing_assets: 0, current: current
+        fields: titled.items, unknown: snap.unknown,
+        missing_relations: titled.missing, missing_assets: 0, current: current
     }
 }

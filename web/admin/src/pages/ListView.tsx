@@ -13,7 +13,7 @@ import { formatValue, fullDate, relativeDate } from "../format";
 import { ColumnsMenu, LocaleChips, LocalePicker, PAGE_SIZES, PageSizeSelect, Pager, StatusBadge, Tip } from "../components/ui";
 import { FiltersPopover } from "../components/FiltersPopover";
 import { RowMenu } from "../components/RowMenu";
-import { DeleteDialog, type DeleteRequest } from "../components/DeleteDialog";
+import { DeleteDialog, deletedText, type DeleteRequest } from "../components/DeleteDialog";
 import { BulkPublishDialog, BulkUnpublishDialog } from "../components/BulkPublish";
 import { showToast } from "../components/Toaster";
 import { StageLabel, useReviewFilterInfo } from "../review";
@@ -469,10 +469,10 @@ const ListScreen = observer(({ t }: { t: ContentType }) => {
           locale={locale}
           request={deleting}
           onClose={() => setDeleting(null)}
-          onDeleted={(n) => {
+          onDeleted={(n, unlinked) => {
             setDeleting(null);
             setSelected((s) => s.filter((d) => !deleting.documentIds.includes(d)));
-            showToast(`${n} ${n === 1 ? "entry" : "entries"} deleted`);
+            showToast(deletedText(`${n} ${n === 1 ? "entry" : "entries"} deleted`, unlinked));
           }}
         />
       )}

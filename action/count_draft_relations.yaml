@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The publish warning (chunk 03, consistency.md Addition 1): over each draft's relation targets of
+# draft & publish types (plan.product; the links in its tree to plans, articles, products,
+# testimonials), how many have no published row in that locale. The web asks before
+# publish_entries when it is above 0: "This entry is related to N draft entries…". Each target
+# counts once per entry; bulk publish sends several entries and shows the total. Writes nothing;
+# anyone who may read the list may call it (like check_publish).
+# Spec: agents/chunks/03-relations/notes/consistency.md ("Publish")
+kind: script
+label: Count draft relations
+icon: Link
+params:
+  type: { type: string, label: Content type }
+  document_ids: { type: array, label: Entries }
+  locale: { type: string, required: false, label: Locale }
+  locales: { type: array, required: false, label: Locales }
+returns:
+  count: { type: int }
+body: |
+  import "content" as content;
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  if !content::has_draft_and_publish(t) { fail(content::type_name(t) + " has no draft & publish"); }
+  let ids = args.document_ids;
+  if ids == () || ids.len() == 0 { fail("Pick the entries to check"); }
+  if ids.len() > 100 { fail("Check at most 100 entries at once"); }
+  let h = #{};
+  for k in content::walk_tables() { h[k] = table(k); }
+  let sel = content::locale_pairs(h, t, ids, args.locale, args.locales, "check");
+  if sel.error != () { fail(sel.error); }
+  if sel.pairs.len() > 100 { fail("Check at most 100 entries at once"); }
+  let count = 0;
+  for pair in sel.pairs {
+    let draft = content::draft_row(h[t], t, pair.document_id, pair.locale);
+    if draft != () { count += content::draft_relation_count(h, t, draft); }
+  }
+  #{ count: count }

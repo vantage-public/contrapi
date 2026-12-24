@@ -310,6 +310,88 @@ scenarios:
           - launch_links.count() == 0
           - rockets_en_list.count() == 1
 
+  # ---------------------------------------------------------------- deleting a category (consistency.md, "Delete")
+  delete-category-cleans-links:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor gives Ed's Launch the category Tools too
+        do: |
+          table("article").where("id", 5).ref("categories").insert(#{ category_document_id: "doc0cattools000000000000" })
+        assert:
+          - tools_en_list.count() == 2
+      - step: Deleting Tools in English removes it from Orbit and Launch; the French Tools stays
+        do:
+          action: delete_entries
+          args: { type: category, document_ids: [doc0cattools000000000000], locale: en }
+        assert:
+          - result.unlinked == 2
+          - tools_en_list.count() == 0
+          - orbit_links.count() == 1
+          - launch_links.count() == 1
+          - table("category").where("document_id", "doc0cattools000000000000").count() == 1
+        # the branch starts where this step starts: Launch already lists Tools
+        what_if: [author-deletes-own-category]
+
+  author-deletes-own-category:
+    steps:
+      - step: Ann deletes her Tools in English; the link under Ed's Launch goes too (only links to what she deleted)
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+        do:
+          action: delete_entries
+          args: { type: category, document_ids: [doc0cattools000000000000], locale: en }
+        assert:
+          - result.unlinked == 2
+          - launch_links.count() == 1
+          - launch_links.list()[0].category_document_id == "doc0catrockets0000000000"
+          - orbit_links.count() == 1
+
+  delete-category-locale-cleans-its-links:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The French Orbit gets the French Tools
+        do: |
+          table("article").where("id", 3).ref("categories").insert(#{ category_document_id: "doc0cattools000000000000" })
+        assert:
+          - table("article_category").where("article_id", 3).count() == 1
+      - step: Deleting only the French Tools removes the French link; Orbit's English link to Tools stays
+        do:
+          action: delete_entries
+          args: { type: category, document_ids: [doc0cattools000000000000], locale: fr }
+        assert:
+          - result.unlinked == 1
+          - table("article_category").where("article_id", 3).count() == 0
+          - tools_en_list.count() == 1
+          - table("article_category").get("lnk_t_02").category_document_id == "doc0cattools000000000000"
+
+  restore-skips-deleted-category:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: A version of Orbit lists Rockets and Tools
+        do: |
+          actions.snapshot_version(#{ type: "article", document_id: "doc0aaaaaaaaaaaaaaaaaaaaa", locale: "en" })
+        vars:
+          orbit_version: { record: history_version, from: result.version_id }
+        assert:
+          - orbit_version.tree_rows == 2
+      - step: Tools is deleted in every locale; Orbit's draft keeps Rockets only
+        clock: +1m
+        do:
+          action: delete_entries
+          args: { type: category, document_ids: [doc0cattools000000000000], all_locales: true }
+        assert:
+          - orbit_links.count() == 1
+      - step: Restoring the version brings Rockets back and counts Tools as a relation that couldn't come back
+        clock: +1m
+        do: |
+          actions.restore_version(#{ version_id: orbit_version.id })
+        assert:
+          - result.missing_relations == 1
+          - orbit_links.count() == 1
+          - orbit_links.list()[0].category_document_id == "doc0catrockets0000000000"
+
   # ---------------------------------------------------------------- duplicate
   clone-relations:
     session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }

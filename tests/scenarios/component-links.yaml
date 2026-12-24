@@ -140,6 +140,76 @@ scenarios:
           table("pricing_plan").patch("pp_r_01", #{ plan_document_id: "doc0planpro0000000000000" })
         fails: "A connection's entries can't change"
 
+  # ---------------------------------------------------------------- consistency (consistency.md)
+  component-links-draft-warning:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The page lists only Starter, which is published; Pro (never published) added to its pricing block counts as one draft relation
+        do: |
+          let before = actions.count_draft_relations(#{ type: "page", document_ids: ["doc0pagepricing000000000"], locale: "en" });
+          table("pricing_plan").insert(#{ pricing_block_id: "prc_r_01", plan_document_id: "doc0planpro0000000000000" });
+          let after = actions.count_draft_relations(#{ type: "page", document_ids: ["doc0pagepricing000000000"], locale: "en" });
+          #{ before: before.count, after: after.count }
+        assert:
+          - result.before == 0
+          - result.after == 1
+
+  component-links-delete-target:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor deletes Starter in English; the page's draft and published pricing blocks lose it
+        do:
+          action: delete_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: en }
+        assert:
+          - result.unlinked == 2
+          - draft_page_plans.count() == 0
+          - pub_page_plans.count() == 0
+      - step: Publishing the global, then deleting the logo Acme, clears the logo of both navbars and keeps their stamps
+        clock: +1m
+        do: |
+          actions.publish_entries(#{ type: "global", document_ids: ["doc0global00000000000000"], locale: "en" });
+          actions.delete_entries(#{ type: "logo", document_ids: ["doc0logoacme000000000000"] })
+        db: *postgres_computes
+        assert:
+          - result.unlinked == 2
+          - navbar.logo_document_id == ()
+          - navbar.updated_at == date("2026-01-02T09:00:00Z")
+          - table("navbar").where("id", "ne", "nav_l_01").list()[0].logo_document_id == ()
+
+  component-links-restore:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: A version of the page lists Starter and Pro
+        do: |
+          table("pricing_plan").insert(#{ pricing_block_id: "prc_r_01", plan_document_id: "doc0planpro0000000000000" });
+          actions.snapshot_version(#{ type: "page", document_id: "doc0pagepricing000000000", locale: "en" })
+        vars:
+          two_plans: { record: history_version, from: result.version_id }
+        assert:
+          - draft_page_plans.count() == 2
+      - step: Pro is deleted (its link goes); the version's preview names Starter and shows Pro as deleted
+        clock: +1m
+        do: |
+          actions.delete_entries(#{ type: "plan", document_ids: ["doc0planpro0000000000000"], locale: "en" });
+          actions.version_preview(#{ version_id: two_plans.id })
+        assert:
+          - draft_page_plans.count() == 1
+          - result.missing_relations == 1
+          - result.fields.filter(|f| f.kind == "relation").map(|f| f.title) == ["Starter", "(deleted)"]
+      - step: Restoring the version brings Starter back and counts Pro as a relation that couldn't come back
+        clock: +1m
+        do: |
+          actions.restore_version(#{ version_id: two_plans.id })
+        assert:
+          - result.missing_relations == 1
+          # the tree is made anew (a new block): read the draft's links by their entry
+          - table("pricing_plan").where("entry_type", "page").where("entry_id", 1).count() == 1
+          - table("pricing_plan").where("entry_type", "page").where("entry_id", 1).list()[0].plan_document_id == "doc0planstarter000000000"
+
   # ---------------------------------------------------------------- the translation fill
   component-links-fill:
     session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
