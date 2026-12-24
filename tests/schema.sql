@@ -1591,3 +1591,17 @@ CREATE TABLE IF NOT EXISTS api_token (
   revoked      boolean NOT NULL DEFAULT false,
   created_at   timestamptz NOT NULL DEFAULT now()
 );
+
+-- ---------------------------------------------------------------- relations (chunk 03, trial)
+-- Trial on plan -> product only (agents/chunks/03-relations/notes/generated-key-trial.md): the
+-- version key is_list_row is computed by Postgres (true on a draft row, false on a published
+-- one), so no hook or CHECK keeps it; the table YAML flags it `calculated` and nothing writes it.
+-- A plan stores its product's document id; reads pick the product row of the same locale and
+-- version (keys: document_id, locale, is_list_row).
+ALTER TABLE plan ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (published_at IS NULL) STORED;
+ALTER TABLE product ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (published_at IS NULL) STORED;
+-- A dotted column needs one target row per key set.
+CREATE UNIQUE INDEX IF NOT EXISTS product_doc_locale_version ON product (document_id, locale, is_list_row);
+ALTER TABLE plan ADD COLUMN IF NOT EXISTS product_document_id text,
+                 ADD COLUMN IF NOT EXISTS product_position integer;
+CREATE INDEX IF NOT EXISTS plan_product ON plan (product_document_id, locale, is_list_row, product_position);

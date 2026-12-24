@@ -57,10 +57,12 @@ entities:
   - name: plans
     observe: plan
     deny: { actions: [insert, delete] }
-    writable: [name, price, sub_text, featured]
+    # Chunk 03 trial: a plan names its product by document id (product_document_id); the
+    # product row it reads is the plan's locale and version (table/plan.yaml).
+    writable: [name, price, sub_text, featured, product_document_id, product_position]
     params:
-      columns: [name, price, sub_text, featured, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
-      filter: [name, price, sub_text, featured, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
+      columns: [name, price, sub_text, featured, product_document_id, product_position, product.name, is_list_row, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      filter: [name, price, sub_text, featured, product_document_id, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
       default_sort: name
       row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
   - name: products
@@ -68,7 +70,7 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [name, price, description, slug, featured]
     params:
-      columns: [name, price, description, slug, featured, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      columns: [name, price, description, slug, featured, plans_count, is_list_row, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
       filter: [name, price, description, slug, featured, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
       default_sort: name
       row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]

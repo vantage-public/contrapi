@@ -1294,6 +1294,23 @@ UPDATE person SET image_id = 15 WHERE id = 'person:0000000000000037';
 UPDATE person SET image_id = 15 WHERE id = 'person:0000000000000038';
 SELECT setval(pg_get_serial_sequence('folder', 'id'), (SELECT max(id) FROM folder));
 SELECT setval(pg_get_serial_sequence('file', 'id'), (SELECT max(id) FROM file));
+-- plan -> product (chunk 03 trial, agents/chunks/03-relations/seed/plan.product.json)
+UPDATE plan SET product_document_id = 'gqw7wwpeuf4lisyaubf4dtxm', product_position = 2 WHERE id = 1;
+UPDATE plan SET product_document_id = 'gqw7wwpeuf4lisyaubf4dtxm', product_position = 1 WHERE id = 2;
+UPDATE plan SET product_document_id = 'qa8nr6db29sixxeh0c9vwmyl', product_position = 2 WHERE id = 3;
+UPDATE plan SET product_document_id = 'qa8nr6db29sixxeh0c9vwmyl', product_position = 1 WHERE id = 4;
+UPDATE plan SET product_document_id = 'gqw7wwpeuf4lisyaubf4dtxm', product_position = 1 WHERE id = 5;
+UPDATE plan SET product_document_id = 'qa8nr6db29sixxeh0c9vwmyl', product_position = 2 WHERE id = 6;
+UPDATE plan SET product_document_id = 'qa8nr6db29sixxeh0c9vwmyl', product_position = 1 WHERE id = 7;
+UPDATE plan SET product_document_id = 'qa8nr6db29sixxeh0c9vwmyl', product_position = 1 WHERE id = 8;
+UPDATE plan SET product_document_id = 'gqw7wwpeuf4lisyaubf4dtxm', product_position = 1 WHERE id = 9;
+UPDATE plan SET product_document_id = 'gqw7wwpeuf4lisyaubf4dtxm', product_position = 2 WHERE id = 10;
+UPDATE plan SET product_document_id = 'gqw7wwpeuf4lisyaubf4dtxm', product_position = 2 WHERE id = 11;
+UPDATE plan SET product_document_id = 'qa8nr6db29sixxeh0c9vwmyl', product_position = 2 WHERE id = 12;
+UPDATE plan SET product_document_id = 'qa8nr6db29sixxeh0c9vwmyl', product_position = 1 WHERE id = 13;
+UPDATE plan SET product_document_id = 'gqw7wwpeuf4lisyaubf4dtxm', product_position = 2 WHERE id = 14;
+UPDATE plan SET product_document_id = 'gqw7wwpeuf4lisyaubf4dtxm', product_position = 1 WHERE id = 15;
+UPDATE plan SET product_document_id = 'qa8nr6db29sixxeh0c9vwmyl', product_position = 2 WHERE id = 16;
 -- translation: one row per seeded non-default locale version (chunk 07)
 INSERT INTO translation (id, type, document_id, locale, source_locale, source_updated_at, source_rows, translated_at, translated_by_id)
 SELECT t.type || ':' || t.document_id || ':' || t.locale, t.type, t.document_id, t.locale, 'en',

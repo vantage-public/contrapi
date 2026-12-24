@@ -317,6 +317,19 @@ fn media_field(name, label, kinds, multiple) {
     f
 }
 
+// Chunk 03 (trial): a to-one relation stored on this row, the target's document id in `name`
+// (`plan.product_document_id`). Publish, discard, clone, restore and the translation fill copy
+// it like any field; the target row a read picks (same locale, same version) is the relation's
+// keys in the table YAML. The REST translator still answers it null (lib/strapi.rhai).
+// Spec: agents/chunks/03-relations/notes/generated-key-trial.md
+fn relation_field(name, label, target) {
+    let f = field(name, "relation", label);
+    f.max_length = ();
+    f.target = target;
+    f.single = true;
+    f
+}
+
 // Strapi's four kinds of a file by its type (utils/typeFromMime).
 fn media_kind(mime) {
     if mime == () { return "file"; }
@@ -402,6 +415,7 @@ fn fields(t) {
         let f = field("featured", "bool", "Featured");
         f["default"] = false;
         list.push(f);
+        list.push(relation_field("product_document_id", "Product", "product"));
     } else if t == "product_page" {
         list.push(field("heading", "string", "Heading"));
         list.push(field("sub_heading", "string", "Sub heading"));
@@ -793,7 +807,31 @@ fn validate(type_key, h, record, stored, op, session) {
         let b = blocks_media_problem(h.file, fields(type_key), record, if op == "insert" { () } else { stored });
         if b != () { return b; }
     }
+    let r = relation_problem(h, fields(type_key), record, if op == "insert" { () } else { stored });
+    if r != () { return r; }
     uid_problem(h, type_key, record)
+}
+
+// Chunk 03 (trial): a to-one relation set or changed names a document of its target type that
+// has a row in this row's locale (a localized target): the refusal, or (). `h` holds the target
+// table under its key; a type whose hook doesn't pass it isn't checked.
+fn relation_problem(h, list, record, stored) {
+    for f in list {
+        if f.kind != "relation" || !(f.target in h) { continue; }
+        let v = record[f.name];
+        if v == () || (stored != () && stored[f.name] == v) { continue; }
+        let rows = h[f.target].where("document_id", v.to_string());
+        if rows.count() == 0 { return `The chosen entry isn't ${type_article(f.target)}`; }
+        if is_localized(f.target) && record.locale != () && rows.where("locale", record.locale).count() == 0 {
+            return `The chosen ${type_name(f.target).to_lower()} has no ${locale_name(h, record.locale)} version`;
+        }
+    }
+    ()
+}
+
+fn type_article(t) {
+    let n = type_name(t).to_lower();
+    if ["a", "e", "i", "o", "u"].contains(n.sub_string(0, 1)) { "an " + n } else { "a " + n }
 }
 
 // Slugs are unique among the drafts of a locale, and among its published rows (other

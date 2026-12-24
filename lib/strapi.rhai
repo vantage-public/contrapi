@@ -140,6 +140,9 @@ fn attrs_with(t, places) {
     let list = if content::is_type(t) { content::fields(t) } else { content::component_fields(t) };
     let ren = renames()[t];
     for f in list {
+        // Chunk 03 trial: a stored relation (plan.product_document_id) isn't an attribute; the
+        // relation itself is relations(t)'s, still answered empty.
+        if f.kind == "relation" { continue; }
         let name = if ren != () && f.name in ren { ren[f.name] }
                    else if f.kind == "media" { f.name.sub_string(0, f.name.len() - 3) }
                    else { f.name };
@@ -1047,7 +1050,7 @@ fn shape_plan(g) {
     if g.kind == "file" || g.kind == "block" || g.kind == "media_link" { return p; }
     let list = if content::is_type(t) { content::fields(t) } else { content::component_fields(t) };
     for f in list {
-        if f.kind == "media" { continue; }
+        if f.kind == "media" || f.kind == "relation" { continue; }
         if fields != () && !fields.contains(f.name) { continue; }
         p.cols.push([f.name, api_name(t, f.name), if f.kind == "blocks" || f.kind == "json" { f.kind } else { "" }]);
     }

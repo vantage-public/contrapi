@@ -16,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SEED = ROOT / "agents" / "chunks" / "01-content-lists" / "seed"
 SEED_04 = ROOT / "agents" / "chunks" / "04-components" / "seed"
+SEED_03 = ROOT / "agents" / "chunks" / "03-relations" / "seed"
 SEED_05 = ROOT / "agents" / "chunks" / "05-dynamic-zones" / "seed"
 SEED_07 = ROOT / "agents" / "chunks" / "07-translations" / "seed"
 SEED_09 = ROOT / "agents" / "chunks" / "09-editorial-roles" / "seed"
@@ -273,6 +274,12 @@ lines.append(schema[start:end].rstrip())
 # take their product's creator and locale).
 lines.append("-- media library (chunk 08, agents/chunks/08-media-library/seed/)")
 lines += media_seed_sql()
+# Chunk 03 (trial, plan -> product only): each plan row's product document and its place in the
+# product's list. is_list_row is computed by Postgres.
+lines.append("-- plan -> product (chunk 03 trial, agents/chunks/03-relations/seed/plan.product.json)")
+for r in json.loads((SEED_03 / "plan.product.json").read_text()):
+    lines.append(f"UPDATE plan SET product_document_id = {lit(r['product_document_id'])}, "
+                 f"product_position = {lit(r['product_position'])} WHERE id = {r['id']};")
 # Chunk 07: a translation record for every seeded non-default draft (or only) row, translated
 # from en. Its stamp is the en tree's when the target was edited after it, else the target's own
 # updated_at, so English changes made after the last edit of the translation read outdated

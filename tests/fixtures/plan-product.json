@@ -1,0 +1,15 @@
+{
+  "product": [
+    { "id": 1, "document_id": "doc0prodbooster000000000", "locale": "en", "name": "Booster", "slug": "booster", "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_author0001", "is_list_row": true },
+    { "id": 2, "document_id": "doc0prodbooster000000000", "locale": "en", "name": "Booster", "slug": "booster", "published_at": "2026-01-02T09:00:00Z", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_author0001", "is_list_row": false },
+    { "id": 3, "document_id": "doc0prodbooster000000000", "locale": "fr", "name": "Propulseur", "slug": "booster", "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_author0001", "is_list_row": true },
+    { "id": 4, "document_id": "doc0prodlander0000000000", "locale": "en", "name": "Lander", "slug": "lander", "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_editor0001", "is_list_row": true }
+  ],
+  "plan": [
+    { "id": 1, "document_id": "doc0planstarter000000000", "locale": "en", "name": "Starter", "price": 85, "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_editor0001", "is_list_row": true, "product_document_id": "doc0prodbooster000000000", "product_position": 1 },
+    { "id": 2, "document_id": "doc0planstarter000000000", "locale": "en", "name": "Starter", "price": 85, "published_at": "2026-01-02T09:00:00Z", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_editor0001", "is_list_row": false, "product_document_id": "doc0prodbooster000000000", "product_position": 1 },
+    { "id": 3, "document_id": "doc0planpro0000000000000", "locale": "en", "name": "Pro", "price": 450, "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_editor0001", "is_list_row": true, "product_document_id": "doc0prodbooster000000000", "product_position": 2 },
+    { "id": 4, "document_id": "doc0plansolo000000000000", "locale": "en", "name": "Solo", "price": 20, "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_author0001", "is_list_row": true },
+    { "id": 5, "document_id": "doc0plansolo000000000000", "locale": "fr", "name": "Solo", "price": 20, "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z", "created_by_id": "usr_author0001", "is_list_row": true }
+  ]
+}
