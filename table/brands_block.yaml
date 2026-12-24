@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=./table-schema-1.json
 # The content of a Brands block (Strapi dynamic-zone.brands): one row per block, under its `block` row.
-# Relation fields inside it wait for chunk 03.
+# Its logos (chunk 03) are link rows of `brands_logo`.
 # Spec: agents/chunks/05-dynamic-zones/notes/storage.md; fields: agents/chunks/04-components/notes/storage.md
 datasource: contrapi
 title: Brands
@@ -18,6 +18,11 @@ columns:
   # never changed: the editorial rule (datasource/contrapi.yaml) guards the row by them.
   created_by_id: { type: string, label: Created by }
   locale: { type: string, label: Locale }
+  # Chunk 03: how many entries its logos lists (component-relations.md).
+  logos_count: { type: int, label: Logos, rollup: { relation: logos, op: count } }
+# Chunk 03: brands_block.logos, link rows under this row in its list's order (`position`).
+references:
+  logos: { table: brands_logo, kind: has_many, foreign_key: brands_block_id }
 # Every writer (web saves, actions, the desktop, scripts) passes these rules, in
 # lib/content.rhai (agents/chunks/05-dynamic-zones/notes/storage.md, "Hooks").
 hook:

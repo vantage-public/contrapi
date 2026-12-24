@@ -1591,3 +1591,342 @@ CREATE TABLE IF NOT EXISTS api_token (
   revoked      boolean NOT NULL DEFAULT false,
   created_at   timestamptz NOT NULL DEFAULT now()
 );
+
+-- ---------------------------------------------------------------- relations (chunk 03, trial)
+-- Trial on plan -> product only (agents/chunks/03-relations/notes/generated-key-trial.md): the
+-- version key is_list_row is computed by Postgres (true on a draft row, false on a published
+-- one), so no hook or CHECK keeps it; the table YAML flags it `calculated` and nothing writes it.
+-- A plan stores its product's document id; reads pick the product row of the same locale and
+-- version (keys: document_id, locale, is_list_row).
+ALTER TABLE plan ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (published_at IS NULL) STORED;
+ALTER TABLE product ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (published_at IS NULL) STORED;
+-- A dotted column needs one target row per key set.
+CREATE UNIQUE INDEX IF NOT EXISTS product_doc_locale_version ON product (document_id, locale, is_list_row);
+ALTER TABLE plan ADD COLUMN IF NOT EXISTS product_document_id text,
+                 ADD COLUMN IF NOT EXISTS product_position integer;
+CREATE INDEX IF NOT EXISTS plan_product ON plan (product_document_id, locale, is_list_row, product_position);
+-- Types without draft & publish have one row per document and locale: their key is always true
+-- (a constant computed column), so a category reads its product's draft, as Strapi does.
+ALTER TABLE category ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (true) STORED;
+-- The same key on every other content table, so every relation joins the same way.
+ALTER TABLE article ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (published_at IS NULL) STORED;
+ALTER TABLE global ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (published_at IS NULL) STORED;
+ALTER TABLE page ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (published_at IS NULL) STORED;
+ALTER TABLE redirection ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (published_at IS NULL) STORED;
+ALTER TABLE testimonial ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (published_at IS NULL) STORED;
+ALTER TABLE blog_page ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (true) STORED;
+ALTER TABLE faq ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (true) STORED;
+ALTER TABLE logo ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (true) STORED;
+ALTER TABLE product_page ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (true) STORED;
+-- One target row per key set, for the dotted columns over each target type's relations.
+CREATE UNIQUE INDEX IF NOT EXISTS article_doc_locale_version ON article (document_id, locale, is_list_row);
+CREATE UNIQUE INDEX IF NOT EXISTS plan_doc_locale_version ON plan (document_id, locale, is_list_row);
+CREATE UNIQUE INDEX IF NOT EXISTS testimonial_doc_locale_version ON testimonial (document_id, locale, is_list_row);
+ALTER TABLE category ADD COLUMN IF NOT EXISTS product_document_id text,
+                     ADD COLUMN IF NOT EXISTS product_position integer;
+CREATE INDEX IF NOT EXISTS category_product ON category (product_document_id, locale, product_position);
+
+-- ---------------------------------------------------------------- relations: article <-> category (chunk 03)
+-- A many-to-many relation is a link component under the article row (lib/content.rhai
+-- link_types(); agents/chunks/03-relations/notes/storage.md "Link components"): one row per article
+-- row and category document. `position` is the order in the article's list, `article_position` the
+-- order in the category's. The entry stamps (entry_type, entry_id, created_by_id, locale) and the
+-- version key `is_list_row` are copied from the article row on insert by the hooks
+-- (component_before_insert) and never change: a link has no published_at of its own, so its key
+-- is a stamp. Ids are text in the component format. No foreign key on the document id (not
+-- unique); the article id cascades as a safety net (the actions delete links themselves).
+CREATE TABLE IF NOT EXISTS article_category (
+  id text PRIMARY KEY DEFAULT 'article_category:' || substr(md5(random()::text), 1, 16),
+  article_id integer NOT NULL REFERENCES article(id) ON DELETE CASCADE,
+  category_document_id text NOT NULL,
+  position integer,
+  article_position integer,
+  updated_at timestamptz,
+  entry_type text, entry_id integer, created_by_id text, locale text,
+  is_list_row boolean NOT NULL,
+  UNIQUE (article_id, category_document_id)
+);
+CREATE INDEX IF NOT EXISTS article_category_list ON article_category (article_id, position);
+CREATE INDEX IF NOT EXISTS article_category_target
+  ON article_category (category_document_id, locale, is_list_row, article_position);
+CREATE INDEX IF NOT EXISTS article_category_entry ON article_category (entry_type, entry_id);
+DROP TRIGGER IF EXISTS app_notify ON article_category;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON article_category
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+-- One category row per document and locale, for the link's dotted category.name.
+CREATE UNIQUE INDEX IF NOT EXISTS category_doc_locale ON category (document_id, locale);
+
+-- entry_tree_row again, with article_category: a link change makes a published article Modified
+-- (Q3). The translation worklist leaves link rows out (table/translation_todo.yaml: a relation
+-- isn't text to translate).
+CREATE OR REPLACE VIEW entry_tree_row AS
+  SELECT id, entry_type, entry_id, updated_at FROM seo
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM navbar
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM footer
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM link
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM button
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM perk
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM person
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM hero_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM cta_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM features_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM faq_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM brands_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM pricing_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM launches_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM how_it_works_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM testimonials_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM related_articles_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM related_products_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM form_section_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM globe_card
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM ray_card
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM graph_card
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM social_media_card
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM step
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM launch
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM form
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM section
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM social_icon_link
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM form_input
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM graph_top_item
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM ray_items
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM product_image
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM article_category;
+
+-- LINK STAMPS BEGIN (tests/make_seed.py appends this section to tests/seed.sql, after the links)
+-- Links written without their stamps (the seed's) take their article row's. Links only ever hang
+-- under the row they were inserted under, so this changes nothing on rows the hooks stamped.
+UPDATE article_category l SET entry_type = 'article', entry_id = a.id, created_by_id = a.created_by_id,
+    locale = a.locale, is_list_row = a.is_list_row, updated_at = coalesce(l.updated_at, a.updated_at)
+  FROM article a
+  WHERE a.id = l.article_id AND (l.entry_type IS DISTINCT FROM 'article' OR l.entry_id IS DISTINCT FROM a.id
+    OR l.created_by_id IS DISTINCT FROM a.created_by_id OR l.locale IS DISTINCT FROM a.locale
+    OR l.is_list_row IS DISTINCT FROM a.is_list_row OR l.updated_at IS NULL);
+-- LINK STAMPS END
+
+-- ---------------------------------------------------------------- relations inside components (chunk 03)
+-- The seven link components of agents/chunks/03-relations/notes/component-relations.md, shaped like
+-- article_category: one row per source component row and target document, under the component row
+-- (`<source>_id`), `position` its order in the component's list. The entry stamps and the version key
+-- `is_list_row` are copied from the component's entry row on insert (component_before_insert) and
+-- never change: a block in a published page reads published targets in the page's locale.
+CREATE TABLE IF NOT EXISTS social_media_card_logo (
+  id text PRIMARY KEY DEFAULT 'social_media_card_logo:' || substr(md5(random()::text), 1, 16),
+  social_media_card_id text NOT NULL REFERENCES social_media_card(id) ON DELETE CASCADE,
+  logo_document_id text NOT NULL,
+  position integer,
+  updated_at timestamptz,
+  entry_type text, entry_id integer, created_by_id text, locale text,
+  is_list_row boolean NOT NULL,
+  UNIQUE (social_media_card_id, logo_document_id)
+);
+CREATE INDEX IF NOT EXISTS social_media_card_logo_list ON social_media_card_logo (social_media_card_id, position);
+CREATE INDEX IF NOT EXISTS social_media_card_logo_target ON social_media_card_logo (logo_document_id, locale, is_list_row);
+CREATE INDEX IF NOT EXISTS social_media_card_logo_entry ON social_media_card_logo (entry_type, entry_id);
+DROP TRIGGER IF EXISTS app_notify ON social_media_card_logo;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON social_media_card_logo
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+CREATE TABLE IF NOT EXISTS brands_logo (
+  id text PRIMARY KEY DEFAULT 'brands_logo:' || substr(md5(random()::text), 1, 16),
+  brands_block_id text NOT NULL REFERENCES brands_block(id) ON DELETE CASCADE,
+  logo_document_id text NOT NULL,
+  position integer,
+  updated_at timestamptz,
+  entry_type text, entry_id integer, created_by_id text, locale text,
+  is_list_row boolean NOT NULL,
+  UNIQUE (brands_block_id, logo_document_id)
+);
+CREATE INDEX IF NOT EXISTS brands_logo_list ON brands_logo (brands_block_id, position);
+CREATE INDEX IF NOT EXISTS brands_logo_target ON brands_logo (logo_document_id, locale, is_list_row);
+CREATE INDEX IF NOT EXISTS brands_logo_entry ON brands_logo (entry_type, entry_id);
+DROP TRIGGER IF EXISTS app_notify ON brands_logo;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON brands_logo
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+CREATE TABLE IF NOT EXISTS faq_block_faq (
+  id text PRIMARY KEY DEFAULT 'faq_block_faq:' || substr(md5(random()::text), 1, 16),
+  faq_block_id text NOT NULL REFERENCES faq_block(id) ON DELETE CASCADE,
+  faq_document_id text NOT NULL,
+  position integer,
+  updated_at timestamptz,
+  entry_type text, entry_id integer, created_by_id text, locale text,
+  is_list_row boolean NOT NULL,
+  UNIQUE (faq_block_id, faq_document_id)
+);
+CREATE INDEX IF NOT EXISTS faq_block_faq_list ON faq_block_faq (faq_block_id, position);
+CREATE INDEX IF NOT EXISTS faq_block_faq_target ON faq_block_faq (faq_document_id, locale, is_list_row);
+CREATE INDEX IF NOT EXISTS faq_block_faq_entry ON faq_block_faq (entry_type, entry_id);
+DROP TRIGGER IF EXISTS app_notify ON faq_block_faq;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON faq_block_faq
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+CREATE TABLE IF NOT EXISTS pricing_plan (
+  id text PRIMARY KEY DEFAULT 'pricing_plan:' || substr(md5(random()::text), 1, 16),
+  pricing_block_id text NOT NULL REFERENCES pricing_block(id) ON DELETE CASCADE,
+  plan_document_id text NOT NULL,
+  position integer,
+  updated_at timestamptz,
+  entry_type text, entry_id integer, created_by_id text, locale text,
+  is_list_row boolean NOT NULL,
+  UNIQUE (pricing_block_id, plan_document_id)
+);
+CREATE INDEX IF NOT EXISTS pricing_plan_list ON pricing_plan (pricing_block_id, position);
+CREATE INDEX IF NOT EXISTS pricing_plan_target ON pricing_plan (plan_document_id, locale, is_list_row);
+CREATE INDEX IF NOT EXISTS pricing_plan_entry ON pricing_plan (entry_type, entry_id);
+DROP TRIGGER IF EXISTS app_notify ON pricing_plan;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON pricing_plan
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+CREATE TABLE IF NOT EXISTS related_articles_article (
+  id text PRIMARY KEY DEFAULT 'related_articles_article:' || substr(md5(random()::text), 1, 16),
+  related_articles_block_id text NOT NULL REFERENCES related_articles_block(id) ON DELETE CASCADE,
+  article_document_id text NOT NULL,
+  position integer,
+  updated_at timestamptz,
+  entry_type text, entry_id integer, created_by_id text, locale text,
+  is_list_row boolean NOT NULL,
+  UNIQUE (related_articles_block_id, article_document_id)
+);
+CREATE INDEX IF NOT EXISTS related_articles_article_list ON related_articles_article (related_articles_block_id, position);
+CREATE INDEX IF NOT EXISTS related_articles_article_target ON related_articles_article (article_document_id, locale, is_list_row);
+CREATE INDEX IF NOT EXISTS related_articles_article_entry ON related_articles_article (entry_type, entry_id);
+DROP TRIGGER IF EXISTS app_notify ON related_articles_article;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON related_articles_article
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+CREATE TABLE IF NOT EXISTS related_products_product (
+  id text PRIMARY KEY DEFAULT 'related_products_product:' || substr(md5(random()::text), 1, 16),
+  related_products_block_id text NOT NULL REFERENCES related_products_block(id) ON DELETE CASCADE,
+  product_document_id text NOT NULL,
+  position integer,
+  updated_at timestamptz,
+  entry_type text, entry_id integer, created_by_id text, locale text,
+  is_list_row boolean NOT NULL,
+  UNIQUE (related_products_block_id, product_document_id)
+);
+CREATE INDEX IF NOT EXISTS related_products_product_list ON related_products_product (related_products_block_id, position);
+CREATE INDEX IF NOT EXISTS related_products_product_target ON related_products_product (product_document_id, locale, is_list_row);
+CREATE INDEX IF NOT EXISTS related_products_product_entry ON related_products_product (entry_type, entry_id);
+DROP TRIGGER IF EXISTS app_notify ON related_products_product;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON related_products_product
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+CREATE TABLE IF NOT EXISTS testimonials_testimonial (
+  id text PRIMARY KEY DEFAULT 'testimonials_testimonial:' || substr(md5(random()::text), 1, 16),
+  testimonials_block_id text NOT NULL REFERENCES testimonials_block(id) ON DELETE CASCADE,
+  testimonial_document_id text NOT NULL,
+  position integer,
+  updated_at timestamptz,
+  entry_type text, entry_id integer, created_by_id text, locale text,
+  is_list_row boolean NOT NULL,
+  UNIQUE (testimonials_block_id, testimonial_document_id)
+);
+CREATE INDEX IF NOT EXISTS testimonials_testimonial_list ON testimonials_testimonial (testimonials_block_id, position);
+CREATE INDEX IF NOT EXISTS testimonials_testimonial_target ON testimonials_testimonial (testimonial_document_id, locale, is_list_row);
+CREATE INDEX IF NOT EXISTS testimonials_testimonial_entry ON testimonials_testimonial (entry_type, entry_id);
+DROP TRIGGER IF EXISTS app_notify ON testimonials_testimonial;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON testimonials_testimonial
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+-- navbar.logo and footer.logo: a to-one stored on the component row (logo has no locale and no
+-- versions, so the document id alone picks its row).
+ALTER TABLE navbar ADD COLUMN IF NOT EXISTS logo_document_id text;
+ALTER TABLE footer ADD COLUMN IF NOT EXISTS logo_document_id text;
+-- One target row per key set, for the links' dotted titles (faq: document and locale; logo: document).
+CREATE UNIQUE INDEX IF NOT EXISTS faq_doc_locale ON faq (document_id, locale);
+CREATE UNIQUE INDEX IF NOT EXISTS logo_doc ON logo (document_id);
+
+-- entry_tree_row again, with the component links: a link change makes a published entry Modified.
+-- The translation worklist leaves link rows out by id prefix (table/translation_todo.yaml).
+CREATE OR REPLACE VIEW entry_tree_row AS
+  SELECT id, entry_type, entry_id, updated_at FROM seo
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM navbar
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM footer
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM link
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM button
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM perk
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM person
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM hero_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM cta_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM features_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM faq_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM brands_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM pricing_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM launches_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM how_it_works_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM testimonials_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM related_articles_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM related_products_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM form_section_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM globe_card
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM ray_card
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM graph_card
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM social_media_card
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM step
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM launch
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM form
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM section
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM social_icon_link
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM form_input
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM graph_top_item
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM ray_items
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM product_image
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM article_category
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM social_media_card_logo
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM brands_logo
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM faq_block_faq
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM pricing_plan
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM related_articles_article
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM related_products_product
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM testimonials_testimonial;
+
+-- COMPONENT LINK STAMPS BEGIN (tests/make_seed.py appends this section to tests/seed.sql, after the links)
+-- Links written without their stamps (the seed's) take their component row's entry, creator and
+-- locale, and the entry row's version key (true on a draft and on types without draft & publish).
+UPDATE social_media_card_logo l SET entry_type = c.entry_type, entry_id = c.entry_id, created_by_id = c.created_by_id,
+    locale = c.locale, updated_at = coalesce(l.updated_at, c.updated_at),
+    is_list_row = (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page'))
+  FROM social_media_card c JOIN content_entry e ON e.type = c.entry_type AND e.id = c.entry_id
+  WHERE c.id = l.social_media_card_id AND (l.entry_type IS DISTINCT FROM c.entry_type OR l.entry_id IS DISTINCT FROM c.entry_id
+    OR l.created_by_id IS DISTINCT FROM c.created_by_id OR l.locale IS DISTINCT FROM c.locale OR l.updated_at IS NULL
+    OR l.is_list_row IS DISTINCT FROM (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page')));
+UPDATE brands_logo l SET entry_type = c.entry_type, entry_id = c.entry_id, created_by_id = c.created_by_id,
+    locale = c.locale, updated_at = coalesce(l.updated_at, c.updated_at),
+    is_list_row = (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page'))
+  FROM brands_block c JOIN content_entry e ON e.type = c.entry_type AND e.id = c.entry_id
+  WHERE c.id = l.brands_block_id AND (l.entry_type IS DISTINCT FROM c.entry_type OR l.entry_id IS DISTINCT FROM c.entry_id
+    OR l.created_by_id IS DISTINCT FROM c.created_by_id OR l.locale IS DISTINCT FROM c.locale OR l.updated_at IS NULL
+    OR l.is_list_row IS DISTINCT FROM (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page')));
+UPDATE faq_block_faq l SET entry_type = c.entry_type, entry_id = c.entry_id, created_by_id = c.created_by_id,
+    locale = c.locale, updated_at = coalesce(l.updated_at, c.updated_at),
+    is_list_row = (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page'))
+  FROM faq_block c JOIN content_entry e ON e.type = c.entry_type AND e.id = c.entry_id
+  WHERE c.id = l.faq_block_id AND (l.entry_type IS DISTINCT FROM c.entry_type OR l.entry_id IS DISTINCT FROM c.entry_id
+    OR l.created_by_id IS DISTINCT FROM c.created_by_id OR l.locale IS DISTINCT FROM c.locale OR l.updated_at IS NULL
+    OR l.is_list_row IS DISTINCT FROM (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page')));
+UPDATE pricing_plan l SET entry_type = c.entry_type, entry_id = c.entry_id, created_by_id = c.created_by_id,
+    locale = c.locale, updated_at = coalesce(l.updated_at, c.updated_at),
+    is_list_row = (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page'))
+  FROM pricing_block c JOIN content_entry e ON e.type = c.entry_type AND e.id = c.entry_id
+  WHERE c.id = l.pricing_block_id AND (l.entry_type IS DISTINCT FROM c.entry_type OR l.entry_id IS DISTINCT FROM c.entry_id
+    OR l.created_by_id IS DISTINCT FROM c.created_by_id OR l.locale IS DISTINCT FROM c.locale OR l.updated_at IS NULL
+    OR l.is_list_row IS DISTINCT FROM (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page')));
+UPDATE related_articles_article l SET entry_type = c.entry_type, entry_id = c.entry_id, created_by_id = c.created_by_id,
+    locale = c.locale, updated_at = coalesce(l.updated_at, c.updated_at),
+    is_list_row = (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page'))
+  FROM related_articles_block c JOIN content_entry e ON e.type = c.entry_type AND e.id = c.entry_id
+  WHERE c.id = l.related_articles_block_id AND (l.entry_type IS DISTINCT FROM c.entry_type OR l.entry_id IS DISTINCT FROM c.entry_id
+    OR l.created_by_id IS DISTINCT FROM c.created_by_id OR l.locale IS DISTINCT FROM c.locale OR l.updated_at IS NULL
+    OR l.is_list_row IS DISTINCT FROM (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page')));
+UPDATE related_products_product l SET entry_type = c.entry_type, entry_id = c.entry_id, created_by_id = c.created_by_id,
+    locale = c.locale, updated_at = coalesce(l.updated_at, c.updated_at),
+    is_list_row = (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page'))
+  FROM related_products_block c JOIN content_entry e ON e.type = c.entry_type AND e.id = c.entry_id
+  WHERE c.id = l.related_products_block_id AND (l.entry_type IS DISTINCT FROM c.entry_type OR l.entry_id IS DISTINCT FROM c.entry_id
+    OR l.created_by_id IS DISTINCT FROM c.created_by_id OR l.locale IS DISTINCT FROM c.locale OR l.updated_at IS NULL
+    OR l.is_list_row IS DISTINCT FROM (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page')));
+UPDATE testimonials_testimonial l SET entry_type = c.entry_type, entry_id = c.entry_id, created_by_id = c.created_by_id,
+    locale = c.locale, updated_at = coalesce(l.updated_at, c.updated_at),
+    is_list_row = (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page'))
+  FROM testimonials_block c JOIN content_entry e ON e.type = c.entry_type AND e.id = c.entry_id
+  WHERE c.id = l.testimonials_block_id AND (l.entry_type IS DISTINCT FROM c.entry_type OR l.entry_id IS DISTINCT FROM c.entry_id
+    OR l.created_by_id IS DISTINCT FROM c.created_by_id OR l.locale IS DISTINCT FROM c.locale OR l.updated_at IS NULL
+    OR l.is_list_row IS DISTINCT FROM (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'logo', 'product_page')));
+-- COMPONENT LINK STAMPS END

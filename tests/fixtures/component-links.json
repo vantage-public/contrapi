@@ -1,0 +1,76 @@
+{
+  "product": [
+    { "id": 1, "document_id": "doc0prodbooster000000000", "locale": "en", "name": "Booster", "slug": "booster",
+      "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_author0001", "is_list_row": true }
+  ],
+  "plan": [
+    { "id": 1, "document_id": "doc0planstarter000000000", "locale": "en", "name": "Starter", "price": 85,
+      "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_editor0001", "is_list_row": true },
+    { "id": 2, "document_id": "doc0planstarter000000000", "locale": "en", "name": "Starter", "price": 85,
+      "published_at": "2026-01-02T09:00:00Z", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_editor0001", "is_list_row": false },
+    { "id": 3, "document_id": "doc0planpro0000000000000", "locale": "en", "name": "Pro", "price": 450,
+      "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_editor0001", "is_list_row": true },
+    { "id": 4, "document_id": "doc0plansolo000000000000", "locale": "en", "name": "Solo", "price": 20,
+      "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_author0001", "is_list_row": true },
+    { "id": 5, "document_id": "doc0plansolo000000000000", "locale": "fr", "name": "Solo", "price": 20,
+      "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_author0001", "is_list_row": true }
+  ],
+  "logo": [
+    { "id": 1, "document_id": "doc0logoacme000000000000", "company": "Acme",
+      "published_at": "2026-01-02T09:00:00Z", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_editor0001", "is_list_row": true },
+    { "id": 2, "document_id": "doc0logoorbit00000000000", "company": "Orbit",
+      "published_at": "2026-01-02T09:00:00Z", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_editor0001", "is_list_row": true }
+  ],
+  "global": [
+    { "id": 1, "document_id": "doc0global00000000000000", "locale": "en", "admin_title": "LaunchPad",
+      "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_editor0001", "is_list_row": true }
+  ],
+  "navbar": [
+    { "id": "nav_l_01", "global_id": 1, "position": 1, "logo_document_id": "doc0logoacme000000000000",
+      "updated_at": "2026-01-02T09:00:00Z", "entry_type": "global", "entry_id": 1, "created_by_id": "usr_editor0001", "locale": "en" }
+  ],
+  "page": [
+    { "id": 1, "document_id": "doc0pagepricing000000000", "locale": "en", "slug": "pricing",
+      "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_editor0001", "is_list_row": true },
+    { "id": 2, "document_id": "doc0pagepricing000000000", "locale": "en", "slug": "pricing",
+      "published_at": "2026-01-02T09:00:00Z", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_editor0001", "is_list_row": false },
+    { "id": 3, "document_id": "doc0pagepricing000000000", "locale": "fr", "slug": "tarifs",
+      "published_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_editor0001", "is_list_row": true }
+  ],
+  "block": [
+    { "id": "blk_r_01", "page_id": 1, "component": "pricing_block", "position": 1, "updated_at": "2026-01-02T09:00:00Z",
+      "entry_type": "page", "entry_id": 1, "created_by_id": "usr_editor0001", "locale": "en" },
+    { "id": "blk_r_02", "page_id": 2, "component": "pricing_block", "position": 1, "updated_at": "2026-01-02T09:00:00Z",
+      "entry_type": "page", "entry_id": 2, "created_by_id": "usr_editor0001", "locale": "en" },
+    { "id": "blk_r_03", "page_id": 3, "component": "pricing_block", "position": 1, "updated_at": "2026-01-02T09:00:00Z",
+      "entry_type": "page", "entry_id": 3, "created_by_id": "usr_editor0001", "locale": "fr" }
+  ],
+  "pricing_block": [
+    { "id": "prc_r_01", "block_id": "blk_r_01", "position": 1, "heading": "Pricing", "updated_at": "2026-01-02T09:00:00Z",
+      "entry_type": "page", "entry_id": 1, "created_by_id": "usr_editor0001", "locale": "en" },
+    { "id": "prc_r_02", "block_id": "blk_r_02", "position": 1, "heading": "Pricing", "updated_at": "2026-01-02T09:00:00Z",
+      "entry_type": "page", "entry_id": 2, "created_by_id": "usr_editor0001", "locale": "en" },
+    { "id": "prc_r_03", "block_id": "blk_r_03", "position": 1, "heading": "Tarifs", "updated_at": "2026-01-02T09:00:00Z",
+      "entry_type": "page", "entry_id": 3, "created_by_id": "usr_editor0001", "locale": "fr" }
+  ],
+  "pricing_plan": [
+    { "id": "pp_r_01", "pricing_block_id": "prc_r_01", "plan_document_id": "doc0planstarter000000000", "position": 1,
+      "updated_at": "2026-01-02T09:00:00Z", "entry_type": "page", "entry_id": 1, "created_by_id": "usr_editor0001",
+      "locale": "en", "is_list_row": true },
+    { "id": "pp_r_02", "pricing_block_id": "prc_r_02", "plan_document_id": "doc0planstarter000000000", "position": 1,
+      "updated_at": "2026-01-02T09:00:00Z", "entry_type": "page", "entry_id": 2, "created_by_id": "usr_editor0001",
+      "locale": "en", "is_list_row": false }
+  ]
+}

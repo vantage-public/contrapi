@@ -1,0 +1,501 @@
+# Chunk 03: article.categories and category.articles, one relation stored in the link table
+# `article_category`: a link component under the article row (`article_id`,
+# `category_document_id`, `position` in the article's list, `article_position` in the category's
+# list; `locale`, `is_list_row`, `entry_type`, `entry_id`, `created_by_id` stamped from the
+# article row on insert). The article stores it: writing it from either edit view is a write
+# under the article row, judged as the article (Q1), and it travels with the article's tree
+# through publish, discard, unpublish, duplicate, the translation fill and history.
+# Spec: agents/chunks/03-relations/notes/storage.md, consistency.md
+#
+# is_list_row is computed by Postgres on the content tables (tests/schema.sql); scenario tests
+# don't compute it, so the fixtures carry it and every step that inserts content rows runs the
+# same stand-in for Postgres (`db: *postgres_computes`, as in product-relations.yaml). Link rows
+# don't need it: their key is stamped by the hook.
+#
+# Fixtures: locales (en, fr, es), two-articles (Orbit doc0aaaa… en draft 1 / published 2 / fr
+# draft 3 / published 4, Ann's; Launch doc0bbbb… en 5 / fr 6, drafts, Ed's), admin-users,
+# editorial-people (roles), article-categories:
+# - categories (no draft & publish): Rockets en 1 / fr 2 (Ed's), Tools en 3 / fr 4 (Ann's),
+#   Moon en 5 only (Ed's);
+# - links: Orbit en draft → Rockets (1), Tools (2); Orbit en published → Rockets; Launch en draft →
+#   Rockets. Rockets' English article list: Orbit 1, Launch 2.
+fixtures: [locales, two-articles, admin-users, editorial-people, article-categories]
+vars:
+  orbit_links:     { vista: article_category, where: { article_id: 1 } }
+  orbit_pub_links: { vista: article_category, where: { article_id: 2 } }
+  launch_links:    { vista: article_category, where: { article_id: 5 } }
+  rockets_en_list: { vista: article_category, where: { category_document_id: doc0catrockets0000000000, locale: en, is_list_row: true } }
+  tools_en_list:   { vista: article_category, where: { category_document_id: doc0cattools000000000000, locale: en, is_list_row: true } }
+  rockets_en:      { record: category, id: 1 }
+  tools_en:        { record: category, id: 3 }
+
+scenarios:
+  # ---------------------------------------------------------------- reading both sides
+  article-categories-reads:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Each article row reads its own links; a category reads the article drafts of its locale that list it
+        do: |
+          #{
+            orbit_draft: table("article").where("id", 1).ref("categories").count(),
+            orbit_pub: table("article").where("id", 2).ref("categories").count(),
+            rockets: table("category").where("id", 1).ref("articles").sort("article_position").list().map(|l| l.article_id),
+            fusees: table("category").where("id", 2).ref("articles").count(),
+            tools: table("category").where("id", 3).ref("articles").count()
+          }
+        assert:
+          - result.orbit_draft == 2
+          - result.orbit_pub == 1
+          # the published Orbit's link isn't listed: the category reads drafts (Strapi's admin read)
+          - result.rockets == [1, 5]
+          - result.fusees == 0
+          - result.tools == 1
+
+  # ---------------------------------------------------------------- the storing side
+  article-categories:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor adds Tools to Launch's categories; it goes last in both lists and is stamped from Launch
+        do: |
+          table("article").where("id", 5).ref("categories").insert(#{ category_document_id: "doc0cattools000000000000" })
+        vars:
+          launch_tools: { record: article_category, from: result }
+        assert:
+          - launch_links.count() == 2
+          - launch_tools.position == 2
+          - launch_tools.article_position == 2
+          - launch_tools.locale == "en"
+          - launch_tools.is_list_row == true
+          - launch_tools.entry_type == "article"
+          - launch_tools.entry_id == 5
+          - launch_tools.created_by_id == "usr_editor0001"
+          - launch_tools.updated_at == date("2026-02-01T10:00:00Z")
+          - tools_en_list.count() == 2
+          # connecting writes the link only: neither entry's row changes (the article's tree does:
+          # its status reads Modified once published, checked live)
+          - tools_en.updated_at == date("2026-01-02T09:00:00Z")
+          - table("article").get(5).updated_at == date("2026-01-03T09:00:00Z")
+        what_if:
+          - connect-not-a-category
+          - connect-no-locale-version
+          - connect-twice
+          - connect-published-version
+          - connect-unknown-article
+          - connect-nothing
+          - connect-change-ends
+      - step: The editor drags Tools above Rockets in Launch's list; the moved items get new positions
+        clock: +1m
+        do: |
+          table("article_category").patch(launch_tools.id, #{ position: 1 });
+          table("article_category").patch("lnk_t_04", #{ position: 2 });
+        assert:
+          - launch_tools.position == 1
+          - table("article_category").get("lnk_t_04").position == 2
+          # a move is a change of the article's tree
+          - table("article_category").get("lnk_t_04").updated_at == date("2026-02-01T10:01:00Z")
+          # Rockets' own article order is a separate list and stays as it was
+          - table("article_category").get("lnk_t_04").article_position == 2
+      - step: The editor removes Rockets from Launch; Rockets stays, and Orbit keeps it
+        do: |
+          table("article_category").delete("lnk_t_04")
+        assert:
+          - launch_links.count() == 1
+          - rockets_en_list.count() == 1
+          - table("category").where("document_id", "doc0catrockets0000000000").count() == 2
+        what_if: [disconnect-published-version]
+
+  connect-not-a-category:
+    steps:
+      - step: A plan's or another type's document id is refused where a category is expected
+        do: |
+          table("article").where("id", 5).ref("categories").insert(#{ category_document_id: "doc0bbbbbbbbbbbbbbbbbbbbb" })
+        fails: "The chosen entry isn't a category"
+
+  connect-no-locale-version:
+    steps:
+      - step: The French Launch can't take Moon, which exists only in English
+        do: |
+          table("article").where("id", 6).ref("categories").insert(#{ category_document_id: "doc0catmoon0000000000000" })
+        fails: "The chosen category has no French (fr) version"
+
+  connect-twice:
+    steps:
+      - step: Adding Rockets to Launch again is refused (one link per pair)
+        do: |
+          table("article").where("id", 5).ref("categories").insert(#{ category_document_id: "doc0catrockets0000000000" })
+        fails: "This category is already connected"
+
+  connect-published-version:
+    steps:
+      - step: The published Orbit's categories can't be changed; only publishing changes them
+        do: |
+          table("article").where("id", 2).ref("categories").insert(#{ category_document_id: "doc0cattools000000000000" })
+        fails: "The published version can't be edited"
+
+  connect-unknown-article:
+    steps:
+      - step: A link to an article row that no longer exists is refused
+        do: |
+          table("article_category").insert(#{ article_id: 99, category_document_id: "doc0cattools000000000000" })
+        fails: "The entry this belongs to no longer exists"
+
+  connect-nothing:
+    steps:
+      - step: A link without a category is refused
+        do: |
+          table("article").where("id", 5).ref("categories").insert(#{ position: 3 })
+        fails: "Pick the related entry"
+
+  connect-change-ends:
+    steps:
+      - step: A link can't be pointed at another category; remove it and add another
+        do: |
+          table("article_category").patch("lnk_t_04", #{ category_document_id: "doc0cattools000000000000" })
+        fails: "A connection's entries can't change"
+
+  disconnect-published-version:
+    steps:
+      - step: Removing Rockets from the published Orbit is refused
+        do: |
+          table("article_category").delete("lnk_t_03")
+        fails: "The published version can't be edited"
+
+  # Security review 2026-12-24: only the delete actions clean links on a published entry.
+  author-disconnect-published-version:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+    steps:
+      - step: Ann can't remove Ed's Rockets (which she can't read) from her own published Orbit
+        do: |
+          table("article_category").delete("lnk_t_03")
+        fails: "The published version can't be edited"
+
+  # ---------------------------------------------------------------- the other side
+  category-articles:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: From Tools' edit view the editor adds Launch to Tools' articles (a link under Launch's draft, written from the other side)
+        do: |
+          table("article_category").insert(#{ article_id: 5, category_document_id: "doc0cattools000000000000" })
+        vars:
+          tools_launch: { record: article_category, from: result }
+        assert:
+          - tools_en_list.count() == 2
+          - tools_launch.article_position == 2
+          - tools_launch.position == 2
+          - launch_links.count() == 2
+          - table("category").where("id", 3).ref("articles").count() == 2
+      - step: The editor moves Launch above Orbit in Tools' list; Launch's own category order is untouched and its tree isn't changed
+        clock: +1m
+        do: |
+          table("article_category").patch(tools_launch.id, #{ article_position: 1 });
+          table("article_category").patch("lnk_t_02", #{ article_position: 2 });
+        assert:
+          - tools_launch.article_position == 1
+          - table("article_category").get("lnk_t_02").article_position == 2
+          - tools_launch.position == 2
+          # article_position isn't a change of the article (storage.md, component_normalise)
+          - tools_launch.updated_at == date("2026-02-01T10:00:00Z")
+          - table("article_category").get("lnk_t_02").updated_at == date("2026-01-02T09:00:00Z")
+      - step: The editor removes Orbit from Tools' articles (the link under Orbit's draft goes)
+        do: |
+          table("article_category").delete("lnk_t_02")
+        assert:
+          - tools_en_list.count() == 1
+          - orbit_links.count() == 1
+
+  # Who may link (Q1): a link is part of the entry that stores it; you change it when you may edit
+  # that entry. article↔category links are the article's.
+  author-links:
+    session: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Ann adds Moon (Ed's) to her own Orbit
+        do: |
+          table("article").where("id", 1).ref("categories").insert(#{ category_document_id: "doc0catmoon0000000000000" })
+        assert:
+          - orbit_links.count() == 3
+        what_if: [author-links-others-article]
+      - step: Ann removes Tools from her Orbit
+        do: |
+          table("article_category").delete("lnk_t_02")
+        assert:
+          - orbit_links.count() == 2
+
+  author-links-others-article:
+    steps:
+      - step: Ann, who owns Tools, can't add Ed's Launch to Tools from Tools' side (the link would be Launch's; Q1)
+        do: |
+          table("article_category").insert(#{ article_id: 5, category_document_id: "doc0cattools000000000000" })
+        fails: "You may only change your own entries"
+
+  # ---------------------------------------------------------------- publish, discard, unpublish (chunk 06 actions)
+  publish-carries-relations:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Publishing Launch in English gives its new published row copies of the draft's links, stamped as published
+        # an article needs its description to be published
+        before: |
+          set("article", 5, #{ description: "Lift-off" });
+          set("article", 1, #{ description: "In orbit" });
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], locale: en }
+        # Stand-in for Postgres, identical on every inserting step of every scenario file:
+        # is_list_row is a computed column there (tests/schema.sql), not in the in-memory copy.
+        db: &postgres_computes |
+          let key = |t, dp| |row, id| { if row != () && row.is_list_row != (!dp || row.published_at == ()) { set(t, id, #{ is_list_row: !dp || row.published_at == () }); } };
+          for t in ["article", "global", "page", "plan", "product", "redirection", "testimonial"] { db.ensures(t, key.call(t, true)); }
+          for t in ["blog_page", "category", "faq", "logo", "product_page"] { db.ensures(t, key.call(t, false)); }
+        assert:
+          - table("article").where("document_id", "doc0bbbbbbbbbbbbbbbbbbbbb").where("locale", "en").count() == 2
+          - table("article_category").where("category_document_id", "doc0catrockets0000000000").where("is_list_row", false).count() == 2
+          # the copy keeps its place in both lists
+          - table("article_category").where("is_list_row", false).where("entry_id", "ne", 2).list()[0].article_position == 2
+          # the drafts' lists are unchanged
+          - rockets_en_list.count() == 2
+          # the history version of the published entry holds its links (tree items)
+          - table("history_version").where("entry_type", "article").where("document_id", "doc0bbbbbbbbbbbbbbbbbbbbb").first().data.contains("doc0catrockets0000000000")
+      - step: Republishing Orbit gives its published version the draft's Tools too
+        clock: +1m
+        do:
+          action: publish_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locale: en }
+        assert:
+          - orbit_pub_links.count() == 2
+          # the published row keeps its id: nothing else had to be re-linked
+          - table("article").get(2).published_at == date("2026-02-01T10:01:00Z")
+          - table("article_category").get("lnk_t_03") == ()
+      - step: After removing Tools from Orbit's draft, republishing Orbit drops Tools from its published version
+        clock: +1m
+        do: |
+          table("article_category").delete("lnk_t_02");
+          actions.publish_entries(#{ type: "article", document_ids: ["doc0aaaaaaaaaaaaaaaaaaaaa"], locale: "en" })
+        assert:
+          - orbit_pub_links.count() == 1
+          - orbit_pub_links.list()[0].category_document_id == "doc0catrockets0000000000"
+
+  discard-restores-relations:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Discarding Orbit's draft gives it the published version's categories back (Rockets only)
+        do:
+          action: discard_draft
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en }
+        assert:
+          - orbit_links.count() == 1
+          - orbit_links.list()[0].category_document_id == "doc0catrockets0000000000"
+          - orbit_links.list()[0].is_list_row == true
+          - orbit_links.list()[0].article_position == 1
+          - orbit_pub_links.count() == 1
+          - tools_en_list.count() == 0
+
+  unpublish-removes-published-links:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Unpublishing Orbit in English removes the published row's links; the draft keeps its own
+        do:
+          action: unpublish_entries
+          args: { type: article, document_ids: [doc0aaaaaaaaaaaaaaaaaaaaa], locale: en }
+        assert:
+          - table("article_category").get("lnk_t_03") == ()
+          - orbit_links.count() == 2
+          - rockets_en_list.count() == 2
+
+  delete-article-removes-links:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Deleting Launch in English takes its links with it; Rockets keeps Orbit
+        do:
+          action: delete_entries
+          args: { type: article, document_ids: [doc0bbbbbbbbbbbbbbbbbbbbb], locale: en }
+        assert:
+          - launch_links.count() == 0
+          - rockets_en_list.count() == 1
+
+  # ---------------------------------------------------------------- deleting a category (consistency.md, "Delete")
+  delete-category-cleans-links:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor gives Ed's Launch the category Tools too
+        do: |
+          table("article").where("id", 5).ref("categories").insert(#{ category_document_id: "doc0cattools000000000000" })
+        assert:
+          - tools_en_list.count() == 2
+      - step: Deleting Tools in English removes it from Orbit and Launch; the French Tools stays
+        do:
+          action: delete_entries
+          args: { type: category, document_ids: [doc0cattools000000000000], locale: en }
+        assert:
+          - result.unlinked == 2
+          - tools_en_list.count() == 0
+          - orbit_links.count() == 1
+          - launch_links.count() == 1
+          - table("category").where("document_id", "doc0cattools000000000000").count() == 1
+        # the branch starts where this step starts: Launch already lists Tools
+        what_if: [author-deletes-own-category]
+
+  author-deletes-own-category:
+    steps:
+      - step: Ann deletes her Tools in English; the link under Ed's Launch goes too (only links to what she deleted)
+        as: { app: admin, user_id: usr_author0001, user_name: Ann Author, roles: [author], locales: [] }
+        do:
+          action: delete_entries
+          args: { type: category, document_ids: [doc0cattools000000000000], locale: en }
+        assert:
+          - result.unlinked == 2
+          - launch_links.count() == 1
+          - launch_links.list()[0].category_document_id == "doc0catrockets0000000000"
+          - orbit_links.count() == 1
+
+  delete-category-locale-cleans-its-links:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The French Orbit gets the French Tools
+        do: |
+          table("article").where("id", 3).ref("categories").insert(#{ category_document_id: "doc0cattools000000000000" })
+        assert:
+          - table("article_category").where("article_id", 3).count() == 1
+      - step: Deleting only the French Tools removes the French link; Orbit's English link to Tools stays
+        do:
+          action: delete_entries
+          args: { type: category, document_ids: [doc0cattools000000000000], locale: fr }
+        assert:
+          - result.unlinked == 1
+          - table("article_category").where("article_id", 3).count() == 0
+          - tools_en_list.count() == 1
+          - table("article_category").get("lnk_t_02").category_document_id == "doc0cattools000000000000"
+
+  restore-skips-deleted-category:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: A version of Orbit lists Rockets and Tools
+        do: |
+          actions.snapshot_version(#{ type: "article", document_id: "doc0aaaaaaaaaaaaaaaaaaaaa", locale: "en" })
+        vars:
+          orbit_version: { record: history_version, from: result.version_id }
+        assert:
+          - orbit_version.tree_rows == 2
+      - step: Tools is deleted in every locale; Orbit's draft keeps Rockets only
+        clock: +1m
+        do:
+          action: delete_entries
+          args: { type: category, document_ids: [doc0cattools000000000000], all_locales: true }
+        assert:
+          - orbit_links.count() == 1
+      - step: Restoring the version brings Rockets back and counts Tools as a relation that couldn't come back
+        clock: +1m
+        do: |
+          actions.restore_version(#{ version_id: orbit_version.id })
+        assert:
+          - result.missing_relations == 1
+          - orbit_links.count() == 1
+          - orbit_links.list()[0].category_document_id == "doc0catrockets0000000000"
+
+  # ---------------------------------------------------------------- duplicate
+  clone-relations:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Duplicating Launch copies its categories, in order; the copy goes last in each category's list
+        do:
+          action: clone_entry
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en }
+        db: *postgres_computes
+        assert:
+          - table("article_category").where("article_id", result.id).count() == 1
+          - table("article_category").where("article_id", result.id).list()[0].category_document_id == "doc0catrockets0000000000"
+          - table("article_category").where("article_id", result.id).list()[0].position == 1
+          - table("article_category").where("article_id", result.id).list()[0].article_position == 3
+          - table("article_category").where("article_id", result.id).list()[0].is_list_row == true
+          - rockets_en_list.count() == 3
+      - step: Duplicating Rockets links the copy to the article drafts that list Rockets, in Rockets' order; the copy goes last in each article's list
+        do:
+          action: clone_entry
+          args: { type: category, document_id: doc0catrockets0000000000, locale: en }
+        db: *postgres_computes
+        assert:
+          # Orbit, Launch and Launch's copy (the published Orbit's link isn't copied)
+          - table("article_category").where("category_document_id", result.document_id).count() == 3
+          - table("article_category").where("category_document_id", result.document_id).sort("article_position").list().map(|l| l.article_id) == [1, 5, 7]
+          - orbit_links.count() == 3
+          - table("article_category").where("article_id", 1).where("category_document_id", result.document_id).list()[0].position == 3
+          - orbit_pub_links.count() == 1
+          - table("category").where("id", result.id).ref("articles").count() == 3
+
+  # ---------------------------------------------------------------- translations (chunk 07)
+  translate-links:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Without filling in, a new translation starts with no relations (Strapi)
+        do:
+          action: create_translation
+          args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: es }
+        db: *postgres_computes
+        assert:
+          - table("article_category").where("article_id", result.id).count() == 0
+          - result.dropped_links == 0
+      - step: The French Launch filled in from English keeps Rockets (Fusées in French) and leaves out Moon (no French version), counted
+        clock: +1m
+        do: |
+          table("article").where("id", 5).ref("categories").insert(#{ category_document_id: "doc0catmoon0000000000000" });
+          actions.save_filled_translation(#{ type: "article", document_id: "doc0bbbbbbbbbbbbbbbbbbbbb", locale: "fr", from_locale: "en" })
+        assert:
+          - result.dropped_links == 1
+          - table("article_category").where("article_id", 6).count() == 1
+          - table("article_category").where("article_id", 6).list()[0].category_document_id == "doc0catrockets0000000000"
+          - table("article_category").where("article_id", 6).list()[0].locale == "fr"
+          # first in the French Rockets' list
+          - table("article_category").where("article_id", 6).list()[0].article_position == 1
+          - table("category").where("id", 2).ref("articles").count() == 1
+      - step: A new Spanish Orbit filled in from English leaves out both categories (none has a Spanish version)
+        do:
+          action: create_translation
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: es, from_locale: en }
+        db: *postgres_computes
+        assert:
+          - result.dropped_links == 2
+          - table("article_category").where("article_id", result.id).count() == 0
+
+  link-not-a-translation-change:
+    session: { app: admin, user_id: usr_tester, user_name: Tester Testing, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The French Orbit is marked translated from English
+        do:
+          action: mark_translated
+          args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: fr }
+        assert:
+          - result.translated_at != ()
+      - step: Adding Moon to the English Orbit doesn't make the French one outdated (a relation isn't text to translate)
+        clock: +1m
+        do: |
+          import "content" as content;
+          table("article").where("id", 1).ref("categories").insert(#{ category_document_id: "doc0catmoon0000000000000" });
+          let h = #{};
+          for k in content::walk_tables() { h[k] = table(k); }
+          h.translation = table("translation");
+          content::translation_state(h, "article", "doc0aaaaaaaaaaaaaaaaaaaaa", "fr")
+        assert:
+          - result == "up_to_date"
+          - orbit_links.count() == 3
+
+  # ---------------------------------------------------------------- live-only checks
+  modified-by-relations:
+    skip: "the status reads the entry_tree_row view, which scenario tests don't compute; checked live in the web edit view (storage.md, How it is checked)"
+    steps:
+      - step: Adding Moon to the published Orbit's draft makes Orbit Modified, though no field changed
+        do: |
+          table("article").where("id", 1).ref("categories").insert(#{ category_document_id: "doc0catmoon0000000000000" })
+        assert:
+          - table("article").get(1).status == "modified"

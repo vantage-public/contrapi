@@ -94,6 +94,12 @@ to_many, single, entity, column, target_column, position_column, inverse, target
   locale) inside an Ark Dialog, title "Edit a relation", its own Save and status, and
   "Open full page" (Strapi's "Go to entry"; ours opens the same route as the list). Closing with
   unsaved changes asks as the page guard does. Its Save is independent of the outer form's.
+  Built (2026-12-24): `EditView`'s `ExistingEditor` with `embedded` (pages/EditView.tsx): the
+  same form, tabs and Save; no Publish, locale switcher, side panels or route blocker (react-router
+  keeps one blocker, so the dialog asks on close itself). ⌘S inside the dialog saves the dialog
+  (`useEditShortcuts` scope). Read-only when `$actions` lacks `save_entry` or when opened from a
+  Published tab ("Opened from the published version: read-only"). A title inside the dialog opens
+  a nested dialog. A target with no version in the entry's locale says so instead of a form.
 - `StatusBadge`: the list view's badge, reused.
 - Gallery (`/gallery`, section "Relations"): each component with empty, loading, error, one
   item, 10 items, a long title, an untitled target, a to-one, read-only, a refused save message.
@@ -137,6 +143,9 @@ a product +2, a category +3, a page +1 per relation block.
 - Category list: "Product" = `product.name`; "Articles" = `articles_count`, same popover.
 - Plan list: "Product" = `product.name`. Product list: nothing new (Strapi's layout).
 - Not sortable (Strapi neither).
+- Built (2026-12-24): `contentTypes.ts` columns with `sortable: false` and `count` (relation,
+  sort, title and document columns of the link rows); each name in the popover opens its entry.
+  A count of 0 shows "-". The names are read only while the popover is open.
 
 ## How it is checked
 

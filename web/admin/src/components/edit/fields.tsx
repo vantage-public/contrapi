@@ -6,7 +6,7 @@ import { SimpleSelect } from "../ui";
 /** A field's rules as the server describes them (`describe_fields`, lib/content.rhai). */
 export type FieldRule = {
   name: string;
-  kind: "string" | "text" | "uid" | "int" | "bool" | "blocks" | "enum" | "json" | "component" | "dynamic_zone" | "media";
+  kind: "string" | "text" | "uid" | "int" | "bool" | "blocks" | "enum" | "json" | "component" | "dynamic_zone" | "media" | "relation";
   /** a media field (chunk 08): the kinds it accepts, and whether it holds several files (in order). */
   accepts?: string[];
   multiple?: boolean;
@@ -23,7 +23,8 @@ export type FieldRule = {
   component?: string;
   single?: boolean;
   entity?: string;
-  column?: string;
+  /** components: the parent column; a to-one relation (chunk 03): the entry's column it writes. */
+  column?: string | null;
   main_field?: string | null;
   /** a dynamic zone (chunk 05): its allowed components, in the picker's order. */
   components?: ZoneComponent[];
@@ -214,6 +215,9 @@ export function JsonEditor({ rule, value, onChange, error, disabled }: Common & 
     </FieldShell>
   );
 }
+
+/* Relation rules (kind "relation", chunk 03) carry their own keys: relations/relationDraft.ts
+ * `RelationRule`, rendered by relations/RelationField.tsx, never by FieldFor. */
 
 const PLACEHOLDER = {
   relation: { icon: Link2, text: "Relations arrive with chunk 03" },

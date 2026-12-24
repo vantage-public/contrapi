@@ -1,6 +1,16 @@
 # Strapi's `populate` for relations (input for chunk 10, the Strapi v5 REST API)
 
-Not built in 03. What chunk 10's actions must return for relations, so LaunchPad's frontend
+> **Built 2026-12-24** (`lib/strapi.rhai` `relations_with`, `relation_spec`, `relation_filter`;
+> `table/strapi_rows.yaml` node `rel` and `batch`). Contract tests: 90/90 on a fresh database, the
+> "waits for 03" allowances removed; Strapi's cross-locale seed links are the one allowed
+> difference (`10-rest-api/notes/contract-tests.md`). Each populate level is one statement.
+> Decisions this note left open: a relation filter reaches only the request's version of a draft
+> & publish target (security review 2026-12-24; category.articles also narrows its links by
+> `is_list_row`), and a Public draft request is refused on every type when the drafts switch is
+> off; the version populated targets are read in is the request's `status`, also under a type without
+> draft & publish; `populate[x][sort]` on a link relation sorts the targets after the link read.
+
+What chunk 10's actions must return for relations, so LaunchPad's frontend
 works unchanged against contrapi. Strapi v5 behaviour from `refs/strapi`
 (`packages/core/core/src/services/document-service/`, `packages/core/utils/src/convert-query-params.ts`).
 

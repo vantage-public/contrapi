@@ -45,7 +45,9 @@ postgres:
     // The draft of a draft & publish type, or the only row of the others.
     let non_dp = "('blog_page', 'category', 'faq', 'product_page')";
     let version = |a| "(" + a + ".published_at IS NULL OR " + a + ".type IN " + non_dp + ")";
-    let tree = |agg, a| "(SELECT " + agg + " FROM entry_tree_row r WHERE r.entry_type = " + a + ".type AND r.entry_id = " + a + ".id)";
+    // Chunk 03: link rows (the eight link tables, lib/content.rhai link_types()) are left out: a
+    // relation isn't text to translate, as translation_walk skips link places.
+    let tree = |agg, a| "(SELECT " + agg + " FROM entry_tree_row r WHERE r.entry_type = " + a + ".type AND r.entry_id = " + a + ".id AND split_part(r.id, ':', 1) NOT IN ('article_category', 'social_media_card_logo', 'brands_logo', 'faq_block_faq', 'pricing_plan', 'related_articles_article', 'related_products_product', 'testimonials_testimonial'))";
     let stamp = "GREATEST(src.updated_at, " + tree.call("max(r.updated_at)", "src") + ")";
     let state = "CASE WHEN tg.id IS NULL THEN 'missing'" +
       " WHEN tr.id IS NULL OR tr.source_updated_at IS NULL THEN 'not_translated'" +

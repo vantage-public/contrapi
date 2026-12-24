@@ -15,6 +15,7 @@ returns:
   deleted: { type: int }
   components: { type: int }
   translations: { type: int }
+  unlinked: { type: int }
 body: |
   import "content" as content;
   if !session.is_desktop() { fail("Locales are managed on the desktop"); }
@@ -25,6 +26,7 @@ body: |
   if content::default_locale(h) == code { fail("The default locale can't be deleted"); }
   let deleted = 0;
   let components = 0;
+  let gone = #{};
   for t in content::localized() {
     let rows = table(t).where("locale", code).list();
     // Collect each row's trees while the rows exist, delete the rows, then the trees.
@@ -34,7 +36,12 @@ body: |
     content::delete_tree(h, tree);
     deleted += rows.len();
     components += tree.len();
+    gone[t] = rows;
   }
+  // Chunk 03: links and to-one relations in that locale still pointing at its deleted entries go
+  // too (content::unlink_target; consistency.md "Delete"): other locales' links stay.
+  let unlinked = 0;
+  for t in gone.keys() { unlinked += content::unlink_rows(h, t, gone[t]); }
   let translations = 0;
   for tr in table("translation").where("locale", code).list() {
     table("translation").delete(tr.id);
@@ -56,4 +63,4 @@ body: |
     if planned[rk] { table("release_action").delete(a.id); }
   }
   table("locale").delete(code);
-  #{ deleted: deleted, components: components, translations: translations }
+  #{ deleted: deleted, components: components, translations: translations, unlinked: unlinked }

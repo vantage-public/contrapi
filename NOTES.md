@@ -344,6 +344,52 @@ pieces once instead of copying it at every step (the page preset went from 16 ms
 | core-relation-draft-target | 200 | 1 | 239 | 10.6 | 6.8 | 7.6 |
 | core-relation-published-target | 200 | 1 | 239 | 10.9 | 4.5 | 5.9 |
 
+## Chunk 03 relations
+
+Measured 2026-12-24, local profile, seed data, Chromium at 1280 px, query log on; desktop
+Vantage Nightly. Lists and edit views opened warm by a fresh page load (as Rita Reviewer; the
+picker, dialog and saves as Edna, editor), each left 8-10 s. Counts are queries on `contrapi`
+for the screen's own tables; every open also has the shell (`locale`, stages, workflow types,
+menu dots, To publish pill, `translation_todo`) and the session re-check gets on `people`, as in
+the chunks above. "Visible" is page load to the screen's first relation on screen (Playwright).
+Scratch: `agents/chunks/03-relations/performance/`.
+
+| screen | queries on open | slowest query | visible | changed |
+|---|---|---|---|---|
+| Articles list (en, 3 rows) | 1 window (the Categories count is a subquery in it) + 2 counts + a 1-row window + 1 `record_actions` list + 2 `entry_release` windows | 35.6 ms (the window) | not timed; its queries span 230 ms | nothing |
+| Categories list (en, 9 rows) | 1 window (Product name and Articles count in it) + 1 count + 1 list; in fr, or when the 1-row window comes first: 1 + 9 one-row windows | 19.3 ms | not timed; its queries span 180 ms (en), 330 ms (fr) | nothing; the one-row windows are FEEDBACK.md "A web list's window is read one row per query" |
+| Plans list (en, 4 rows) | 1 count + 1 window (Product name in it) + 1 list | 19.4 ms | 221 ms | nothing |
+| Products list (en, 5 rows) | 2 counts + 6 one-row windows + 1 list | 17.9 ms | 323 ms | nothing (the same FEEDBACK.md entry) |
+| Article edit view (3 categories) | Categories: **1** `article_category` window by `article_id` (names and documents are dotted columns in it); the rest as chunk 06 (record versions, count, next/previous window, block, SEO, block content) | 61.5 ms (next/previous window) | 746 ms | nothing |
+| Category edit view (product + 3 articles) | Articles: 1 `article_category` window (category order) + 1 `article` window by `document_id IN (…)` (each one's status); Product: none (`product.name` rides in the record) | 27.0 ms (`translation_todo`); its own reads 4.5-19.7 ms | 330 ms | nothing |
+| Plan edit view | Product: 1 `product` window by `document_id`; perks and CTA as chunk 04 | 37.7 ms (the product window) | 323 ms | nothing |
+| Product edit view (2 plans, 0 categories) | Plans: 1 `plan` window, Categories: 1 `category` window (each by `product_document_id`, in `product_position` order) | 29.3 ms (plans) | 326 ms | nothing |
+| Homepage edit view (pricing + brands blocks) | as chunk 05: 1 content read per block type; `plans_count` / `logos_count` are subqueries in it; a block's relation list is read only when the block opens | 62.6 ms (next/previous window) | 326 ms | nothing |
+| Global (navbar and footer logos) | 1 `logo` window by `document_id` for the logo; navbar, footer, links as chunk 04 | 42.9 ms (the API's first open of `global`) | 218 ms | nothing |
+| List popover ("3 categories") | 1 `article_category` window, on open only | 5.1 ms | — | nothing |
+| Picker (an article's Categories) | 1 `category` window (candidates, `NOT IN` the linked ones), + 1 per search (debounced) | 12.4 ms | — | nothing |
+| Related-entry dialog (a category from an article) | 1 versions window + 1 `record_actions` list + 1 `article_category` window + 1 `product` window + 1 `article` window (statuses) | 23.5 ms | — | nothing |
+| Desktop: articles, categories, plans, products | 1 window each (rollups are subqueries in it) | 20.8 / 9.8 / 17.2 / 22.9 ms | — | nothing |
+| Desktop: article_category, pricing_block_components, navbar_components | 1 window each | 3.0 / 2.7 / 3.1 ms | — | nothing |
+| Idle 60 s: web article edit view + category list, desktop page open | 4 queries in the minute (the 30 s session re-check), 0 on `contrapi` | — | — | — |
+| A category write (its `product_position`) with the web products list open | before: 4 `product` windows + 1 count (3 `product` watch events) for `plans_count` / `categories_count`, which no screen shows; after: 0 | — | — | `product` no longer `listen`s to `plan` and `category` (`table/product.yaml`) |
+| Save on the web: remove one category from an article (1 link delete), category list, product list and desktop Categories open | 103 queries in 15 s: 51 `category` windows (the list re-read 5 times, each as 10 one-row windows), 19 `article` windows, the write, history; adding it back: 120. The API feed then warned "entity `categories` made 109 background queries in the last minute" | — | — | nothing in the app: FEEDBACK.md "One change re-reads an API collection once per watcher" |
+
+No query per row in any screen: relation columns in lists are subqueries in the list's own
+SELECT, every relation field is one read for all its entries, and popovers, pickers and dialogs
+read only when opened. Stalls 0 over the desktop pages.
+
+**The background-query warnings.** One write to a listened table (here `article_category`,
+which `category` listens to for `articles_count`) re-reads each open API collection of the table
+several times: 5 with the desktop's Categories page open (3 `category` watch events), 4 without
+it (2), and 0 once the table stopped listening (tried, then put back). Each re-read of a web list
+is then 10 one-row windows. Two saves within a minute pass the API's warning. The listens that
+remain each feed something on screen: `category` ← `article_category` (Articles count) and
+`product` (Product name); `plan` ← `product` (Product name); `article`, `page`, `blog_page`,
+`product_page` ← the link tables (their status: `entry_tree_row` holds the links). Dropping them
+would trade a burst per save for stale lists, so they stay. `product` ← `plan`, `category` fed
+only counts nobody shows, so those two went.
+
 ## What is left, and why
 
 - **Each save re-reads every open collection of the table twice**: once after the API's own

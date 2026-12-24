@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Chunk 03: social_media_card.logos, one row per social media card row and logo document. A link component
+# under the component row (lib/content.rhai link_types()), shaped like `perk`: `position` is its
+# place in the component's list. The stamps (entry, creator, locale) and the version key
+# `is_list_row` are copied from the component's entry row on insert and never change, so a block
+# in a draft reads drafts and one in a published row reads published rows, in the entry's locale.
+# Spec: agents/chunks/03-relations/notes/component-relations.md, storage.md ("Link components")
+datasource: contrapi
+title: Social media card logo
+deny: { actions: [delete_all] }
+columns:
+  id: { type: string, flags: [id, auto] }
+  social_media_card_id: { type: string, label: Social media card, flags: [mandatory], references: { table: social_media_card, kind: has_one, name: social_media_card } }
+  logo_document_id:
+    type: string
+    label: Logo
+    flags: [mandatory]
+    references:
+      table: logo
+      kind: has_one
+      name: logo
+      keys: { document_id: logo_document_id }
+  logo.company: { type: string, flags: [title], label: Company }
+  position: { type: int, label: Position }
+  updated_at: { type: timestamp, label: Updated }
+  # The entry row this belongs to, its creator and locale, and its version (true under a draft or
+  # a type without draft & publish, false under a published row): stamped on insert, never changed.
+  entry_type: { type: string, label: Entry type }
+  entry_id: { type: int, label: Entry }
+  created_by_id: { type: string, label: Created by }
+  locale: { type: string, label: Locale }
+  is_list_row: { type: bool, label: Under the draft }
+# Every writer (web saves, actions, the desktop, scripts) passes these rules, in lib/content.rhai:
+# the component rules (one parent, the published-row lock, the entry's stamps) and the link rules
+# (the target exists in the link's locale, once per component, never re-pointed).
+hook:
+  normalise: |
+    import "content" as content;
+    content::component_normalise("social_media_card_logo", record, stored, op, now())
+  before_insert: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    content::component_before_insert("social_media_card_logo", h, record)
+  before_patch: |
+    import "content" as content;
+    let refusal = content::component_moved("social_media_card_logo", patch, stored);
+    if refusal == () { refusal = content::link_moved("social_media_card_logo", patch, stored); }
+    if refusal != () { throw refusal; }
+    patch
+  validate: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_validate("social_media_card_logo", h, record, stored, op, session);
+    if refusal == () { refusal = content::link_validate("social_media_card_logo", h, record, stored, op); }
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::link_delete_refusal("social_media_card_logo", h, id, row, session);
+    if refusal != () { throw refusal; }

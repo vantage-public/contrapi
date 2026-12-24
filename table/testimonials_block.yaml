@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=./table-schema-1.json
 # The content of a Testimonials block (Strapi dynamic-zone.testimonials): one row per block, under its `block` row.
-# Relation fields inside it wait for chunk 03.
+# Its testimonials (chunk 03) are link rows of `testimonials_testimonial`.
 # Spec: agents/chunks/05-dynamic-zones/notes/storage.md; fields: agents/chunks/04-components/notes/storage.md
 datasource: contrapi
 title: Testimonials
@@ -18,6 +18,11 @@ columns:
   # never changed: the editorial rule (datasource/contrapi.yaml) guards the row by them.
   created_by_id: { type: string, label: Created by }
   locale: { type: string, label: Locale }
+  # Chunk 03: how many entries its testimonials lists (component-relations.md).
+  testimonials_count: { type: int, label: Testimonials, rollup: { relation: testimonials, op: count } }
+# Chunk 03: testimonials_block.testimonials, link rows under this row in its list's order (`position`).
+references:
+  testimonials: { table: testimonials_testimonial, kind: has_many, foreign_key: testimonials_block_id }
 # Every writer (web saves, actions, the desktop, scripts) passes these rules, in
 # lib/content.rhai (agents/chunks/05-dynamic-zones/notes/storage.md, "Hooks").
 hook:

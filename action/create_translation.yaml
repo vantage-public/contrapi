@@ -26,6 +26,8 @@ returns:
   id: { type: int }
   components: { type: int }
   source_changed: { type: bool }
+  # Chunk 03: filled-in relations left out because their entry has no version in this locale.
+  dropped_links: { type: int }
 body: |
   import "content" as content;
   // Who (chunk 09): Super Admin, Editor (within their languages), a Translator in theirs, and
@@ -73,6 +75,11 @@ body: |
     if source != () { rec[f.name] = source[f.name]; }
   }
   for k in values.keys() { rec[k] = values[k]; }
+  // Chunk 03: a filled-in link to an entry with no version in this locale is left out, counted.
+  let dropped = 0;
+  if source != () {
+    for n in content::missing_relation_fields(h, t, rec, source, locale) { rec[n] = (); dropped += 1; }
+  }
   rec.document_id = doc;
   rec.locale = locale;
   let id = table(t).insert(rec);
@@ -80,7 +87,10 @@ body: |
   let changed = false;
   let snapshot = ();
   if source != () {
-    components = content::copy_tree(h, t, source.id, id, false);
+    // Chunk 03 (Addition 4): links whose target has no version in this locale are left out, counted.
+    let copied = content::copy_tree_with(h, t, source.id, id, false, #{ drop_missing_targets: true });
+    components = copied.rows;
+    dropped += copied.dropped_links;
     // One walk of the source: its latest change (did it move since the fill?) and its values.
     let walk = content::translation_walk(h, t, source);
     if args.filled_at != () {
@@ -104,4 +114,4 @@ body: |
   h.history_version = table("history_version");
   content::write_snapshot(h, t, table(t).get(id), "created",
     #{ author: content::version_author(session, desktop), days: app.history_retention_days, now: now(), restored_from: () });
-  #{ id: id, components: components, source_changed: changed }
+  #{ id: id, components: components, source_changed: changed, dropped_links: dropped }

@@ -28,7 +28,12 @@ body: |
     public_drafts: app.strapi_public_drafts, default_locale: dl });
   while run.out == () {
     let rows = [];
-    for a in run.reads { rows.push(table("strapi_rows", a).list()); }
+    // A populate level's reads go as one statement (strapi::batchable), the root read alone.
+    if strapi::batchable(run.reads) {
+      rows = strapi::unbatch(table("strapi_rows", strapi::batch_args(run.reads)).list());
+    } else {
+      for a in run.reads { rows.push(table("strapi_rows", a).list()); }
+    }
     run = strapi::resume(run, rows);
   }
   if run.caller != () && strapi::token_touch_due(run.caller, now()) {

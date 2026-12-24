@@ -21,6 +21,8 @@ params:
 returns:
   components: { type: int }
   source_changed: { type: bool }
+  # Chunk 03: filled-in relations left out because their entry has no version in this locale.
+  dropped_links: { type: int }
 body: |
   import "content" as content;
   // Who (chunk 09): anyone who may write in the target language (the check below); whose
@@ -54,10 +56,16 @@ body: |
   let rec = #{};
   for f in content::fields(t) { rec[f.name] = source[f.name]; }
   for k in values.keys() { rec[k] = values[k]; }
+  // Chunk 03: a filled-in link to an entry with no version in this locale is left out, counted.
+  let dropped = 0;
+  for n in content::missing_relation_fields(h, t, rec, source, locale) { rec[n] = (); dropped += 1; }
   table(t).patch(target.id, rec);
   // Its trees: the source's, copied (the old ones go first, children first).
   content::delete_tree(h, content::component_tree(h, t, target.id));
-  let components = content::copy_tree(h, t, source.id, target.id, false);
+  // Chunk 03 (Addition 4): links whose target has no version in this locale are left out, counted.
+  let copied = content::copy_tree_with(h, t, source.id, target.id, false, #{ drop_missing_targets: true });
+  let components = copied.rows;
+  dropped += copied.dropped_links;
   // One walk of the source: its latest change (did it move since the fill?) and its values.
   let walk = content::translation_walk(h, t, source);
   let changed = false;
@@ -80,4 +88,4 @@ body: |
   let first = content::newest_version(h, t, doc, locale) == ();
   content::write_snapshot(h, t, after, if first { "created" } else { "saved" },
     #{ author: content::version_author(session, desktop), days: app.history_retention_days, now: now(), restored_from: () });
-  #{ components: components, source_changed: changed }
+  #{ components: components, source_changed: changed, dropped_links: dropped }

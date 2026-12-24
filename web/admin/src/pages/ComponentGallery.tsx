@@ -36,7 +36,9 @@ const RULES: Record<string, FieldRule[]> = {
     comp("policy_links", "Policy links", "link", false, "links", "footer_policy_links_id", "text"),
     comp("social_media_links", "Social media links", "link", false, "links", "footer_social_media_links_id", "text")],
 };
-for (const [k, r] of Object.entries(RULES)) if (!cachedRules(k)) primeRules(k, r);
+// The sample rules go into the shared cache only once the gallery draws: primed when this module
+// loaded, they hid the server's own rules from the edit view (chunk 03's navbar and footer logo).
+const primeSampleRules = () => { for (const [k, r] of Object.entries(RULES)) if (!cachedRules(k)) primeRules(k, r); };
 
 const PERKS = comp("perks", "Perks", "perk", false, "perks", "plan_perks_id", "text");
 const CTA = comp("cta", "CTA", "button", true, "buttons", "plan_id", "text");
@@ -55,6 +57,7 @@ const PRO_PERKS = rows("perk", [
 /** A sample draft: `lists` are [parent key, rule, rows] as the server would send them. */
 function useSample(lists: [string, ComponentRule, RowModel[]][], setup?: (d: ComponentDraft) => void) {
   return useMemo(() => {
+    primeSampleRules();
     const d = new ComponentDraft(cachedRules);
     for (const [parent, rule, rs] of lists) d.setLive(listKey(parent, rule.name), rule.component, rule.entity, rs);
     setup?.(d);

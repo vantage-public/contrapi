@@ -5,9 +5,11 @@ import { createContext, useContext, useEffect, useRef, useState, useSyncExternal
 import { entityOf, useDb } from "../../db";
 import { ComponentDraft, ROOT, isComponentRule, listKey, type ComponentRule, type RowModel } from "./componentDraft";
 import { FieldFor } from "./form";
-import { FieldPlaceholder, type FieldRule } from "./fields";
+import type { FieldRule } from "./fields";
 import { useFieldRules } from "./hooks";
 import { MediaListArea, isMediaListRule } from "../media/field";
+import { StoringRelationField, ToOneRelationField } from "./relations/RelationField";
+import { isStoringListRule, isToOneRule } from "./relations/relationDraft";
 
 /*
  * Component fields in the edit form (agents/chunks/04-components/notes/web-form.md):
@@ -16,17 +18,18 @@ import { MediaListArea, isMediaListRule } from "../media/field";
  * its nested components). The form state is a `ComponentDraft`; nothing is written before Save.
  */
 
-type Ctx = { draft: ComponentDraft; readOnly: boolean; live: boolean };
+type Ctx = { draft: ComponentDraft; readOnly: boolean; live: boolean; locale: string | null };
 const DraftContext = createContext<Ctx | null>(null);
 
 /**
  * The draft every component field below reads and writes. `live`: lists load from the API
- * (the edit view); without it they show what the draft was given (the gallery).
+ * (the edit view); without it they show what the draft was given (the gallery). `locale`: the
+ * entry's (null when its type has none), for the relation fields inside components (chunk 03).
  */
-export function ComponentsProvider({ draft, readOnly = false, live = true, children }: {
-  draft: ComponentDraft; readOnly?: boolean; live?: boolean; children: ReactNode;
+export function ComponentsProvider({ draft, readOnly = false, live = true, locale = null, children }: {
+  draft: ComponentDraft; readOnly?: boolean; live?: boolean; locale?: string | null; children: ReactNode;
 }) {
-  return <DraftContext.Provider value={{ draft, readOnly, live }}>{children}</DraftContext.Provider>;
+  return <DraftContext.Provider value={{ draft, readOnly, live, locale }}>{children}</DraftContext.Provider>;
 }
 
 export function useCtx(): Ctx {
@@ -39,22 +42,6 @@ export function useCtx(): Ctx {
 
 /** Re-renders the caller when the draft changes (for Save's enabled state). */
 export const useDraftVersion = (draft: ComponentDraft) => useSyncExternalStore(draft.subscribe, draft.getVersion);
-
-/** Fields that wait for a later chunk, in their place inside a component. */
-const WAITING: Record<string, { name: string; label: string; kind: "relation" | "media"; after: string | null }[]> = {
-  navbar: [{ name: "logo", label: "Logo", kind: "relation", after: "left_navbar_items" }],
-  footer: [{ name: "logo", label: "Logo", kind: "relation", after: null }],
-  // Chunk 08: media fields are real fields now (seo.meta_image_id, person.image_id,
-  // social_icon_link.image_id), described by the server like any other.
-  // Inside dynamic-zone blocks (chunk 05): relations wait for 03, media for 08.
-  brands_block: [{ name: "logos", label: "Logos", kind: "relation", after: "sub_heading" }],
-  social_media_card: [{ name: "logos", label: "Logos", kind: "relation", after: "span" }],
-  faq_block: [{ name: "faqs", label: "FAQs", kind: "relation", after: "sub_heading" }],
-  pricing_block: [{ name: "plans", label: "Plans", kind: "relation", after: "sub_heading" }],
-  related_articles_block: [{ name: "articles", label: "Articles", kind: "relation", after: "sub_heading" }],
-  related_products_block: [{ name: "products", label: "Products", kind: "relation", after: "sub_heading" }],
-  testimonials_block: [{ name: "testimonials", label: "Testimonials", kind: "relation", after: "sub_heading" }],
-};
 
 const span = (n: number) => ({ "--span": `span ${n} / span ${n}` }) as CSSProperties;
 const cellCls = "col-span-12 min-w-0 @lg:[grid-column:var(--span)]";
@@ -176,9 +163,10 @@ const headerOf = (draft: ComponentDraft, rule: ComponentRule, key: string) => {
 /**
  * Reordering a list: pointer drag (the handle starts it, a row takes the drop) and the keyboard
  * on the handle (Space or Enter grabs and drops, arrows move, Escape cancels), announced to
- * screen readers. Shared by repeatable components and dynamic zones.
+ * screen readers. Shared by repeatable components, dynamic zones and relation lists (chunk 03,
+ * which hand in their own `move`).
  */
-export function useReorder(draft: ComponentDraft, lk: string, keys: string[], name: (key: string) => string,
+export function useReorder(draft: Pick<ComponentDraft, "move">, lk: string, keys: string[], name: (key: string) => string,
   readOnly: boolean, onGrab: () => void) {
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
@@ -332,35 +320,37 @@ export const RepeatableField = observer(({ rule, parentKey, loadable = false }: 
 
 /** A component's fields, in its layout, with nested components as their own fields. */
 export const ComponentFields = observer(({ table, rowKey }: { table: string; rowKey: string }) => {
-  const { draft, readOnly } = useCtx();
+  const { draft, readOnly, locale } = useCtx();
   const { rules, error } = useFieldRules(table);
   if (error) return <p role="alert" className="text-sm text-red-700">{error}</p>;
   if (!rules) return <Loading />;
   const errs = draft.errorsOf(rowKey);
   const savedId = draft.isNew(rowKey) ? null : rowKey;
-
-  // The cells: the fields, with the fields that wait for a later chunk in their place.
-  const cells: ({ rule: FieldRule } | { waiting: (typeof WAITING)[string][number] })[] = [];
-  const waiting = WAITING[table] ?? [];
-  for (const w of waiting.filter((x) => x.after === null)) cells.push({ waiting: w });
-  for (const r of rules) {
-    cells.push({ rule: r });
-    for (const w of waiting.filter((x) => x.after === r.name)) cells.push({ waiting: w });
-  }
+  // Chunk 03: the relation fields inside a component, in the server's order (lib/content.rhai
+  // form_fields): a link list (a pricing block's plans) hangs from this row in the same draft;
+  // a to-one (the navbar's logo) is a column of this row.
+  const entry = { locale, model: null };
 
   return (
     <div className="@container flex flex-col gap-3">
       {errs[""] && <p role="alert" className="text-sm text-red-600">{errs[""]}</p>}
       <div className="grid grid-cols-12 gap-4">
-        {cells.map((c) => {
-          if ("waiting" in c) {
+        {rules.map((r) => {
+          if (isStoringListRule(r)) {
             return (
-              <div key={c.waiting.name} style={span(6)} className={cellCls}>
-                <FieldPlaceholder label={c.waiting.label} kind={c.waiting.kind} />
+              <div key={r.name} className="col-span-12 min-w-0">
+                <StoringRelationField rule={r} entry={entry} draft={draft} parentId={savedId} parentKey={rowKey} readOnly={readOnly} />
               </div>
             );
           }
-          const r = c.rule;
+          if (isToOneRule(r)) {
+            return (
+              <div key={r.name} style={span(6)} className={cellCls}>
+                <ToOneRelationField rule={r} entry={entry} value={draft.value(rowKey, r.column)}
+                  onChange={(v) => draft.set(rowKey, r.column, v)} readOnly={readOnly} error={errs[r.name] ?? null} />
+              </div>
+            );
+          }
           if (isComponentRule(r)) {
             return (
               <div key={r.name} className="col-span-12 min-w-0">

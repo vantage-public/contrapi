@@ -11,6 +11,15 @@ import { useDb } from "../db";
 export type DeleteRequest = { documentIds: string[]; allLocales: boolean; title?: string };
 
 /**
+ * The toast after a delete: what went, and (chunk 03) how many relations of other entries that
+ * pointed at it were removed with it (delete_entries' `unlinked`).
+ */
+export function deletedText(what: string, unlinked: number): string {
+  if (unlinked <= 0) return what;
+  return `${what}. ${unlinked === 1 ? "1 relation" : `${unlinked} relations`} from other entries removed`;
+}
+
+/**
  * Strapi's "Are you sure?" before deleting entries: one entry from the row menu, or the ticked
  * ones from the selection bar. On a localized type it asks which locales go. One run of
  * delete_entries: everything or nothing.
@@ -22,7 +31,7 @@ export const DeleteDialog = observer(function DeleteDialog({
   locale: string;
   request: DeleteRequest;
   onClose: () => void;
-  onDeleted: (deleted: number) => void;
+  onDeleted: (deleted: number, unlinked: number) => void;
 }) {
   const db = useDb();
   const [scope, setScope] = useState<"locale" | "all">(request.allLocales ? "all" : "locale");
@@ -72,7 +81,8 @@ export const DeleteDialog = observer(function DeleteDialog({
       setError(outcome.error?.message ?? "The entries could not be deleted");
       return;
     }
-    onDeleted((outcome.value as { documents?: number } | undefined)?.documents ?? n);
+    const v = outcome.value as { documents?: number; unlinked?: number } | undefined;
+    onDeleted(v?.documents ?? n, v?.unlinked ?? 0);
   }
 
   const radio = "flex cursor-pointer items-center gap-2 py-1";

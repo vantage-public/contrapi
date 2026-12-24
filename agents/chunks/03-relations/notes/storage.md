@@ -44,6 +44,19 @@ version key on both sides: a draft reads drafts, a published row reads published
 category (always `true`) reads drafts. Locale: same locale; a target without i18n (logo)
 joins on the document only, so no key is ever NULL (a NULL key matches nothing in 1.21).
 
+**Where the key comes from (2026-12-24, architect and Romans; trial:
+`generated-key-trial.md`):**
+
+| table | `is_list_row` |
+|---|---|
+| content types with draft & publish (article, global, page, plan, product, redirection, testimonial) | computed by Postgres: `GENERATED ALWAYS AS (published_at IS NULL) STORED` |
+| content types without (blog_page, category, faq, logo, product_page) | computed by Postgres: `GENERATED ALWAYS AS (true) STORED` (a constant) |
+| link tables (`article_category` and the seven component links) | a stored value copied from the owning entry row when the link is inserted (`component_before_insert`, with `locale` and `created_by_id`); never changed after |
+
+The table YAML flags the computed ones `calculated`: nothing in the app writes them, the API
+serves them read-only. No hook sets them and no CHECK holds them. A link has no `published_at`
+of its own, so its key can't be computed from its own row; it is a stamp, like its `locale`.
+
 ### Experiments (2026-12-22, Vantage 1.21.6, reverted)
 
 Temporary columns, a `zz_article_category` table and YAML edits on plan, product, category and
@@ -69,12 +82,13 @@ is the same over the three-key `product.plans` (`via`, and the client's `plan.pr
 | `expr:` column `is_draft` / `is_list_row` | can't be a key (E1). Rejected. |
 | A literal on one side (`is_draft: { value: true }`, for "the target's draft") | not in 1.21. Not needed: category's own `is_list_row` is the literal `true`. |
 | Folded text keys (`entry_key`, …) | rejected by the user (drift, duplicated state, every relation tied to its target's shape). |
-| **Stored `is_list_row boolean NOT NULL`, set by `content::normalise`, held by a `CHECK`** | **Chosen.** One column on each of the 12 content tables, the same name and values the lists and the API already filter on (`where({ is_list_row: true })` keeps working). It can't drift: Postgres refuses any row where it disagrees with `published_at`, whoever writes (desktop, SQL, import). A row's version never changes after insert (`content::validate`: "Only publishing changes what is published"), so the hook sets it once. Scenario tests see it too (they don't compute `expr:` columns, the reason `status` scenarios are skipped). Not a generated column: the skill says those break inserts made through a relation, and scenario tests don't compute them. |
+| Stored `is_list_row boolean NOT NULL`, set by `content::normalise`, held by a `CHECK` | The 2026-12-22 choice; **replaced 2026-12-24** by the computed column below. Never built. |
+| **A column Postgres computes (`GENERATED ALWAYS AS (…) STORED`), flagged `calculated`** | **Chosen (2026-12-24).** One column on each of the 12 content tables, the same name and values the lists and the API already filter on (`where({ is_list_row: true })` keeps working). Postgres owns the value: no hook, no CHECK, no drift; a write to it is refused by Postgres. Known costs: inserting a row *through* a relation fails, because Vantage fills the key column (FEEDBACK.md; not needed here: linking is a patch of the storing row); scenario tests don't compute it, so fixtures carry it and inserting steps add the stand-in `db:` callback (`../../../../tests/scenarios/product-relations.yaml`). |
 
 What the user rejected in the folded keys and why this differs: the folded key repeated three
 columns as text, could drift silently, and changed meaning with the target's shape. Here the
-key is one boolean that Postgres itself checks against `published_at`, the relation YAML states
-the rule over ordinary columns, and turning draft & publish on for a type is one CHECK change.
+key is one boolean that Postgres computes from `published_at`, the relation YAML states the
+rule over ordinary columns, and turning draft & publish on for a type is one column change.
 
 ## The relations, their keys and where they are stored
 
@@ -142,15 +156,12 @@ Catalogue additions in `lib/content.rhai` (names binding):
 ### Schema (`tests/schema.sql`, Postgres; also run on an existing database)
 
 ```sql
--- the version key on all 12 content tables (D&P: article, global, page, plan, product,
--- redirection, testimonial)
-ALTER TABLE <t> ADD COLUMN IF NOT EXISTS is_list_row boolean;
-UPDATE <t> SET is_list_row = (published_at IS NULL) WHERE is_list_row IS NULL;
-ALTER TABLE <t> ALTER COLUMN is_list_row SET NOT NULL,
-  ADD CONSTRAINT <t>_is_list_row CHECK (is_list_row = (published_at IS NULL));
+-- the version key on all 12 content tables, computed by Postgres (D&P: article, global, page,
+-- plan, product, redirection, testimonial)
+ALTER TABLE <t> ADD COLUMN IF NOT EXISTS is_list_row boolean
+  GENERATED ALWAYS AS (published_at IS NULL) STORED;
 -- types without D&P: blog_page, category, faq, logo, product_page
-ALTER TABLE <t> ADD COLUMN IF NOT EXISTS is_list_row boolean NOT NULL DEFAULT true,
-  ADD CONSTRAINT <t>_is_list_row CHECK (is_list_row);
+ALTER TABLE <t> ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (true) STORED;
 -- the dotted columns need one target row per key set (skill: two matches fail on Postgres)
 CREATE UNIQUE INDEX IF NOT EXISTS <t>_doc_locale_version ON <t> (document_id, locale, is_list_row);
 
@@ -187,9 +198,8 @@ safety net; actions still delete links themselves (scenario tests don't run casc
 
 ### Tables (`table/*.yaml`)
 
-- All 12 content tables: `is_list_row: { type: bool, label: List row }` becomes a stored column
-  (the `expr:` goes); `content::normalise` sets it on every write:
-  `record.is_list_row = !has_draft_and_publish(t) || record.published_at == ()`.
+- All 12 content tables: `is_list_row: { type: bool, label: List row, flags: [calculated] }`,
+  the column Postgres computes (the `expr:` goes). Nothing in the app sets it.
 - `table/article_category.yaml` (title "Article category"), shaped like a component table
   (`table/perk.yaml`): `id` (string, id, auto); `article_id` int with `references: { table:
   article, kind: has_one, name: article }`, dotted `article.title`, `article.document_id`;
@@ -232,8 +242,9 @@ component `validate` after `component_validate`; `h` holds `walk_tables()`):
 - the published-row lock, owner and language rules: already `component_validate` /
   `entry_refusal` and the editorial rule ("The published version can't be edited; edit the
   draft and publish it", "You may only change your own entries").
-- `before_delete`: `component_delete_refusal`, plus: a link whose **target is gone** in its
-  locale may always go (cleanup after the target was deleted, `consistency.md`).
+- `before_delete`: `component_delete_refusal`. The delete actions' cleanup of links whose
+  target was deleted gets past the published-row lock by opening the entry with the
+  `publishing` flag, never by a read (`consistency.md`, "Delete").
 - `article_position` / `position` default (before_insert): `with_position` gives `position`;
   `article_position` = last in `(category_document_id, locale, is_list_row)` + 1.
 - `component_normalise` for links: `updated_at` moves on insert and when `position` changes,
@@ -247,10 +258,9 @@ Content tables (`content::validate`, plan and category; `h` gains `product`):
 - `normalise`: `product_document_id` cleared → `product_position` = `()`; set or changed with no
   `product_position` given → last of that product's list (same locale, same `is_list_row`) + 1.
 - `content_changed` ignores `product_position` (the order belongs to the product's list).
-- Clearing a pointer at a gone target on a published row (delete cleanup): the published-row
-  lock lets a patch through whose only change is `product_document_id → ()` while no product
-  row exists for it in the row's locale (an integrity cleanup, like a component whose entry is
-  gone). Nothing else gets past the lock.
+- Clearing a pointer at a deleted target on a published row (delete cleanup): the delete
+  actions open the row with the `publishing` flag, which only the actions in the table's
+  `publishing` invariant may set. Nothing else gets past the lock.
 
 ### API (`api/admin.yaml`)
 
@@ -279,8 +289,9 @@ The generated client then has `Articles.categories`, `Categories.articles`, `Pro
   and `via` over the admin API on `products.plans` (three keys).
 - The writes and refusals: `../scenarios/relations.yaml`.
 - Desktop: Article, Category, Plan, Product pages show their relation tabs with names.
-- Drift: `SELECT count(*) FROM <t> WHERE is_list_row <> (published_at IS NULL)` can't be
-  anything but 0 (the CHECK), so no check is needed.
+- Drift: none possible on content tables (Postgres computes the key). A link's copied key can
+  only differ from its entry's if the entry moved between versions, which `content::validate`
+  refuses ("Only publishing changes what is published").
 
 ## Seed (`../seed/`)
 
@@ -293,6 +304,6 @@ The generated client then has `Articles.categories`, `Categories.articles`, `Pro
   `product_document_id`, `product_position`.
 - `component_links.json`, `component_logo.json`: `component-relations.md`.
 - `export_links.py`: re-exports the component ones from the reference LaunchPad Postgres.
-- Not exported, filled by `tests/make_seed.py` with the statements `tests/schema.sql` runs:
-  `is_list_row` of every content row; each link's `locale`, `is_list_row`, `entry_type`,
+- Not exported, filled by `tests/make_seed.py` with the statements `tests/schema.sql` runs
+  (a content row's `is_list_row` is computed by Postgres): each link's `locale`, `is_list_row`, `entry_type`,
   `entry_id`, `created_by_id` and `updated_at` from its parent row, as for component rows.

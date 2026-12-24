@@ -49,6 +49,14 @@ Scenarios: `../scenarios/relations.yaml`. Re-specced 2026-12-22 against what chu
   (Strapi's "Publish without relations" does the same as Publish in ours: nothing is dropped).
   Bulk publish shows the total. Discard's confirm needs no line (discard restores the published
   links, nothing goes public).
+  - Built (48a2769): `content::draft_relation_count` counts each target document **once per
+    entry** (a plan in two pricing blocks of one page is 1); bulk publish adds the entries up.
+    The action takes `locale` or `locales` (`content::locale_pairs`, as `check_publish`), at most
+    100 entry × locale pairs, and writes nothing. A failed count publishes without asking.
+  - Wording, the same on every path (edit view's Publish, bulk Publish's confirm, Publish
+    Multiple Locales' line under the table): "This entry is related to N draft entries. They will
+    appear on the live site once those entries are published." ("1 draft entry … It will appear …
+    once that entry is published"; "These entries are" / "These locales are" for several).
 - Q2 (open): a product-side change (adding a plan to a product, reordering its plans) is a change
   of the plans; it goes public when the **plan** is published, not the product.
 
@@ -74,10 +82,11 @@ Scenarios: `../scenarios/relations.yaml`. Re-specced 2026-12-22 against what chu
   target document **in that locale** (any locale when the target type isn't localized), on every
   version; clears `product_document_id` / `logo_document_id` (and `product_position`) on the
   rows that point at it. Returns how many it changed (the actions add it to their counts).
-  - The published-row lock: the link `before_delete` lets a link whose target is gone go, and
-    the content and component validates let a patch through whose only change is clearing a
-    pointer at a gone target (`storage.md`). Integrity cleanups, like component rows whose entry
-    is gone; nothing else passes.
+  - The published-row lock: the delete actions open the rows they clean with the `publishing`
+    flag, as publishing does (set first, cleared last), and only the actions listed in each
+    table's `publishing` invariant (publish, release, delete_entries, delete_locale and the
+    content API's create, update and delete) may set it. No read decides it: what a caller can
+    or can't see never opens the lock (security review, 2026-12-24).
   - Rights: editors and super admins pass the editorial rule in the target's language (a link
     has its source's locale, the same as the target's). An author deleting their own category
     clears links under other people's articles; `delete_entries` already runs with the author
@@ -85,6 +94,20 @@ Scenarios: `../scenarios/relations.yaml`. Re-specced 2026-12-22 against what chu
     the cleanup touches only links to what was deleted). `delete_locale` is super admin only.
   - A deleted locale of a target (French "contenu" deleted) removes French links only; links to
     other locales of the document stay.
+  - Built (48a2769): `unlink_target` does nothing while the target document still has a row in
+    that locale (deleting only the published version of a localized target, or its draft while
+    the published row stays, leaves the links). `unlink_rows` runs it once per document × locale
+    of the deleted rows. `delete_entries`, `delete_locale` and the content API's `strapi_delete`
+    all call it; `delete_entries` returns `unlinked`, and the toast says "Deleted document. 2
+    relations from other entries removed".
+  - Cleanups keep the source's stamps: `keep_cleanup_stamps` (the `before_patch` of plan,
+    navbar, footer) drops `updated_at` and `updated_by_id` from a patch that only clears
+    relations while the row (or the component's entry) is open by a delete action's flag, so
+    both versions lose the same pointer, the status doesn't turn Modified and nobody reads as
+    having edited the entry. A category has no draft & publish and no flag: its cleanup stamps it
+    like any change.
+    Link rows are deleted, so they have no stamps to keep; the entry's `content_updated_at`
+    (the tree's newest stamp) doesn't move either.
 - Why clean up at all, when a link to a missing row reads nothing anyway: a later translation
   of the target into that locale would revive old links (the document id returns); Strapi's
   cascade drops them. Scenarios `delete-cleans-relations`, `author-deletes-own-category`.
@@ -135,8 +158,11 @@ Scenarios: `../scenarios/relations.yaml`. Re-specced 2026-12-22 against what chu
   pointing at one is restored empty and counted. `restore_snapshot` returns `#{ rows,
   missing_relations }`.
 - `version_preview`: `missing_relations` counted the same way; relation items show the target's
-  title (one read per relation field, `content::link_titles(h, items, locale)`), "Untitled" for
+  title (`content::link_titles(h, items, locale)`: **one read per target type**, `document_id in
+  [...]` in the version's locale, the draft's title when both versions are there), "Untitled" for
   a target without one, "(deleted)" when missing.
+- Wording (48a2769): the preview says "2 related entries no longer exist and won't be restored.";
+  the restore toast "Version restored. 1 related entry no longer exists and couldn't be restored".
 - Labels: `Categories 2`, `Dynamic zone 3 (Pricing) › Plans 1` (the tree item paths as 13
   builds them).
 

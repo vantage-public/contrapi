@@ -16,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SEED = ROOT / "agents" / "chunks" / "01-content-lists" / "seed"
 SEED_04 = ROOT / "agents" / "chunks" / "04-components" / "seed"
+SEED_03 = ROOT / "agents" / "chunks" / "03-relations" / "seed"
 SEED_05 = ROOT / "agents" / "chunks" / "05-dynamic-zones" / "seed"
 SEED_07 = ROOT / "agents" / "chunks" / "07-translations" / "seed"
 SEED_09 = ROOT / "agents" / "chunks" / "09-editorial-roles" / "seed"
@@ -160,6 +161,60 @@ def media_seed_sql():
     return out
 
 
+COMPONENT_LINKS = ["social_media_card_logo", "brands_logo", "faq_block_faq", "pricing_plan",
+                   "related_articles_article", "related_products_product", "testimonials_testimonial"]
+
+
+def component_links_sql():
+    """Chunk 03's component links (247 rows, agents/chunks/03-relations/seed/component_links.json)
+    and the navbar / footer logos (component_logo.json). `is_list_row` is a placeholder until the
+    COMPONENT LINK STAMPS statements set it from the entry row."""
+    out = []
+    links = json.loads((SEED_03 / "component_links.json").read_text())
+    total = sum(len(v) for v in links.values())
+    out.append(f"-- component links: {total} rows (chunk 03, agents/chunks/03-relations/seed/component_links.json)")
+    for t in COMPONENT_LINKS:
+        for r in links[t]:
+            cols = [c for c in r if c != "id"]
+            parent = next(c for c in cols if c.endswith("_id") and not c.endswith("_document_id"))
+            target = next(c for c in cols if c.endswith("_document_id"))
+            out.append(f"INSERT INTO {t} (id, {parent}, {target}, position, is_list_row) VALUES "
+                       f"({lit(r['id'])}, {lit(r[parent])}, {lit(r[target])}, {lit(r['position'])}, true);")
+    # The links Strapi left out of published copies (targets never published), which contrapi's
+    # publish keeps: a seeded published entry has its draft's links (published_copy_links.json).
+    extra = json.loads((SEED_03 / "published_copy_links.json").read_text())
+    out.append("-- links Strapi left out of published copies (agents/chunks/03-relations/seed/published_copy_links.json)")
+    for t, rows in extra["add"].items():
+        for r in rows:
+            cols = [c for c in r if c != "id"]
+            parent = next(c for c in cols if c.endswith("_id") and not c.endswith("_document_id"))
+            target = next(c for c in cols if c.endswith("_document_id"))
+            out.append(f"INSERT INTO {t} (id, {parent}, {target}, position, is_list_row) VALUES "
+                       f"({lit(r['id'])}, {lit(r[parent])}, {lit(r[target])}, {lit(r['position'])}, true);")
+    for t, rows in extra["position"].items():
+        for r in rows:
+            out.append(f"UPDATE {t} SET position = {lit(r['position'])} WHERE id = {lit(r['id'])};")
+    logos = json.loads((SEED_03 / "component_logo.json").read_text())
+    out.append("-- navbar and footer logos (chunk 03, agents/chunks/03-relations/seed/component_logo.json)")
+    for t in ["navbar", "footer"]:
+        for r in logos[t]:
+            out.append(f"UPDATE {t} SET logo_document_id = {lit(r['logo_document_id'])} WHERE id = {lit(r['id'])};")
+    return out
+
+
+# `make_seed.py component_links`: only chunk 03's component links and logos (to stdout), for a
+# database that has the rest.
+if len(sys.argv) > 1 and sys.argv[1] == "component_links":
+    schema_text = (ROOT / "tests" / "schema.sql").read_text()
+    print("BEGIN;")
+    print("\n".join([f"DELETE FROM {t};" for t in COMPONENT_LINKS]
+                    + ["UPDATE navbar SET logo_document_id = NULL;", "UPDATE footer SET logo_document_id = NULL;"]
+                    + component_links_sql()))
+    print(schema_text[schema_text.index("-- COMPONENT LINK STAMPS BEGIN"):schema_text.index("-- COMPONENT LINK STAMPS END")].rstrip())
+    print("COMMIT;")
+    sys.exit(0)
+
+
 MEDIA_DELETE = ["DELETE FROM product_image;",
                 "UPDATE article SET image_id = NULL;", "UPDATE logo SET image_id = NULL;",
                 "UPDATE seo SET meta_image_id = NULL;", "UPDATE person SET image_id = NULL;",
@@ -199,6 +254,8 @@ lines = [
     "DELETE FROM review_log;",
     "-- Media library (chunk 08): the field values and files go before the rows they point at.",
     *MEDIA_DELETE,
+    "DELETE FROM article_category;",
+    *[f"DELETE FROM {t};" for t in COMPONENT_LINKS],
     *[f"DELETE FROM {t};" for t in reversed(list(COMPONENTS))],
     *[f"DELETE FROM {t};" for t in reversed(ZONE_TABLES)],
     *[f"DELETE FROM {t};" for t in ORDER],
@@ -269,16 +326,43 @@ for o in json.loads((SEED_09 / "content_owner.json").read_text())["owners"]:
 start = schema.index("-- STAMPS BEGIN")
 end = schema.index("-- STAMPS END")
 lines.append(schema[start:end].rstrip())
+# Chunk 03: article <-> category links (link components under the article rows), after the owners:
+# each takes its article row's version key on insert, then its entry, creator, locale and
+# updated_at by the statements tests/schema.sql runs (LINK STAMPS).
+links = json.loads((SEED_03 / "article_category.json").read_text())
+lines.append(f"-- article_category: {len(links)} rows (chunk 03, agents/chunks/03-relations/seed/article_category.json)")
+for r in links:
+    lines.append("INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) "
+                 f"SELECT {lit(r['id'])}, a.id, {lit(r['category_document_id'])}, {lit(r['position'])}, "
+                 f"{lit(r['article_position'])}, a.is_list_row FROM article a WHERE a.id = {r['article_id']};")
+start = schema.index("-- LINK STAMPS BEGIN")
+end = schema.index("-- LINK STAMPS END")
+lines.append(schema[start:end].rstrip())
+# Chunk 03: the relations inside components (component-relations.md "Seed"): the seven link
+# tables' rows under their component rows, then their stamps from the component row and its
+# entry (COMPONENT LINK STAMPS in tests/schema.sql), and the navbars' and footers' logos.
+lines += component_links_sql()
+start = schema.index("-- COMPONENT LINK STAMPS BEGIN")
+end = schema.index("-- COMPONENT LINK STAMPS END")
+lines.append(schema[start:end].rstrip())
 # Chunk 08: folders, files, formats and the field values (after the owners: product_image rows
 # take their product's creator and locale).
 lines.append("-- media library (chunk 08, agents/chunks/08-media-library/seed/)")
 lines += media_seed_sql()
+# Chunk 03 (trial, plan -> product only): each plan row's product document and its place in the
+# product's list. is_list_row is computed by Postgres.
+lines.append("-- plan -> product (chunk 03 trial, agents/chunks/03-relations/seed/plan.product.json)")
+for t in ["plan", "category"]:
+    for r in json.loads((SEED_03 / f"{t}.product.json").read_text()):
+        lines.append(f"UPDATE {t} SET product_document_id = {lit(r['product_document_id'])}, "
+                     f"product_position = {lit(r['product_position'])} WHERE id = {r['id']};")
 # Chunk 07: a translation record for every seeded non-default draft (or only) row, translated
 # from en. Its stamp is the en tree's when the target was edited after it, else the target's own
 # updated_at, so English changes made after the last edit of the translation read outdated
 # (agents/chunks/07-translations/notes/worklist-and-outdated.md, "Seed").
 NON_DP = "('blog_page', 'category', 'faq', 'product_page')"
-TREE = "(SELECT {agg} FROM entry_tree_row r WHERE r.entry_type = e.type AND r.entry_id = e.id)"
+# Link rows (chunk 03) aren't translated: left out as table/translation_todo.yaml leaves them out.
+TREE = "(SELECT {agg} FROM entry_tree_row r WHERE r.entry_type = e.type AND r.entry_id = e.id AND split_part(r.id, ':', 1) NOT IN ('article_category', 'social_media_card_logo', 'brands_logo', 'faq_block_faq', 'pricing_plan', 'related_articles_article', 'related_products_product', 'testimonials_testimonial'))"
 lines += [
     "-- translation: one row per seeded non-default locale version (chunk 07)",
     "INSERT INTO translation (id, type, document_id, locale, source_locale, source_updated_at, source_rows, translated_at, translated_by_id)",

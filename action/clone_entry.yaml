@@ -6,8 +6,10 @@
 # same order (lib/content.rhai copy_components, which chunk 06's publish reuses); they pass the
 # component hooks because the copy is the caller's draft. The dynamic zone (chunk 05) comes
 # with it: blocks first (component and position), then each block's content row and its nested
-# rows. Chunk 03 adds relations here. Atomic: the entry and its components land together or not
-# at all.
+# rows. Chunk 03: the draft's links (article categories) are tree rows and come along, in the
+# same order; the copy goes last in each category's list. A duplicated category is linked to the
+# same article drafts (Strapi's clone-relations): last in each article's list, in the source's
+# order in its own. Atomic: the entry, its components and links land together or not at all.
 # Spec: agents/chunks/02-edit-view/notes/duplicate.md, agents/chunks/04-components/notes/entries.md,
 # agents/chunks/05-dynamic-zones/notes/entries.md
 kind: script
@@ -67,6 +69,16 @@ body: |
   let h = #{};
   for k in content::component_types() { h[k] = table(k); }
   let components = content::copy_components(h, t, src.id, id);
+  // Chunk 03 (consistency.md, Addition 3): the article drafts that list the source category in
+  // its locale list the copy too. The links are the articles' (Q1): a pure author reads, and so
+  // copies, only the links under their own articles.
+  if t == "category" {
+    let q = h.article_category.where("category_document_id", src.document_id).where("is_list_row", true);
+    q = if locale == () { q.where("locale", "is", null()) } else { q.where("locale", locale) };
+    for l in q.sort("article_position").list() {
+      h.article_category.insert(#{ article_id: l.article_id, category_document_id: doc, article_position: l.article_position });
+    }
+  }
   // Chunk 13: the duplicate's first history version (event created), with it in one go.
   for k in content::history_tables() { h[k] = table(k); }
   content::write_snapshot(h, t, table(t).get(id), "created",

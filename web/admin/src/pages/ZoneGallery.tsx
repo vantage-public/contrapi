@@ -51,7 +51,9 @@ const RULES: Record<string, FieldRule[]> = {
   testimonials_block: HEAD, brands_block: HEAD, pricing_block: HEAD, faq_block: HEAD,
   related_articles_block: HEAD, related_products_block: HEAD,
 };
-for (const [k, r] of Object.entries(RULES)) if (!cachedRules(k)) primeRules(k, r);
+// The sample rules go into the shared cache only once the gallery draws: primed when this module
+// loaded, they hid the server's own rules from the edit view (chunk 03's relation fields).
+const primeSampleRules = () => { for (const [k, r] of Object.entries(RULES)) if (!cachedRules(k)) primeRules(k, r); };
 
 const zc = (key: string, label: string, icon: string): ZoneComponent => ({
   key, label, icon, category: "Dynamic zone", entity: `${key}s`, main_field: "heading",
@@ -81,6 +83,7 @@ type Lists = [string, string, string, RowModel[]][];
 /** A sample draft: the zone's blocks, each block's content row, and nested lists. */
 function useZone(z: ZoneRule, blocks: [string, string, string | null][], nested: Lists = [], setup?: (d: ComponentDraft) => void) {
   return useMemo(() => {
+    primeSampleRules();
     const d = new ComponentDraft(cachedRules);
     d.registerZone(z);
     d.setLive(listKey(ROOT, z.name), "block", z.entity, blocks.map(([id, component], i) => ({ id, position: i + 1, component })));

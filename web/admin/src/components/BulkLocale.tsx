@@ -62,6 +62,22 @@ export const BulkLocaleDialog = observer(({
 
   const chosen = (ticked ?? []).filter((c) => codes.includes(c) && actionable(rows.find((r) => r.locale === c)!));
 
+  // Chunk 03: the ticked locales' related entries without a published version
+  // (count_draft_relations with `locales`; consistency.md "Publish"), the same line as the
+  // other publish paths, counted again as the ticks change. A failed count shows nothing.
+  const [draftRelations, setDraftRelations] = useState<number | null>(null);
+  const chosenKey = chosen.join(",");
+  useEffect(() => {
+    if (mode !== "publish" || chosen.length === 0) { setDraftRelations(null); return; }
+    let live = true;
+    void db.run.count_draft_relations.start({ type: t.key, document_ids: [documentId], locales: chosen }).done.then((o) => {
+      if (live) setDraftRelations(o.ok ? Number((o.value as { count?: number } | undefined)?.count ?? 0) : 0);
+    });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, chosenKey]);
+  const n = draftRelations ?? 0;
+
   async function go() {
     setPending(true);
     setError(null);
@@ -144,6 +160,12 @@ export const BulkLocaleDialog = observer(({
                   })}
                 </tbody>
               </table>
+              {mode === "publish" && n > 0 && (
+                <p role="status" className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-neutral-800">
+                  {chosen.length === 1 ? "This entry is" : "These locales are"} related to {n === 1 ? "1 draft entry" : `${n} draft entries`}.{" "}
+                  {n === 1 ? "It will appear on the live site once that entry is published." : "They will appear on the live site once those entries are published."}
+                </p>
+              )}
             </div>
             <div className="flex items-center justify-between gap-2 border-t border-neutral-150 bg-neutral-100 px-6 py-3">
               <Dialog.CloseTrigger className="rounded border border-neutral-200 bg-neutral-0 px-4 py-1.5 font-semibold text-neutral-800 hover:border-neutral-500">Cancel</Dialog.CloseTrigger>

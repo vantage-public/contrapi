@@ -3,7 +3,8 @@
 > Built 2026-12-24: the golden files and `capture.sh` now live in `tests/strapi/golden/`, the
 > script is `tests/strapi/contract.mjs` (run in CI's stack job). Media are compared since 08 is
 > built: file addresses by their last segment (`media address`), or not at all where the stack has
-> no bucket (`MEDIA_ADDRESSES=absent`, CI); the relation filter case is allowed until 03.
+> no bucket (`MEDIA_ADDRESSES=absent`, CI). Relations are compared since 03 is built
+> (2026-12-24); only Strapi's cross-locale seed links are allowed (table below).
 
 ## What Vantage already does
 
@@ -43,7 +44,8 @@ golden file after normalising both sides:
 | `createdAt`, `updatedAt`, `publishedAt` values | yes, when both are ISO strings or both `null` | replaced by `"<ts>"` / `null` |
 | `id` of documents and components | yes, when both are integers | replaced by `"<id>"`; `documentId` must match exactly (same seed) |
 | media objects (any object with `mime` and `url`) | yes until chunk 08 | both replaced by `"<media>"` (`null` stays `null`) |
-| relation attributes before chunk 03 | yes until 03 | the golden side's value replaced by ours when ours is `null` / `[]` (reported as "waits for 03") |
+| ~~relation attributes before chunk 03~~ | **no** since 2026-12-24 (03 built): relations and the relation filter are compared like everything else | — |
+| cross-locale links in Strapi's seed | yes | a related item in another locale than its entry's (Strapi links rows; 03 stores by document and reads the entry's locale, `03-relations/notes/storage.md` "Seed") is expected as the entry-locale row of the same document, dropped when the list already has it or the document has none in that locale and version (reported as "cross-locale link (Strapi seed)"; 10 cases: French pricing plans, English categories' French articles) |
 | error bodies of Vantage's own refusals (unknown path, malformed query string) | yes | status must match; body ignored when ours is `application/problem+json` and the case is listed below |
 | `limit=-1` | yes | `core-testimonials-limit-all`: ours sends every row (query-params.md) |
 | strings with source-map markers | n/a | not captured (no `strapi-encode-source-maps` header) |

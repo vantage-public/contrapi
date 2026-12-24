@@ -92,6 +92,24 @@ export function UnpublishDialog({
   );
 }
 
+/**
+ * Before publishing (chunk 03, consistency.md "Publish"): the draft is related to entries that
+ * have no published version. Strapi's warning, with our truthful second sentence: nothing is
+ * dropped, those relations appear on the live site once their entries are published.
+ */
+export function DraftRelationsDialog({
+  count, entries = 1, pending, error, onCancel, onConfirm,
+}: { count: number; entries?: number; pending: boolean; error: string | null; onCancel: () => void; onConfirm: () => void }) {
+  const subject = entries === 1 ? "This entry is" : "These entries are";
+  const what = count === 1 ? "1 draft entry" : `${count} draft entries`;
+  const they = count === 1 ? "It will appear on the live site once that entry is published." : "They will appear on the live site once those entries are published.";
+  return (
+    <ConfirmShell pending={pending} error={error} pendingLabel="Publishing…" confirmLabel="Publish" onCancel={onCancel} onConfirm={onConfirm}>
+      <Dialog.Description>{subject} related to {what}. {they}</Dialog.Description>
+    </ConfirmShell>
+  );
+}
+
 /** Discard changes: the draft goes back to the published version. */
 export function DiscardDialog({
   pending, error, onCancel, onConfirm,

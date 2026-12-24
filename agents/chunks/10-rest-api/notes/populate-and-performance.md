@@ -101,6 +101,16 @@ future frontend send its own.
 
 Count with `query_log` on, one request each, warm. Each row is a ceiling.
 
+> **2026-12-24, relations built (chunk 03):** the reads below grew (link table + target per
+> relation, and the targets' own children): home page 41, products list 24, article list 16,
+> global 8. Each populate level's reads now go to Postgres as **one statement**
+> (`strapi_rows` `batch`, FEEDBACK.md "A query table can't answer rows of several tables"), so
+> statements per request = levels + root: home page 7, pricing 7, products 7, articles 7,
+> global 4, blog-page / product-page 3. Warm p50 / p95 on the desktop (20 runs,
+> `agents/chunks/03-relations/populate/measure-after-batch.tsv`): home page 51 / 59 ms, products
+> 46 / 55, articles 38 / 47, global 15 / 26 — within the time budget below while the answers are
+> 3–6× larger.
+
 | request (golden file) | reads | why |
 |---|---|---|
 | `lp-global-en` | 9 | global 1, seo 1, navbar 1, footer 1, link 1 (5 places of one table), logo 1 (03), media 0 (placeholder) / 1 (08), + token check 0 (no token) |

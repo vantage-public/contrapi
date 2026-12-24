@@ -27,7 +27,7 @@ extracted). Re-check Strapi's own table names against `data.db` once the Docker 
 |---|---|---|---|---|---|---|
 | 01 | Content lists (with the content model's 12 types, seed and sign-in) | reviewing (UX review vs Strapi and performance pass left) | 21/21 built or partly | | 2 / 13 / 6,650 | #1 #2 #7 |
 | 02 | Edit view: fields, validation, save | reviewing | 23/23 built | 01 | 2 / 0 / 10,400 | #8 |
-| 03 | Relations | re-specced on 1.21; paused (waits for Vantage `expr:`/literal relation keys) | 0/19 (15 specced) | 02 | 1 / 1 (+8 in 04) / 3,000 | |
+| 03 | Relations | built on version keys Postgres computes, branch relations-generated-key (no merge, no release yet) | 25/26 built (1 postponed: create from the picker) | 02 | 1 / 1 (+8 in 04) / 3,000 | |
 | 04 | Components (single, repeatable, nested) | reviewing (round 1 built; Q1 Strapi screens open) | 17/25 built (rest wait for 03/05/08) | 02 | 0 / 7 (+24 in 05) / 4,400 | |
 | 05 | Dynamic zones | reviewing (built; Q1 Strapi screens open) | built, rest wait for 03/08 | 04 | 1 / 25 (`block` + 24 `*_block`) / 1,400 | #11 |
 | 06 | Draft & publish | reviewing (built; desktop bypass to verify after reopen) | 15/19 built, 3 wait for 03 | 02 | 2 / 0 / 3,450 | #12 |

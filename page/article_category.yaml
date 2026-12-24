@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin data view (chunk 03): every article ↔ category link, whichever article row it belongs to.
+# Break-glass only: people link entries in the web edit view. Every write runs the link hooks
+# (the category exists in the link's locale, once per article, the published-row lock).
+# Spec: agents/chunks/03-relations/notes/storage.md ("Tables")
+title: Article categories
+body:
+  - kind: binder
+    name: article_categories
+    observe: article_category
+    params:
+      search: true
+      columns: [article.title, article_id, category.name, category_document_id, locale, is_list_row, position, article_position, updated_at]
+      default_sort: { column: article_id, direction: asc }

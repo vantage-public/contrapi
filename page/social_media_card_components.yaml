@@ -8,5 +8,5 @@ body:
     observe: social_media_card
     params:
       search: true
-      columns: [title, description, span, features_block_id, position, updated_at]
+      columns: [title, description, span, features_block_id, position, logos_count, updated_at]
       default_sort: { column: title, direction: asc }

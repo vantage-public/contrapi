@@ -29,6 +29,7 @@ returns:
   deleted: { type: int }
   documents: { type: int }
   components: { type: int }
+  unlinked: { type: int }
 body: |
   import "content" as content;
   // Who may delete (chunk 09, lib/content.rhai delete_scope): Super Admin and Editor (within
@@ -81,8 +82,12 @@ body: |
   // (chunk 12, entry-stage-and-assignee.md), the expiry of their newest history version (chunk
   // 13, retention.md) and their planned release actions (chunk 14, entries.md "Entry deleted").
   let h = #{};
-  for k in content::component_types() { h[k] = table(k); }
-  h[args.type] = table(args.type);
+  for k in content::walk_tables() { h[k] = table(k); }
   for k in ["translation", "entry_review", "history_version", "release_action", "release"] { h[k] = table(k); }
   let components = content::delete_rows(h, args.type, doomed, now(), app.history_retention_days);
-  #{ deleted: doomed.len(), documents: documents, components: components }
+  // Chunk 03: the links and to-one relations of other entries that pointed at the deleted
+  // versions go too, every version of them, only in the deleted locales (content::unlink_target;
+  // consistency.md "Delete"). An author's run reaches other people's entries for this cleanup
+  // under the exception above; it touches only pointers at what was just deleted.
+  let unlinked = content::unlink_rows(h, args.type, doomed);
+  #{ deleted: doomed.len(), documents: documents, components: components, unlinked: unlinked }

@@ -142,7 +142,7 @@ scenarios:
           - result.not == ["and", [["not", ["and", [["cmp", "name", "eq", "Basic"]]]]]]
           - result.nul == ["and", [["cmp", "sub_text", "null", true]]]
           - result.doc == ["and", [["cmp", "document_id", "eq", "c2kr9hc89hd4rzfunvih66ct"]]]
-        what_if: [filter-unknown-key, filter-bad-operator, filter-bad-null, filter-component, filter-relation-before-03, filter-dz-dropped]
+        what_if: [filter-unknown-key, filter-bad-operator, filter-bad-null, filter-component, filter-relation, filter-dz-dropped]
 
   filter-unknown-key:
     steps:
@@ -185,14 +185,110 @@ scenarios:
         assert:
           - result == ["and", [["comp", "perk", "plan_perks_id", ["and", [["cmp", "text", "containsi", "support"]]]]]]
 
-  filter-relation-before-03:
+  # A relation filter reaches only the request's version of a draft & publish target (security
+  # review 2026-12-24: matching any version let a published request test draft-only values).
+  filter-relation:
     steps:
-      - step: Before chunk 03 a relation filter matches nothing instead of failing
+      - step: A published request's relation filter is an EXISTS over the target's published rows, matched on document and locale (core-categories-relation-filter)
         do: |
           import "strapi" as s;
           s::plan("category", #{ filters: #{ product: #{ slug: #{ "$eq": "content-rocket-booster" } } } }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } }).where
         assert:
-          - result == ["and", [["false"]]]
+          - 'result == ["and", [["rel", "product", [["document_id", "product_document_id"], ["locale", "locale"]], ["and", [["and", [["cmp", "slug", "eq", "content-rocket-booster"]]], ["cmp", "published_at", "null", false]]]]]]'
+      - step: A draft request's relation filter reaches the target's drafts
+        do: |
+          import "strapi" as s;
+          s::plan("category", #{ status: "draft", filters: #{ product: #{ slug: "content-rocket-booster" } } }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } }).where
+        assert:
+          - 'result == ["and", [["rel", "product", [["document_id", "product_document_id"], ["locale", "locale"]], ["and", [["and", [["cmp", "slug", "eq", "content-rocket-booster"]]], ["cmp", "published_at", "null", true]]]]]]'
+      - step: The inverse of a stored column (product.plans) and a component link (a page's pricing plans) carry the version on the plans
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          #{ inv: s::plan("product", #{ filters: #{ plans: #{ name: "Pro" } } }, c).where,
+             link: s::populate_tree("page", #{ dynamic_zone: #{ on: #{ "dynamic-zone.pricing": #{ filters: #{ plans: #{ name: "Pro" } } } } } }) }
+        assert:
+          - 'result.inv == ["and", [["rel", "plan", [["product_document_id", "document_id"], ["locale", "locale"]], ["and", [["and", [["cmp", "name", "eq", "Pro"]]], ["cmp", "published_at", "null", false]]]]]]'
+          - 'result.link.dynamic_zone.on.pricing_block.where == ["and", [["rel", "pricing_plan", [["pricing_block_id", "id"]], ["rel", "plan", [["document_id", "plan_document_id"], ["locale", "locale"]], ["and", [["and", [["cmp", "name", "eq", "Pro"]]], ["cmp", "published_at", "null", false]]]]]]]'
+      - step: Through a link table, the link rows under the entry, then their targets (a category has one row, no version)
+        do: |
+          import "strapi" as s;
+          s::plan("article", #{ filters: #{ categories: #{ name: "rocket" } } }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } }).where
+        assert:
+          - 'result == ["and", [["rel", "article_category", [["article_id", "id"]], ["rel", "category", [["document_id", "category_document_id"], ["locale", "locale"]], ["and", [["cmp", "name", "eq", "rocket"]]]]]]]'
+      - step: A category's articles (inverse link) narrow the links and the articles to the request's version
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          #{ p: s::plan("category", #{ filters: #{ articles: #{ title: "x" } } }, c).where,
+             d: s::plan("category", #{ status: "draft", filters: #{ articles: #{ title: "x" } } }, c).where }
+        assert:
+          - 'result.p == ["and", [["rel", "article_category", [["category_document_id", "document_id"], ["locale", "locale"]], ["and", [["cmp", "is_list_row", "eq", "false"], ["rel", "article", [["id", "article_id"]], ["and", [["and", [["cmp", "title", "eq", "x"]]], ["cmp", "published_at", "null", false]]]]]]]]]'
+          - 'result.d[1][0][3][1][0] == ["cmp", "is_list_row", "eq", "true"]'
+          - 'result.d[1][0][3][1][1][3][1][1] == ["cmp", "published_at", "null", true]'
+      - step: Inside populate filters and nested relation filters the version holds at every draft & publish target
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          // category → articles (populated) filtered on article → categories → product
+          let p = s::plan("category", #{ status: "draft", populate: #{ articles: #{ filters: #{ categories: #{ product: #{ slug: "x" } } } } } }, c);
+          p.populate.articles.where
+        assert:
+          # article.categories: link then category (no version), then category.product: drafts
+          - 'result == ["and", [["rel", "article_category", [["article_id", "id"]], ["rel", "category", [["document_id", "category_document_id"], ["locale", "locale"]], ["and", [["rel", "product", [["document_id", "product_document_id"], ["locale", "locale"]], ["and", [["and", [["cmp", "slug", "eq", "x"]]], ["cmp", "published_at", "null", true]]]]]]]]]]'
+      - step: A value only a target's draft has matches under status=draft and not under status=published
+        do: |
+          import "strapi" as s;
+          // A small evaluator of the condition tree over in-memory rows, as strapi_rows' SQL reads it
+          // (and, or, cmp eq / null, rel), to check the plan's meaning on data.
+          fn holds(n, row, db) {
+            let k = n[0];
+            if k == "and" { for x in n[1] { if !holds(x, row, db) { return false; } } return true; }
+            if k == "or" { for x in n[1] { if holds(x, row, db) { return true; } } return false; }
+            if k == "cmp" {
+              let v = row[n[1]];
+              if n[2] == "eq" { return v != () && v.to_string() == n[3].to_string(); }
+              if n[2] == "null" { return (v == ()) == n[3]; }
+              throw `evaluator: ${n[2]}`;
+            }
+            if k == "rel" {
+              for r in db[n[1]] {
+                let ok = true;
+                for pr in n[2] { if r[pr[0]] == () || row[pr[1]] == () || r[pr[0]].to_string() != row[pr[1]].to_string() { ok = false; } }
+                if ok && holds(n[3], r, db) { return true; }
+              }
+              return false;
+            }
+            throw `evaluator: ${k}`;
+          }
+          let db = #{
+            article: [#{ id: 1, document_id: "art5", locale: "en", title: "(Draft) 5 Reasons", published_at: () },
+                      #{ id: 2, document_id: "art9", locale: "en", title: "Case Study", published_at: () },
+                      #{ id: 9, document_id: "art9", locale: "en", title: "Case Study", published_at: "2026-01-02T00:00:00.000Z" }],
+            article_category: [#{ article_id: 1, category_document_id: "catcontent", locale: "en", is_list_row: true },
+                               #{ article_id: 2, category_document_id: "catcontent", locale: "en", is_list_row: true },
+                               #{ article_id: 9, category_document_id: "catcontent", locale: "en", is_list_row: false }],
+            product: [#{ id: 4, document_id: "prodbooster", locale: "en", name: "Booster v2 (draft)", published_at: () },
+                      #{ id: 14, document_id: "prodbooster", locale: "en", name: "Booster", published_at: "2026-01-02T00:00:00.000Z" }]
+          };
+          let cat = #{ id: 8, document_id: "catcontent", locale: "en", name: "content", product_document_id: "prodbooster" };
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          let w = |st, f| s::plan("category", #{ status: st, filters: f }, c).where;
+          #{
+            link_pub: holds(w.call("published", #{ articles: #{ title: "(Draft) 5 Reasons" } }), cat, db),
+            link_draft: holds(w.call("draft", #{ articles: #{ title: "(Draft) 5 Reasons" } }), cat, db),
+            link_both: holds(w.call("published", #{ articles: #{ title: "Case Study" } }), cat, db),
+            col_pub: holds(w.call("published", #{ product: #{ name: "Booster v2 (draft)" } }), cat, db),
+            col_draft: holds(w.call("draft", #{ product: #{ name: "Booster v2 (draft)" } }), cat, db),
+            col_live: holds(w.call("published", #{ product: #{ name: "Booster" } }), cat, db),
+          }
+        assert:
+          - "!result.link_pub"        # the draft-only article title isn't seen by a published request
+          - result.link_draft
+          - result.link_both          # a published value still matches
+          - "!result.col_pub"         # the product's draft-only name isn't seen either
+          - result.col_draft
+          - result.col_live
 
   filter-dz-dropped:
     steps:
@@ -338,23 +434,194 @@ scenarios:
   read-plan-budget:
     session: desktop
     steps:
-      - step: The home page preset reads each table once per level, independent of row counts
+      # Chunk 03: with relations the home page reads ~50 tables-per-level; each level's reads go
+      # to Postgres as one statement (strapi::batchable), so statements = levels.
+      - step: The home page preset reads each table once per level, independent of row counts, in at most 8 statements
         do: |
           import "strapi" as s;
           let reads = s::read_plan("page", s::populate_preset("page"));
           let seen = #{};
           let twice = [];
-          for r in reads { let k = `${r[0]}:${r[1]}`; if k in seen { twice.push(k); } seen[k] = true; }
-          #{ n: reads.len(), twice: twice }
+          let levels = [];
+          for r in reads {
+            let k = `${r[0]}:${r[1]}`;
+            if k in seen { twice.push(k); }
+            seen[k] = true;
+            if !levels.contains(r[0]) { levels.push(r[0]); }
+          }
+          #{ n: reads.len(), twice: twice, statements: levels.len() }
         assert:
           - result.twice.len() == 0
-          - result.n <= 32
-      - step: The global preset stays within nine reads
+          - result.statements <= 8
+          - result.n <= 50
+      - step: The global preset stays within ten reads in four statements
         do: |
           import "strapi" as s;
-          s::read_plan("global", s::populate_preset("global")).len()
+          let reads = s::read_plan("global", s::populate_preset("global"));
+          let levels = [];
+          for r in reads { if !levels.contains(r[0]) { levels.push(r[0]); } }
+          #{ n: reads.len(), statements: levels.len() }
         assert:
-          - result <= 9
+          - result.n <= 10
+          - result.statements <= 4
+
+  # ----------------------------------------------------------------- populated relations (chunk 03)
+  # A request runs as find_start → resume(rows of run.reads)* → run.out (lib/strapi.rhai). The
+  # rows strapi_rows would answer are handed in as records (#{ pos, total, doc: JSON text }), so
+  # these steps check which rows each relation reads (its `where`) and the shape of the answer.
+  # Spec: agents/chunks/03-relations/notes/populate.md
+  populate-to-one:
+    session: desktop
+    steps:
+      - step: A plan's product, published, reads the product's published row in the plan's locale and answers it flat
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          let rec = |i, m| #{ pos: i, total: 1, doc: m.to_json() };
+          let p = s::plan("plan", #{ fields: ["name"], populate: #{ product: #{ fields: ["name", "slug"] } } }, c);
+          let run = s::find_start("plan", false, p, ());
+          run = s::resume(run, [[rec.call(1, #{ id: 7, document_id: "planpro", locale: "en", name: "Pro",
+                                   product_document_id: "prodbooster", published_at: "2026-01-02T00:00:00.000Z" })]]);
+          let read = run.reads;
+          run = s::resume(run, [[rec.call(1, #{ id: 14, document_id: "prodbooster", locale: "en", name: "Booster",
+                                   slug: "booster", price: 300, published_at: "2026-01-02T00:00:00.000Z" })]]);
+          #{ read: read, data: run.out.body.data }
+        assert:
+          - result.read.len() == 1 && result.read[0].type == "product"
+          - result.read[0].where.contains(`["cmp","document_id","in",["prodbooster"]]`)
+          - result.read[0].where.contains(`["cmp","locale","in",["en"]]`)
+          - result.read[0].where.contains(`["cmp","published_at","null",false]`)
+          - 'result.data[0].product == #{ id: 14, documentId: "prodbooster", name: "Booster", slug: "booster" }'
+          - '!("product_document_id" in result.data[0])'
+        what_if: [populate-to-one-draft, populate-to-one-none, populate-not-asked]
+
+  populate-to-one-draft:
+    steps:
+      - step: With status=draft the plan draft's product is the product's draft
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          let rec = |i, m| #{ pos: i, total: 1, doc: m.to_json() };
+          let p = s::plan("plan", #{ status: "draft", fields: ["name"], populate: "product" }, c);
+          let run = s::find_start("plan", false, p, ());
+          run = s::resume(run, [[rec.call(1, #{ id: 3, document_id: "planpro", locale: "en", name: "Pro",
+                                   product_document_id: "prodbooster", published_at: () })]]);
+          let read = run.reads;
+          run = s::resume(run, [[rec.call(1, #{ id: 4, document_id: "prodbooster", locale: "en", name: "Booster (draft)", published_at: () })]]);
+          #{ read: read, data: run.out.body.data }
+        assert:
+          - result.read[0].where.contains(`["cmp","published_at","null",true]`)
+          - result.data[0].product.name == "Booster (draft)"
+          - result.data[0].product.id == 4
+          - result.data[0].product.locale == "en"
+
+  populate-to-one-none:
+    steps:
+      - step: A plan without a product answers product null and reads nothing more
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          let rec = |i, m| #{ pos: i, total: 1, doc: m.to_json() };
+          let run = s::find_start("plan", false, s::plan("plan", #{ populate: "product" }, c), ());
+          run = s::resume(run, [[rec.call(1, #{ id: 7, document_id: "planpro", locale: "en", name: "Pro", product_document_id: () })]]);
+          run.out.body.data[0]
+        assert:
+          - '"product" in result && result.product == ()'
+
+  populate-not-asked:
+    steps:
+      - step: A relation nobody populated is absent from the entry
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          let rec = |i, m| #{ pos: i, total: 1, doc: m.to_json() };
+          let run = s::find_start("plan", false, s::plan("plan", #{}, c), ());
+          run = s::resume(run, [[rec.call(1, #{ id: 7, document_id: "planpro", locale: "en", name: "Pro", product_document_id: "prodbooster" })]]);
+          run.out.body.data[0]
+        assert:
+          - '!("product" in result) && !("product_document_id" in result)'
+
+  populate-to-many:
+    session: desktop
+    steps:
+      - step: A category's articles, published, are the published articles' links in the category's locale, in the category's order
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          let rec = |i, m| #{ pos: i, total: 1, doc: m.to_json() };
+          let run = s::find_start("category", false, s::plan("category", #{ fields: ["name"], populate: #{ articles: #{ fields: ["title"] } } }, c), ());
+          run = s::resume(run, [[rec.call(1, #{ id: 5, document_id: "catcontent", locale: "en", name: "content" })]]);
+          let link_read = run.reads;
+          run = s::resume(run, [[rec.call(1, #{ id: "article_category:2", article_id: 11, category_document_id: "catcontent", locale: "en", is_list_row: false, article_position: 1 }),
+                                 rec.call(2, #{ id: "article_category:1", article_id: 9, category_document_id: "catcontent", locale: "en", is_list_row: false, article_position: 2 })]]);
+          let target_read = run.reads;
+          run = s::resume(run, [[rec.call(1, #{ id: 9, document_id: "art9", locale: "en", title: "Nine", published_at: "2026-01-02T00:00:00.000Z" }),
+                                 rec.call(2, #{ id: 11, document_id: "art11", locale: "en", title: "Eleven", published_at: "2026-01-02T00:00:00.000Z" })]]);
+          #{ link_read: link_read, target_read: target_read, data: run.out.body.data }
+        assert:
+          - result.link_read[0].type == "article_category"
+          - result.link_read[0].where.contains(`["cmp","is_list_row","eq","false"]`)
+          - result.link_read[0].order.contains("article_position")
+          - result.target_read[0].type == "article"
+          - result.target_read[0].where.contains(`["cmp","published_at","null",false]`)
+          - result.data[0].articles.map(|a| a.title) == ["Eleven", "Nine"]
+          - 'result.data[0].articles[0] == #{ id: 11, documentId: "art11", title: "Eleven" }'
+      - step: The inverse side of a stored column (product.plans) reads the plans naming the product, sorted by its order
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          let rec = |i, m| #{ pos: i, total: 1, doc: m.to_json() };
+          let p = s::plan("product", #{}, c);
+          // product answers LaunchPad's preset; this step looks at plans alone
+          p.populate = s::populate_tree("product", #{ plans: #{ fields: ["name"] } });
+          let run = s::find_start("product", false, p, ());
+          run = s::resume(run, [[rec.call(1, #{ id: 14, document_id: "prodbooster", locale: "en", name: "Booster" })]]);
+          let read = run.reads;
+          run = s::resume(run, [[rec.call(1, #{ id: 5, document_id: "planpro", locale: "en", name: "Pro", product_document_id: "prodbooster", product_position: 1 }),
+                                 rec.call(2, #{ id: 6, document_id: "planteam", locale: "en", name: "Team", product_document_id: "prodbooster", product_position: 2 })]]);
+          #{ read: read, data: run.out.body.data }
+        assert:
+          - result.read[0].type == "plan"
+          - result.read[0].where.contains(`["cmp","product_document_id","in",["prodbooster"]]`)
+          - result.read[0].order.starts_with(`[["product_position","asc"]`)
+          - result.data[0].plans.map(|x| x.name) == ["Pro", "Team"]
+        what_if: [populate-to-many-draft, populate-to-many-batched]
+
+  populate-to-many-draft:
+    steps:
+      - step: With status=draft a category lists the article drafts' links, and a link to an unread target is left out
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          let rec = |i, m| #{ pos: i, total: 1, doc: m.to_json() };
+          let run = s::find_start("category", false, s::plan("category", #{ status: "draft", fields: ["name"], populate: "articles" }, c), ());
+          run = s::resume(run, [[rec.call(1, #{ id: 5, document_id: "catcontent", locale: "en", name: "content" })]]);
+          let link_read = run.reads;
+          run = s::resume(run, [[rec.call(1, #{ id: "article_category:3", article_id: 1, category_document_id: "catcontent", locale: "en", is_list_row: true, article_position: 1 }),
+                                 rec.call(2, #{ id: "article_category:4", article_id: 2, category_document_id: "catcontent", locale: "en", is_list_row: true, article_position: 2 })]]);
+          let target_read = run.reads;
+          run = s::resume(run, [[rec.call(1, #{ id: 2, document_id: "art2", locale: "en", title: "Two (draft)", published_at: () })]]);
+          #{ link_read: link_read, target_read: target_read, data: run.out.body.data }
+        assert:
+          - result.link_read[0].where.contains(`["cmp","is_list_row","eq","true"]`)
+          - result.target_read[0].where.contains(`["cmp","published_at","null",true]`)
+          - result.data[0].articles.len() == 1 && result.data[0].articles[0].title == "Two (draft)"
+
+  populate-to-many-batched:
+    steps:
+      - step: A level's reads go to strapi_rows as one statement, and come back per read
+        do: |
+          import "strapi" as s;
+          let reads = [s::read_args("perk", ["cmp", "plan_perks_id", "in", ["1"]], (), (), [["position", "asc"]], (), (), false),
+                       s::read_args("button", ["cmp", "plan_id", "in", ["1"]], (), (), (), (), (), false)];
+          let root = s::read_args("plan", (), "en", "published", [["id", "asc"]], 25, 0, true);
+          let b = s::batch_args(reads);
+          let back = s::unbatch([#{ id: "batch", doc: `[[{"id":"perk:1"}],[]]`, total: (), pos: 1 }]);
+          #{ ok: s::batchable(reads), root: s::batchable([root, reads[0]]), one: s::batchable([reads[0]]), b: b, back: back }
+        assert:
+          - result.ok && !result.root && !result.one
+          - result.b.batch.contains(`"type":"perk"`) && result.b.batch.contains(`"type":"button"`)
+          - result.back.len() == 2 && result.back[0][0].doc.id == "perk:1" && result.back[1].len() == 0
 
   # ----------------------------------------------------------------- access
   access:
@@ -379,10 +646,15 @@ scenarios:
           import "strapi" as s;
           #{ on: s::plan("article", #{ status: "draft" }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } }),
              off: s::plan("article", #{ status: "draft" }, #{ default_locale: "en", public_drafts: false, caller: #{ kind: "public" } }),
-             token: s::plan("article", #{ status: "draft" }, #{ default_locale: "en", public_drafts: false, caller: #{ kind: "read-only" } }) }
+             token: s::plan("article", #{ status: "draft" }, #{ default_locale: "en", public_drafts: false, caller: #{ kind: "read-only" } }),
+             cat_off: s::plan("category", #{ status: "draft" }, #{ default_locale: "en", public_drafts: false, caller: #{ kind: "public" } }),
+             cat_on: s::plan("category", #{ status: "draft" }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } }) }
         assert:
           - result.on.status == "draft"
           - result.off.error.status == 403
+          # a type without draft & publish too: its relations and relation filters would reach drafts
+          - result.cat_off.error.status == 403
+          - result.cat_on.rel_status == "draft"
           - result.token.status == "draft"
 
   # ----------------------------------------------------------------- media (chunk 08 built)
