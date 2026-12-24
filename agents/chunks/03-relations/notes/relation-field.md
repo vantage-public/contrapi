@@ -76,7 +76,14 @@ to_many, single, entity, column, target_column, position_column, inverse, target
   block editors). Props: the field rule, the entry (type, document id, locale, draft row), the
   `ComponentDraft` list key it edits, `readOnly`. Renders "<Label> (<count>)",
   `RelationPicker`, then `RelationList` (to-many) or `RelationItem` (to-one).
-- `RelationPicker`: Ark UI Combobox, placeholder "Add a relation" (ours: no "or create", Q5).
+- "Create a relation" (Q5, built 2026-12-24): a button under the picker's options, for people who
+  may create entries (`mayCreate`, the list view's rule; a translator only picks), never on the
+  Published tab. It opens the target's create form (`CreateScreen` with `embedded`, in
+  `RelatedCreateDialog`) in the source entry's locale, its title filled with the search text. Save
+  there creates the entry at once (`create_entry`, a draft); the picker then gets it as a picked
+  one, staged until the outer Save. Cancel creates nothing, and asks first when something was
+  typed. Not saving the outer form leaves the new entry unlinked, as in Strapi.
+- `RelationPicker`: Ark UI Combobox, placeholder "Add a relation".
   Options from `target_entity`: `where({ locale: entry.locale (none for logo), is_list_row:
   true, search_text: { like: q }, document_id: { not_in: shown } })`, sorted by `target_title`,
   `window(0, 20)` and further windows on scroll. Each option: title ("Untitled" when empty) and

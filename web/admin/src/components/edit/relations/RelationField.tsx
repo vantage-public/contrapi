@@ -1,9 +1,10 @@
 import { Combobox, createListCollection } from "@ark-ui/react/combobox";
 import { Portal } from "@ark-ui/react/portal";
 import { observer, useCollection, useWindow } from "@vantage-ui/client/react";
-import { ChevronDown, GripVertical, X } from "lucide-react";
+import { ChevronDown, GripVertical, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { entityOf, useDb, type ContentRow } from "../../../db";
+import { mayCreate, usePerson } from "../../../person";
 import { StatusBadge } from "../../ui";
 import { useDraftVersion, useReorder } from "../components";
 import { ROOT, listKey, type ComponentDraft, type RowModel } from "../componentDraft";
@@ -39,6 +40,10 @@ function Label({ text, count }: { text: string; count?: number }) {
  * "Add a relation": the target's list rows in the entry's locale (drafts of D&P targets),
  * searched over every text field (`search_text`, Q7), the ones shown left out, by title, 20 at a
  * time with more on scroll. It reads nothing until it opens.
+ * "Create a relation" (Q5) under the options opens the target's create form in a dialog (the
+ * form's `RelatedEntryContext`), its title filled with the search text; the new entry is handed
+ * to `onPick` as a picked one, so it is staged until the form's Save. Offered to people who may
+ * create entries (the list view's "Create new entry" rule), never outside an edit form.
  */
 export function RelationPicker({ rule, locale, exclude, onPick, disabled = false }: {
   rule: RelationRule; locale: string | null; exclude: string[]; onPick: (o: PickOption) => void; disabled?: boolean;
@@ -48,6 +53,18 @@ export function RelationPicker({ rule, locale, exclude, onPick, disabled = false
   const [open, setOpen] = useState(false);
   const [size, setSize] = useState(PAGE);
   const [opts, setOpts] = useState<OptionsState>({ items: [], loading: true, more: false, error: null });
+  const related = useOpenRelated();
+  const person = usePerson();
+  const canCreate = Boolean(related?.create) && mayCreate(person);
+  const create = () => {
+    const title = input.trim();
+    setOpen(false);
+    setInput("");
+    related?.create?.({
+      type: rule.target, entity: rule.target_entity, locale: rule.target_localized === false ? null : locale,
+      titleColumn: rule.target_title, title, onCreated: onPick,
+    });
+  };
   useEffect(() => {
     const h = setTimeout(() => { setTerm(input.trim()); setSize(PAGE); }, 250);
     return () => clearTimeout(h);
@@ -103,6 +120,16 @@ export function RelationPicker({ rule, locale, exclude, onPick, disabled = false
             {opts.error ? <p role="alert" className="px-3 py-2 text-sm text-red-600">{opts.error}</p>
               : opts.loading ? <p className="px-3 py-2 text-sm text-neutral-600">Relations are loading</p>
                 : opts.items.length === 0 ? <p className="px-3 py-2 text-sm text-neutral-600">No relations available</p> : null}
+            {canCreate && (
+              <button
+                type="button"
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={create}
+                className="mt-1 flex w-full items-center gap-2 border-t border-neutral-150 px-3 py-2 text-left text-sm font-semibold text-primary-600 hover:bg-primary-100"
+              >
+                <Plus size={14} /> Create a relation
+              </button>
+            )}
           </Combobox.Content>
         </Combobox.Positioner>
       </Portal>

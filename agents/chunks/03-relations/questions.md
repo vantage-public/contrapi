@@ -63,7 +63,8 @@ searches every text field.
 
 ## Postponed
 
-- Q5 until the user answers it ("Create a relation" stays out of the first build).
+Nothing. Q5 was postponed until 2026-12-24, when the user asked for it: built
+(relation-field.md, `RelationPicker`).
 
 ## Recorded without a question
 
