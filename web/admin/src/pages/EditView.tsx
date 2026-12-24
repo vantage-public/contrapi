@@ -36,7 +36,7 @@ import { RelationField, StoringRelationField, useRelations } from "../components
 import {
   RelationDraft, entryErrors, isInverseListRule, isRelationRule, isStoringListRule, isToOneRule, toOneColumns, type RelationRule,
 } from "../components/edit/relations/relationDraft";
-import { ReadOnlyRelated, RelatedEntryContext, type RelatedTarget } from "../components/edit/relations/related";
+import { ReadOnlyRelated, RelatedEntryContext, type CreateRequest, type RelatedTarget } from "../components/edit/relations/related";
 import { historyPath, recordVersion } from "../history";
 
 /*
@@ -875,18 +875,90 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions, embedded
 
 /**
  * Chunk 03 (relation-field.md "RelatedEntryDialog", Q4): the relation fields below open their
- * related entries here, one at a time, in the "Edit a relation" dialog.
+ * related entries here, one at a time, in the "Edit a relation" dialog, and the pickers'
+ * "Create a relation" (Q5) creates new ones in the "Create a relation" dialog.
  */
 function RelatedEntries({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<RelatedTarget | null>(null);
-  const value = useMemo(() => ({ open: (t: RelatedTarget) => setTarget(t) }), []);
+  const [creating, setCreating] = useState<CreateRequest | null>(null);
+  const value = useMemo(() => ({
+    open: (t: RelatedTarget) => setTarget(t),
+    create: (r: CreateRequest) => setCreating(r),
+  }), []);
   return (
     <RelatedEntryContext.Provider value={value}>
       {children}
       {target && (
         <RelatedEntryDialog key={`${target.type}|${target.documentId}|${target.locale ?? ""}`} target={target} onClose={() => setTarget(null)} />
       )}
+      {creating && <RelatedCreateDialog request={creating} onClose={() => setCreating(null)} />}
     </RelatedEntryContext.Provider>
+  );
+}
+
+/**
+ * "Create a relation" (Q5): the target type's create form, in the source entry's locale, its
+ * title filled with the picker's search text. Its Save creates the entry at once (create_entry,
+ * Strapi too: a new entry is its own document); the dialog then closes and hands the new row to
+ * the picker, which stages it like a picked one until the outer form's Save. Cancel creates
+ * nothing; a refused create shows its message in the dialog.
+ */
+function RelatedCreateDialog({ request, onClose }: { request: CreateRequest; onClose: () => void }) {
+  const db = useDb();
+  const { defaultCode } = useLocales();
+  const t = findType(request.type);
+  const locale = t?.localized ? request.locale ?? defaultCode : defaultCode;
+  const [dirty, setDirty] = useState(false);
+  const [asking, setAsking] = useState<(() => void) | null>(null);
+  const leave = (go: () => void) => (dirty ? setAsking(() => go) : go());
+  const created = async (r: { id: number | string; document_id?: string }) => {
+    const model = (await entityOf(db, request.entity).ref(String(r.id)).load()) as ContentRow | undefined;
+    if (model) {
+      const title = model[request.titleColumn];
+      request.onCreated({
+        id: String(model.id), documentId: String(model.document_id ?? r.document_id ?? ""),
+        title: title === null || title === undefined || String(title) === "" ? "Untitled" : String(title),
+        status: model.status, model,
+      });
+    } else {
+      showToast("Created the entry, but it couldn't be added here; pick it from the list", "error");
+    }
+    onClose();
+  };
+  return (
+    <>
+      <Dialog.Root open onOpenChange={(d) => { if (!d.open) leave(onClose); }}>
+        <Portal>
+          <Dialog.Backdrop className="fixed inset-0 z-40 bg-neutral-900/30" />
+          <Dialog.Positioner className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <Dialog.Content className="flex max-h-[calc(100vh-2rem)] w-[60rem] max-w-full flex-col rounded-md bg-neutral-100 shadow-xl">
+              <div className="flex items-center justify-between rounded-t-md border-b border-neutral-150 bg-neutral-0 px-6 py-4">
+                <Dialog.Title className="font-semibold text-neutral-800">Create a relation</Dialog.Title>
+                <button type="button" aria-label="Close" onClick={() => leave(onClose)} className="rounded p-1 text-neutral-500 hover:bg-neutral-100"><X size={16} /></button>
+              </div>
+              <div className="min-h-0 overflow-y-auto px-6 py-5">
+                {t && t.kind === "collection" ? (
+                  <CreateScreen
+                    t={t}
+                    locale={locale}
+                    embedded={{
+                      prefill: request.title ? { [request.titleColumn]: request.title } : {},
+                      onDirtyChange: setDirty,
+                      onCreated: (r) => { void created(r); },
+                    }}
+                  />
+                ) : <p role="alert" className="text-red-700">This content type isn't in the Content Manager.</p>}
+              </div>
+            </Dialog.Content>
+          </Dialog.Positioner>
+        </Portal>
+      </Dialog.Root>
+      <UnsavedDialog
+        open={asking !== null}
+        onCancel={() => setAsking(null)}
+        onConfirm={() => { const go = asking; setAsking(null); setDirty(false); go?.(); }}
+      />
+    </>
   );
 }
 
@@ -1125,7 +1197,17 @@ const EntryNav = observer(({ t, documentId, locale, onGo }: {
 
 /* ---------------------------------------------------------------- creating an entry */
 
-const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; locale: string; translating?: Translating }) => {
+/**
+ * Chunk 03, "Create a relation" (Q5): the create form inside the dialog. `prefill` goes into the
+ * form's first values (the title); after Save the new row goes to `onCreated` instead of opening
+ * its edit page.
+ */
+type EmbeddedCreate = {
+  prefill: Record<string, unknown>; onDirtyChange: (dirty: boolean) => void;
+  onCreated: (r: { id: number | string; document_id?: string }) => void;
+};
+
+const CreateScreen = observer(({ t, locale, translating, embedded }: { t: ContentType; locale: string; translating?: Translating; embedded?: EmbeddedCreate }) => {
   const db = useDb();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -1168,8 +1250,9 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
     const start: Record<string, unknown> = {};
     for (const r of rules) if (r.kind === "bool" && r.default !== null && r.default !== undefined) start[r.name] = r.default;
     setInitial(start);
-    setValues(start);
-    const asked = params.get("fill");
+    // The picker's search text is a change: Cancel then asks before throwing it away.
+    setValues({ ...start, ...(embedded?.prefill ?? {}) });
+    const asked = embedded ? null : params.get("fill");
     if (translating && asked && others.some((v) => v.locale === asked)) { startFill(asked); return; }
     for (const r of rules) {
       if (r.kind === "uid" && r.required && !r.target) {
@@ -1204,7 +1287,13 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
 
   const dirty = !done.current && initial !== null &&
     (draft.isDirty || relations.isDirty || fill !== null || Object.keys({ ...initial, ...values }).some((k) => !same(values[k], initial[k])));
-  const { blocker, allowNext } = useUnsavedGuard(dirty);
+  // Inside the "Create a relation" dialog the dialog asks before closing instead (`embedded`,
+  // fixed for the form's life, so the hook order never changes).
+  const { blocker, allowNext } = embedded ? NO_GUARD : useUnsavedGuard(dirty);
+  useLeaveWarning(dirty && Boolean(embedded));
+  const onDirtyChange = embedded?.onDirtyChange;
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+  const scope = useRef<HTMLDivElement>(null);
 
   // The form takes the source's draft fields; its trees show as a pending copy until Save.
   function startFill(code: string) {
@@ -1267,12 +1356,14 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
     else if (fill && r.source_changed) showToast(`Created document; ${name(fill.from)} changed after you filled in, so the latest version was copied${droppedText(r.dropped_links, name(locale))}`);
     else if (fill && r.dropped_links) showToast(`Created document${droppedText(r.dropped_links, name(locale))}`);
     else showToast("Created document");
+    // Chunk 03: created from a relation picker, the new row goes back to it.
+    if (embedded) { embedded.onCreated(r); return; }
     // A single type's screen, and a new locale version, turn into the edit form by themselves
     // once the row arrives.
     if (t.kind === "collection" && !translating && r.document_id) navigate(editPath(t, r.document_id, locale, list ?? undefined), { replace: true });
   }
 
-  useEditShortcuts({ save, help: () => setHelp(true) });
+  useEditShortcuts({ save, help: () => setHelp(true) }, embedded ? scope : undefined);
 
   const set = (name: string, v: unknown) => {
     setValues((vals) => ({ ...vals, [name]: v }));
@@ -1331,6 +1422,35 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
 
   const title = t.kind === "single" ? t.displayName : translating ? `Create ${name(locale)} locale` : "Create an entry";
   const sourceTitle = translating ? String(translating.versions[0]?.[t.titleColumn] ?? "") : "";
+  if (embedded) {
+    return (
+      <RelatedEntries>
+        <div ref={scope} data-embedded-editor className="@container flex flex-col gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h3 className="text-xl font-semibold text-neutral-800">{t.displayName}: create an entry</h3>
+              <p className="mt-1 text-neutral-600">
+                {t.localized ? `In ${name(locale)}. ` : ""}It is created when you save here, then added to the relation.
+              </p>
+              {t.draftAndPublish && <div className="mt-2"><StatusBadge status="draft" /></div>}
+            </div>
+            <button type="button" onClick={() => { void save(); }} disabled={initial === null || busy}
+              className="rounded bg-primary-600 px-4 py-1.5 font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50">
+              {busy ? "Saving…" : "Save"}
+            </button>
+          </div>
+          {rulesError && <p role="alert" className="text-red-700">{rulesError}</p>}
+          <div className="min-w-0 rounded-md bg-neutral-0 p-6 shadow-sm">
+            {rules ? (
+              <ComponentsProvider draft={draft} locale={t.localized ? locale : null}>
+                <FormGrid t={t} rules={rules} render={renderField} />
+              </ComponentsProvider>
+            ) : <EditSkeleton />}
+          </div>
+        </div>
+      </RelatedEntries>
+    );
+  }
   return (
     <RelatedEntries>
     <div className="@container px-10 py-8">

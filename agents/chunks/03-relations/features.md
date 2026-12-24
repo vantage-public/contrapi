@@ -30,4 +30,4 @@ design is gone. Scenarios are parked in `scenarios/` until the build moves them 
 | Desktop: relation tabs, `article_category` admin page (no dropdown on multi-key to-one columns) | | | | built | | storage.md |
 | Seed import of relations (36 article links, 16 plans, 12 categories, 247 component links, 8 logos) | | | `*_lnk` | built | | storage.md#seed, component-relations.md#seed |
 | Strapi `populate` shape for relations (input to chunk 10) | | `populate` | | built | | populate.md |
-| Create a related entry from the picker ("Create a relation") | `RelationModal` create | | | postponed | | Q5 |
+| Create a related entry from the picker ("Create a relation") | `RelationModal` create | | | built | | relation-field.md; Q5 |
