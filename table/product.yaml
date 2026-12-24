@@ -133,8 +133,12 @@ invariants:
       - { type: action, name: delete_locale }
       - { type: action, name: strapi_delete }
 # The status reads the tree tables: their changes re-read open lists and records (status.md).
+# Not `plan` or `category`: they feed only plans_count / categories_count, which no list or
+# page shows, and each plan or category save re-read every open product list for them (phase 7,
+# NOTES.md "Chunk 03 relations"). The edit view's Plans and Categories lists are plan and
+# category collections and follow their own tables. The counts are right on every read.
 postgres:
-  listen: [product, perk, product_image, block, related_products_block, cta_block, button, entry_review, review_stage, review_workflow_type, plan, category, related_products_product]
+  listen: [product, perk, product_image, block, related_products_block, cta_block, button, entry_review, review_stage, review_workflow_type, related_products_product]
 # Every writer (web saves, actions, the desktop, scripts): ids, stamps and the field rules,
 # in lib/content.rhai (agents/chunks/02-edit-view/notes/save-and-create.md, validation.md).
 hook:

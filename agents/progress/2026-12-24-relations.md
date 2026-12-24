@@ -15,5 +15,5 @@
 - [x] Desktop: relation tabs and the article categories page
 - [x] Seed: every relation imported
 - [x] REST API: relations in populate
-- [ ] Pages that show relations measured
+- [x] Pages that show relations measured
 - [ ] Report to the architect
