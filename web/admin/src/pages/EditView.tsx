@@ -38,6 +38,8 @@ import {
 } from "../components/edit/relations/relationDraft";
 import { ReadOnlyRelated, RelatedEntryContext, type CreateRequest, type RelatedTarget } from "../components/edit/relations/related";
 import { historyPath, recordVersion } from "../history";
+import { PreviewPanel } from "../components/preview";
+import { previewPath, type PreviewStatus } from "../preview";
 
 /*
  * The edit view (agents/chunks/02-edit-view/notes/): one screen for creating, editing and the
@@ -118,12 +120,20 @@ type Translating = { documentId: string; versions: readonly ContentRow[] };
  * dialog asks before closing over unsaved changes (`onDirtyChange`); `readOnly` when it was
  * opened from a Published tab; `actions` sit beside its Save ("Open full page").
  */
-export type Embedded = { readOnly?: boolean; onDirtyChange: (dirty: boolean) => void; actions?: ReactNode };
+export type Embedded = {
+  readOnly?: boolean; onDirtyChange: (dirty: boolean) => void; actions?: ReactNode;
+  /**
+   * Chunk 11: the form beside the site on the preview page. The page's header has the title, the
+   * status and the Draft | Published tabs (`status`, `onStatus`); Publish joins Save here, and
+   * `onSaved` tells the page to load the site again.
+   */
+  preview?: { status: PreviewStatus; onStatus: (s: PreviewStatus) => void; onSaved: () => void };
+};
 
 /** The page's route guard isn't used inside the dialog: react-router keeps one blocker at a time. */
 const NO_GUARD = { blocker: { state: "unblocked", reset: undefined, proceed: undefined, location: undefined } as Blocker, allowNext: () => undefined };
 
-const EditScreen = observer(({ t, documentId, locale, embedded }: { t: ContentType; documentId: string | null; locale: string; embedded?: Embedded }) => {
+export const EditScreen = observer(({ t, documentId, locale, embedded }: { t: ContentType; documentId: string | null; locale: string; embedded?: Embedded }) => {
   const db = useDb();
   const { name } = useLocales();
   // Every locale version of the document (its draft or only row) in one live read: the open
@@ -253,7 +263,10 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions, embedded
   const deletedByMe = useRef(false);
   // Draft & publish (chunk 06): the Draft | Published tab, Publish's progress and the ⋯ menu's
   // Unpublish / Discard changes dialogs.
-  const [tab, setTab] = useState<"draft" | "published">("draft");
+  const [ownTab, setOwnTab] = useState<"draft" | "published">("draft");
+  const preview = embedded?.preview;
+  const tab = preview?.status ?? ownTab;
+  const setTab = preview?.onStatus ?? setOwnTab;
   const [publishing, setPublishing] = useState(false);
   const [dialog, setDialog] = useState<"unpublish" | "discard" | null>(null);
   const [dialogPending, setDialogPending] = useState(false);
@@ -341,6 +354,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions, embedded
         if (refused !== null) { showToast(refusalText(refused), "error"); return false; }
       }
       showToast("Saved document");
+      preview?.onSaved();
       // Chunk 13: a history version of what was saved, without waiting (best effort).
       recordVersion(db, t.key, documentId, t.localized ? locale : null);
       return true;
@@ -443,7 +457,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions, embedded
   // disabled until the required stage, with the reason (ours; the server refuses regardless).
   const reviewType = useReviewTypes()[t.key];
   const stagesByWorkflow = useStages();
-  const reviewEntry = reviewType && !deleted && !embedded ? { type: t.key, document_id: documentId, ...(t.localized ? { locale } : {}) } : null;
+  const reviewEntry = reviewType && !deleted && (!embedded || preview) ? { type: t.key, document_id: documentId, ...(t.localized ? { locale } : {}) } : null;
   const review = useReviewOptions(reviewEntry, `${String(model.review_stage_id ?? "")}|${String(model.assignee_id ?? "")}`);
   const needsStage = review.opts && review.opts.has_workflow && !review.opts.ready_to_publish ? review.opts.required_stage_name ?? null : null;
   const publishState: PublishState | undefined = t.draftAndPublish && canPublish ? {
@@ -484,6 +498,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions, embedded
         return;
       }
       showToast("Published document");
+      preview?.onSaved();
     } finally {
       setPublishing(false);
     }
@@ -521,9 +536,12 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions, embedded
   }
 
   useEditShortcuts(
-    embedded ? { save: () => { if (canEdit && tab === "draft") void save(); } }
+    embedded ? {
+      save: () => { if (canEdit && tab === "draft") void save(); },
+      ...(preview ? { publish: () => { void publish(); } } : {}),
+    }
       : { save: () => { void save(); }, publish: () => { void publish(); }, help: () => setHelp(true) },
-    embedded ? scope : undefined,
+    embedded && !preview ? scope : undefined,
   );
 
   const set = (name: string, v: unknown) => {
@@ -623,7 +641,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions, embedded
   // The form with its Draft | Published tabs: the page's main card, or the dialog's body.
   const formCard = (
     <div className="min-w-0 rounded-md bg-neutral-0 shadow-sm">
-      {t.draftAndPublish && (
+      {t.draftAndPublish && !preview && (
         <div className="px-6 pt-2">
           <EditTabs value={tab} onChange={setTab} published={hasPublished && !deleted} />
         </div>
@@ -640,26 +658,51 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions, embedded
     </div>
   );
 
+  const relationsDialog = draftRelations !== null && (
+    <DraftRelationsDialog
+      count={draftRelations}
+      pending={publishing}
+      error={null}
+      onCancel={() => setDraftRelations(null)}
+      onConfirm={() => { setDraftRelations(null); void publishNow(); }}
+    />
+  );
+
   // Chunk 03: inside the related-entry dialog: the entry's title and status, its own Save (and
   // the dialog's "Open full page"), then the same form. Publishing and the page's other tools
   // stay on the full page.
   if (embedded) {
     return (
       <RelatedEntries>
-        <div ref={scope} data-embedded-editor className="@container flex flex-col gap-4">
+        <div ref={scope} data-embedded-editor={preview ? undefined : true} className="@container flex flex-col gap-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <h3 className="truncate text-xl font-semibold text-neutral-800" title={title}>{title}</h3>
-              {t.draftAndPublish && <div className="mt-1"><StatusBadge status={row("status")} /></div>}
+              {!preview && <h3 className="truncate text-xl font-semibold text-neutral-800" title={title}>{title}</h3>}
+              {!preview && t.draftAndPublish && <div className="mt-1"><StatusBadge status={row("status")} /></div>}
+              {preview && needsStage !== null && canPublish && tab === "draft" && (
+                <p className="text-sm text-neutral-600">Publishing needs the "{needsStage}" stage</p>
+              )}
             </div>
             <div className="flex items-center gap-2">
               {embedded.actions}
               {canEdit && !deleted && (
                 <Tip label="Save this entry">
                   <button type="button" onClick={() => { void save(); }} disabled={!dirty || tab !== "draft" || busy}
-                    className="rounded bg-primary-600 px-4 py-1.5 font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50">
+                    className={`rounded px-4 py-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
+                      preview && publishState ? "border border-primary-200 bg-primary-100 text-primary-600 hover:border-primary-500" : "bg-primary-600 text-white hover:bg-primary-700"
+                    }`}>
                     {busy ? "Saving…" : "Save"}
                   </button>
+                </Tip>
+              )}
+              {preview && publishState && (
+                <Tip label={(publishState.disabled && publishState.reason) || "Publish this entry"}>
+                  <span>
+                    <button type="button" onClick={publishState.onPublish} disabled={publishState.disabled || publishState.busy || busy}
+                      className="rounded bg-primary-600 px-4 py-1.5 font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50">
+                      {publishState.busy ? "Publishing…" : "Publish"}
+                    </button>
+                  </span>
                 </Tip>
               )}
             </div>
@@ -673,6 +716,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions, embedded
           )}
           {formCard}
         </div>
+        {relationsDialog}
       </RelatedEntries>
     );
   }
@@ -793,6 +837,10 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions, embedded
             <ReviewPanel entry={reviewEntry} opts={review.opts} error={review.error}
               stages={stagesByWorkflow[reviewType.workflowId] ?? []} onChanged={review.reload} />
           )}
+          {!deleted && (
+            <PreviewPanel t={t} documentId={documentId} locale={locale} stamp={String(model.slug ?? "")} dirty={dirty}
+              onOpen={() => navigate(previewPath(t, documentId, locale, "draft", list))} />
+          )}
           <InformationPanel
             createdAt={row("created_at") as string}
             createdBy={row("created_by.name") as string | null}
@@ -839,15 +887,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions, embedded
       {dialog === "discard" && (
         <DiscardDialog pending={dialogPending} error={dialogError} onCancel={() => setDialog(null)} onConfirm={() => { void discard(); }} />
       )}
-      {draftRelations !== null && (
-        <DraftRelationsDialog
-          count={draftRelations}
-          pending={publishing}
-          error={null}
-          onCancel={() => setDraftRelations(null)}
-          onConfirm={() => { setDraftRelations(null); void publishNow(); }}
-        />
-      )}
+      {relationsDialog}
       {addingToRelease && (
         <AddToReleaseDialog type={t.key} locale={t.localized ? locale : null} documentIds={[documentId]} onClose={() => setAddingToRelease(false)} />
       )}

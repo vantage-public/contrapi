@@ -1022,6 +1022,17 @@ DROP TRIGGER IF EXISTS app_notify ON locale_settings;
 CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON locale_settings
   FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
 
+-- Chunk 11: the site's preview address (one row, id 1; empty: no preview). The row is made here,
+-- not by the seed: it is configuration, and a reseed keeps it.
+CREATE TABLE IF NOT EXISTS preview_settings (
+  id       integer PRIMARY KEY CHECK (id = 1),
+  site_url text
+);
+INSERT INTO preview_settings (id) VALUES (1) ON CONFLICT DO NOTHING;
+DROP TRIGGER IF EXISTS app_notify ON preview_settings;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON preview_settings
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+
 -- One row per (type, document, target locale): the source it is translated from and the
 -- source's tree stamp, row count and values when it was last marked translated.
 CREATE TABLE IF NOT EXISTS translation (

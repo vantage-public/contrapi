@@ -78,6 +78,8 @@ items:
       # Internationalization (chunk 07)
       - { page: locales, label: Locales, icon: Earth }
       - { page: locale_settings, label: Locale settings, icon: Globe }
+      # Preview (chunk 11): the site the web edit view previews on.
+      - { page: preview_settings, label: Preview settings, icon: Eye }
       - { page: translations, label: Translations, icon: ListChecks }
       # Content history (chunk 13): every version of every entry.
       - { page: history, label: Content history, icon: Clock, args: { heading: '"Content history"' } }

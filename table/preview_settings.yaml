@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The one row (id 1) of preview settings: the site's preview address, for example
+# https://www.example.com/api/preview?secret=<the site's PREVIEW_SECRET>. Empty: no preview.
+# It carries the site's preview secret, so no API serves this table; only preview_entry reads it.
+# A row, not a profile value: vantage-server's actions can't read secrets, and an app variable
+# whose profile value is missing stops the server (FEEDBACK.md).
+# Spec: agents/chunks/11-preview/notes/preview.md ("The address")
+datasource: contrapi
+title: Preview settings
+deny: { actions: [insert, delete] }
+columns:
+  id: { type: int, flags: [id] }
+  site_url: { type: string, label: Site preview address }
+hook:
+  validate: |
+    let u = record.site_url;
+    if u != () && u != "" && !u.starts_with("https://") && !u.starts_with("http://") {
+      throw "Start the address with https:// or http://";
+    }

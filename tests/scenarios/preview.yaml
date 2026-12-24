@@ -1,0 +1,134 @@
+# Where the site shows an entry (chunk 11): preview_entry's path per type, locale and version, and
+# when there is nothing to open; the check on the site's address (table preview_settings). Putting
+# the two together is the web's (web/admin/test/preview.test.ts).
+# Spec: agents/chunks/11-preview/notes/preview.md
+#
+# Fixtures:
+# - two-articles: Orbit (doc0a…) en slug orbit, fr slug orbite, each a draft and a published row,
+#   by usr_author0001; Launch (doc0b…) drafts only, slugs launch / lancement.
+# - preview-settings: the site's address.
+# - components: the Blog Page single type (doc0blogpage…), no draft & publish.
+fixtures: [locales, two-articles, admin-users, components, editorial-people, preview-settings]
+vars:
+  orbit_en_draft: { record: article, id: 1 }
+  site:           { record: preview_settings, id: 1 }
+
+scenarios:
+  preview-paths:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor previews the English draft
+        do: { action: preview_entry, args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en } }
+        assert:
+          - result.state == "ready"
+          - result.path == "/en/blog/orbit"
+          - result.url == "https://site.test/api/preview?secret=s"
+        what_if: [preview-off, preview-no-slug, preview-not-published, preview-unknown-type, preview-unknown-version]
+      - step: The French version has its own slug
+        do: { action: preview_entry, args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: fr, status: draft } }
+        assert:
+          - result.path == "/fr/blog/orbite"
+      - step: The draft's slug changes; the published version keeps the old one
+        before: 'set(orbit_en_draft, #{ slug: "orbit-new" })'
+        do: { action: preview_entry, args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en, status: published } }
+        assert:
+          - result.path == "/en/blog/orbit"
+      - step: The draft previews at its new address
+        do: { action: preview_entry, args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en, status: draft } }
+        assert:
+          - result.path == "/en/blog/orbit-new"
+      - step: A page previews at its slug
+        do: |
+          let p = table("page").insert(#{ slug: "pricing", locale: "en" });
+          let q = table("page").where("slug", "pricing").first();
+          actions.preview_entry(#{ type: "page", document_id: q.document_id, locale: "en" })
+        assert:
+          - result.path == "/en/pricing"
+      - step: The page called homepage is the site's front page
+        do: |
+          let p = table("page").insert(#{ slug: "homepage", locale: "en" });
+          let q = table("page").where("slug", "homepage").first();
+          actions.preview_entry(#{ type: "page", document_id: q.document_id, locale: "en" })
+        assert:
+          - result.path == "/en/"
+      - step: The Blog Page has one version and a fixed address
+        do: { action: preview_entry, args: { type: blog_page, document_id: doc0blogpage000000000000, locale: en, status: published } }
+        assert:
+          - result.state == "ready"
+          - result.path == "/en/blog"
+      - step: An FAQ has no page of its own on the site
+        do: { action: preview_entry, args: { type: faq, document_id: doc0anything000000000000, locale: en } }
+        assert:
+          - result.state == "no_page"
+          - result.url == ()
+
+  preview-off:
+    steps:
+      - step: No site address is set for this profile
+        before: 'set(site, #{ site_url: () })'
+        assert:
+          - result.state == "off"
+          - result.url == ()
+
+  preview-no-slug:
+    steps:
+      - step: The draft has no slug yet
+        before: 'set(orbit_en_draft, #{ slug: () })'
+        assert:
+          - result.state == "no_slug"
+          - result.url == ()
+
+  preview-not-published:
+    steps:
+      - step: The published version of an entry that was never published
+        do: { action: preview_entry, args: { type: article, document_id: doc0bbbbbbbbbbbbbbbbbbbbb, locale: en, status: published } }
+        fails: "This entry isn't published"
+
+  preview-unknown-type:
+    steps:
+      - step: A content type that doesn't exist
+        do: { action: preview_entry, args: { type: admin_user, document_id: usr_editor0001 } }
+        fails: "Unknown content type"
+
+  preview-unknown-version:
+    steps:
+      - step: A version that is neither draft nor published
+        do: { action: preview_entry, args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en, status: modified } }
+        fails: "Pick the draft or the published version"
+
+  preview-someone-elses:
+    session: { app: admin, user_id: usr_writer0001, user_name: Will Writer, roles: [author], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: An author previews another person's entry, which they can't open
+        do: { action: preview_entry, args: { type: article, document_id: doc0aaaaaaaaaaaaaaaaaaaaa, locale: en } }
+        fails: "This entry doesn't exist, or you may not see it"
+
+  preview-address:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [super_admin], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The administrator sets the site's address
+        do: |
+          table("preview_settings").patch(1, #{ site_url: "http://127.0.0.1:3000/api/preview?secret=s" });
+          table("preview_settings").get(1).site_url
+        assert:
+          - result == "http://127.0.0.1:3000/api/preview?secret=s"
+        what_if: [preview-address-bad, preview-address-empty]
+
+  preview-address-bad:
+    steps:
+      - step: An address without http
+        do: |
+          table("preview_settings").patch(1, #{ site_url: "javascript:alert(1)" })
+        fails: "Start the address with https:// or http://"
+
+  preview-address-empty:
+    steps:
+      - step: Clearing it turns previews off
+        do: |
+          table("preview_settings").patch(1, #{ site_url: () });
+          table("preview_settings").get(1).site_url
+        assert:
+          - result == ()
