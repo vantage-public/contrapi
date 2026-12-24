@@ -200,6 +200,7 @@ lines = [
     "DELETE FROM review_log;",
     "-- Media library (chunk 08): the field values and files go before the rows they point at.",
     *MEDIA_DELETE,
+    "DELETE FROM article_category;",
     *[f"DELETE FROM {t};" for t in reversed(list(COMPONENTS))],
     *[f"DELETE FROM {t};" for t in reversed(ZONE_TABLES)],
     *[f"DELETE FROM {t};" for t in ORDER],
@@ -270,6 +271,18 @@ for o in json.loads((SEED_09 / "content_owner.json").read_text())["owners"]:
 start = schema.index("-- STAMPS BEGIN")
 end = schema.index("-- STAMPS END")
 lines.append(schema[start:end].rstrip())
+# Chunk 03: article <-> category links (link components under the article rows), after the owners:
+# each takes its article row's version key on insert, then its entry, creator, locale and
+# updated_at by the statements tests/schema.sql runs (LINK STAMPS).
+links = json.loads((SEED_03 / "article_category.json").read_text())
+lines.append(f"-- article_category: {len(links)} rows (chunk 03, agents/chunks/03-relations/seed/article_category.json)")
+for r in links:
+    lines.append("INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) "
+                 f"SELECT {lit(r['id'])}, a.id, {lit(r['category_document_id'])}, {lit(r['position'])}, "
+                 f"{lit(r['article_position'])}, a.is_list_row FROM article a WHERE a.id = {r['article_id']};")
+start = schema.index("-- LINK STAMPS BEGIN")
+end = schema.index("-- LINK STAMPS END")
+lines.append(schema[start:end].rstrip())
 # Chunk 08: folders, files, formats and the field values (after the owners: product_image rows
 # take their product's creator and locale).
 lines.append("-- media library (chunk 08, agents/chunks/08-media-library/seed/)")
@@ -286,7 +299,8 @@ for t in ["plan", "category"]:
 # updated_at, so English changes made after the last edit of the translation read outdated
 # (agents/chunks/07-translations/notes/worklist-and-outdated.md, "Seed").
 NON_DP = "('blog_page', 'category', 'faq', 'product_page')"
-TREE = "(SELECT {agg} FROM entry_tree_row r WHERE r.entry_type = e.type AND r.entry_id = e.id)"
+# Link rows (chunk 03) aren't translated: left out as table/translation_todo.yaml leaves them out.
+TREE = "(SELECT {agg} FROM entry_tree_row r WHERE r.entry_type = e.type AND r.entry_id = e.id AND left(r.id, 17) <> 'article_category:')"
 lines += [
     "-- translation: one row per seeded non-default locale version (chunk 07)",
     "INSERT INTO translation (id, type, document_id, locale, source_locale, source_updated_at, source_rows, translated_at, translated_by_id)",

@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Chunk 03: article.categories / category.articles, one row per article row and category
+# document. A link component under the article row (lib/content.rhai link_types()), shaped like
+# `perk`: `position` is its place in the article's list, `article_position` its place in the
+# category's. The stamps (entry, creator, locale) and the version key `is_list_row` are copied
+# from the article row on insert and never change, so a category's articles are the article
+# drafts of its locale and the editorial rule judges a link as the article it belongs to (Q1).
+# Spec: agents/chunks/03-relations/notes/storage.md ("Link components", "Hooks")
+datasource: contrapi
+title: Article category
+deny: { actions: [delete_all] }
+columns:
+  id: { type: string, flags: [id, auto] }
+  article_id: { type: int, label: Article, flags: [mandatory], references: { table: article, kind: has_one, name: article } }
+  article.title: { type: string, label: Article title }
+  article.document_id: { type: string, label: Article document }
+  category_document_id:
+    type: string
+    label: Category
+    flags: [mandatory]
+    references:
+      table: category
+      kind: has_one
+      name: category
+      keys: { document_id: category_document_id, locale: locale }
+  category.name: { type: string, flags: [title], label: Category name }
+  position: { type: int, label: Order in article }
+  article_position: { type: int, label: Order in category }
+  updated_at: { type: timestamp, label: Updated }
+  # The entry row this belongs to, its creator and locale, and its version (true under a draft,
+  # false under a published row): stamped on insert by the hooks, never changed.
+  entry_type: { type: string, label: Entry type }
+  entry_id: { type: int, label: Entry }
+  created_by_id: { type: string, label: Created by }
+  locale: { type: string, label: Locale }
+  is_list_row: { type: bool, label: Under the draft }
+# Every writer (web saves, actions, the desktop, scripts) passes these rules, in lib/content.rhai:
+# the component rules (one parent, the published-row lock, the entry's stamps) and the link
+# rules (the target exists in the link's locale, once per article, never re-pointed).
+hook:
+  normalise: |
+    import "content" as content;
+    content::component_normalise("article_category", record, stored, op, now())
+  before_insert: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    content::component_before_insert("article_category", h, record)
+  before_patch: |
+    import "content" as content;
+    let refusal = content::component_moved("article_category", patch, stored);
+    if refusal == () { refusal = content::link_moved("article_category", patch, stored); }
+    if refusal != () { throw refusal; }
+    patch
+  validate: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::component_validate("article_category", h, record, stored, op, session);
+    if refusal == () { refusal = content::link_validate("article_category", h, record, stored, op); }
+    if refusal != () { throw refusal; }
+  before_delete: |
+    import "content" as content;
+    let h = #{};
+    for t in content::walk_tables() { h[t] = table(t); }
+    let refusal = content::link_delete_refusal("article_category", h, id, row, session);
+    if refusal != () { throw refusal; }

@@ -1,0 +1,33 @@
+{
+  "category": [
+    { "id": 1, "document_id": "doc0catrockets0000000000", "locale": "en", "name": "Rockets",
+      "published_at": "2026-01-02T09:00:00Z", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_editor0001", "is_list_row": true },
+    { "id": 2, "document_id": "doc0catrockets0000000000", "locale": "fr", "name": "Fusées",
+      "published_at": "2026-01-02T09:00:00Z", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_editor0001", "is_list_row": true },
+    { "id": 3, "document_id": "doc0cattools000000000000", "locale": "en", "name": "Tools",
+      "published_at": "2026-01-02T09:00:00Z", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_author0001", "is_list_row": true },
+    { "id": 4, "document_id": "doc0cattools000000000000", "locale": "fr", "name": "Outils",
+      "published_at": "2026-01-02T09:00:00Z", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_author0001", "is_list_row": true },
+    { "id": 5, "document_id": "doc0catmoon0000000000000", "locale": "en", "name": "Moon",
+      "published_at": "2026-01-02T09:00:00Z", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z",
+      "created_by_id": "usr_editor0001", "is_list_row": true }
+  ],
+  "article_category": [
+    { "id": "lnk_t_01", "article_id": 1, "category_document_id": "doc0catrockets0000000000",
+      "position": 1, "article_position": 1, "updated_at": "2026-01-02T09:00:00Z",
+      "entry_type": "article", "entry_id": 1, "created_by_id": "usr_author0001", "locale": "en", "is_list_row": true },
+    { "id": "lnk_t_02", "article_id": 1, "category_document_id": "doc0cattools000000000000",
+      "position": 2, "article_position": 1, "updated_at": "2026-01-02T09:00:00Z",
+      "entry_type": "article", "entry_id": 1, "created_by_id": "usr_author0001", "locale": "en", "is_list_row": true },
+    { "id": "lnk_t_03", "article_id": 2, "category_document_id": "doc0catrockets0000000000",
+      "position": 1, "article_position": 1, "updated_at": "2026-01-02T09:00:00Z",
+      "entry_type": "article", "entry_id": 2, "created_by_id": "usr_author0001", "locale": "en", "is_list_row": false },
+    { "id": "lnk_t_04", "article_id": 5, "category_document_id": "doc0catrockets0000000000",
+      "position": 1, "article_position": 2, "updated_at": "2026-01-02T09:00:00Z",
+      "entry_type": "article", "entry_id": 5, "created_by_id": "usr_editor0001", "locale": "en", "is_list_row": true }
+  ]
+}

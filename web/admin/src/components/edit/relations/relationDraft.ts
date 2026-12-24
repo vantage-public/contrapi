@@ -1,6 +1,6 @@
 import { fieldErrorsOf, refusalText } from "../form";
 import type { FieldRule } from "../fields";
-import type { RowModel, Writer } from "../componentDraft";
+import { ROOT, listKey, type ComponentDraft, type ComponentRule, type RowModel, type Writer } from "../componentDraft";
 
 /*
  * Relation fields in the edit form (agents/chunks/03-relations/notes/relation-field.md).
@@ -10,7 +10,9 @@ import type { RowModel, Writer } from "../componentDraft";
  * is stored on the other entries: `RelationDraft` stages it here (added, removed, the order on
  * screen) and its Save patches each connected, removed or moved entry after the entry itself.
  * A storing-side list (article.categories, component links) is a list of the ComponentDraft
- * instead; the list UI (`RelationList`) takes either through `RelationListSource`.
+ * instead (`LinkListSource`); the list UI (`RelationList`) takes either through
+ * `RelationListSource`. An inverse list over a link table (category.articles) is a
+ * `RelationDraft` list whose Save creates and deletes link rows under the other entries.
  */
 
 /** A relation field as describe_fields sends it (lib/content.rhai `relation_rule`). */
@@ -31,6 +33,14 @@ export type RelationRule = FieldRule & {
   column: string | null;
   target_column: string;
   position_column: string | null;
+  /** Chunk 03: the list's rows are link rows of this link table (article_category) */
+  link?: boolean;
+  component?: string;
+  /** an inverse link list: the link's column holding the other entry's draft id (article_id) */
+  link_column?: string;
+  /** the link row's columns naming the related entry (`category.name`, `article.document_id`) */
+  title_column?: string;
+  document_column?: string;
 };
 
 export const isRelationRule = (r: FieldRule): r is RelationRule => r.kind === "relation";
@@ -40,6 +50,13 @@ export const isToOneRule = (r: FieldRule): r is RelationRule & { column: string 
 /** A to-many relation stored on the other entries (product.plans, product.categories). */
 export const isInverseListRule = (r: FieldRule): r is RelationRule & { position_column: string } =>
   isRelationRule(r) && r.to_many && r.inverse && Boolean(r.position_column);
+
+/** A to-many relation stored on this entry as link rows (article.categories): a ComponentDraft list. */
+export const isStoringListRule = (r: FieldRule): r is RelationRule & { component: string; column: string; position_column: string } =>
+  isRelationRule(r) && r.to_many && !r.inverse && Boolean(r.link && r.component && r.column && r.position_column);
+/** An inverse list over a link table (category.articles): link rows created under the other entries. */
+export const isInverseLinkRule = (r: FieldRule): r is RelationRule & { position_column: string; link_column: string } =>
+  isInverseListRule(r) && Boolean(r.link && r.link_column);
 
 /** The entry columns a form's rules write: a to-one relation writes its column, not its name. */
 export const writtenColumn = (r: FieldRule): string => (isToOneRule(r) ? r.column : r.name);
@@ -233,9 +250,13 @@ export class RelationDraft implements RelationListSource {
     const before = this.keysOf(l);
     if (before.includes(item.key)) return;
     this.touch(l);
-    if (l.removed.has(item.key)) l.removed.delete(item.key);
-    else if (!l.live.some((r) => r.key === item.key)) l.added.push({ ...item, position: null });
-    l.order = [...before, item.key];
+    // A removed row of the same entry comes back (in a link list the row's key is the link's,
+    // the picked option's the entry's): one link per pair.
+    const back = l.live.find((r) => r.documentId === item.documentId && l.removed.has(r.key));
+    const key = back ? back.key : item.key;
+    if (l.removed.has(key)) l.removed.delete(key);
+    else if (!l.live.some((r) => r.key === key)) l.added.push({ ...item, position: null });
+    l.order = [...before.filter((k) => k !== key), key];
     this.bump();
   }
 
@@ -279,56 +300,127 @@ export class RelationDraft implements RelationListSource {
    * judged on the entry it changes (Q1): a refused one keeps its change staged and its message
    * shows under the field; the others stay saved.
    */
-  async save(lk: string, rule: RelationRule & { position_column: string }, documentId: string, w: Pick<Writer, "patch">): Promise<RelationSaveOutcome> {
+  async save(lk: string, rule: RelationRule & { position_column: string }, documentId: string, w: Pick<Writer, "patch" | "create" | "remove">): Promise<RelationSaveOutcome> {
     const l = this.list(lk);
     if (!this.listDirty(l)) return { ok: true, wrote: 0, failed: 0, message: null };
     l.error = null;
     l.rowErrors.clear();
     const keys = this.keysOf(l);
     const renumber = this.renumbers(l);
-    type Write = { key: string; model: RowModel; fields: Record<string, unknown>; done: () => void };
+    // An inverse link list (category.articles) writes link rows: an added entry is a new link
+    // under its draft (`link_column`), a removed one deletes its link, a moved one patches its
+    // link's place. Otherwise the other entries' own rows are patched (product.plans).
+    const linkColumn = rule.link ? rule.link_column : undefined;
+    type Write = { key: string; model: RowModel; fields: Record<string, unknown>; op: "patch" | "create" | "remove"; done: () => void };
     // Added entries in screen order; without renumbering one at a time, so each goes last.
     const adds: Write[] = l.added.filter((x) => !x.saved)
       .sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key))
-      .map((a) => ({
-        key: a.key, model: a.model,
-        fields: renumber
-          ? { [rule.target_column]: documentId, [rule.position_column]: keys.indexOf(a.key) + 1 }
-          : { [rule.target_column]: documentId },
-        done: () => { a.saved = true; },
-      }));
-    const others: Write[] = [];
+      .map((a) => {
+        const fields: Record<string, unknown> = linkColumn
+          ? { [linkColumn]: Number(a.model.id), [rule.target_column]: documentId }
+          : { [rule.target_column]: documentId };
+        if (renumber) fields[rule.position_column] = keys.indexOf(a.key) + 1;
+        return { key: a.key, model: a.model, fields, op: linkColumn ? "create" : "patch", done: () => { a.saved = true; } };
+      });
+    const moves: Write[] = [];
     if (renumber) {
-      for (const [r, p] of this.moves(l)) others.push({ key: r.key, model: r.model, fields: { [rule.position_column]: p }, done: () => undefined });
+      for (const [r, p] of this.moves(l)) moves.push({ key: r.key, model: r.model, fields: { [rule.position_column]: p }, op: "patch", done: () => undefined });
     }
+    const removes: Write[] = [];
     for (const [k, saved] of l.removed) {
       if (saved) continue;
       const r = l.live.find((x) => x.key === k);
       if (!r) { l.removed.delete(k); continue; }
-      others.push({
+      removes.push({
         key: k, model: r.model,
-        fields: { [rule.target_column]: null, [rule.position_column]: null },
+        fields: linkColumn ? {} : { [rule.target_column]: null, [rule.position_column]: null },
+        op: linkColumn ? "remove" : "patch",
         done: () => { l.removed.set(k, true); },
       });
     }
     let wrote = 0, failed = 0;
     let message: string | null = null;
     const run = async (x: Write) => {
-      const res = await w.patch(x.model, x.fields);
+      const res = x.op === "create" ? await w.create(rule.entity, x.fields)
+        : x.op === "remove" ? await w.remove(x.model) : await w.patch(x.model, x.fields);
       if (res.ok) { x.done(); wrote++; return; }
       failed++;
       const text = refusalText(res.error.message);
       message ??= text;
       l.rowErrors.set(x.key, text);
     };
-    if (renumber) await Promise.all([...adds, ...others].map(run));
-    else {
-      await Promise.all(others.map(run));
-      for (const x of adds) await run(x);
-    }
+    // Removals first (a link removed and added back never meets its old self), then the rest.
+    await Promise.all(removes.map(run));
+    if (renumber) await Promise.all([...adds, ...moves].map(run));
+    else for (const x of adds) await run(x);
     l.error = message;
     l.clean = failed === 0;
     this.bump();
     return { ok: failed === 0, wrote, failed, message };
+  }
+}
+
+/**
+ * A storing-side relation list (article.categories) over the edit form's ComponentDraft: its
+ * rows are link rows of `rule.component` under the entry (`listKey(ROOT, rule.name)`), so Save,
+ * Discard, the unsaved-changes guard and ⌘S already cover them. A new link is a new row naming
+ * the picked entry; a removed one is deleted; a move renumbers `position`. Refusals come back as
+ * the draft's list and row errors.
+ */
+export class LinkListSource implements RelationListSource {
+  /** Titles of rows added here (the link row's dotted title arrives only once it is saved). */
+  private titles = new Map<string, { title: string; status?: unknown }>();
+  constructor(private draft: ComponentDraft, private rule: RelationRule & { component: string; column: string; position_column: string }) {}
+
+  get lk() { return listKey(ROOT, this.rule.name); }
+  private componentRule(): ComponentRule {
+    const r = this.rule;
+    return {
+      name: r.name, kind: "component", label: r.label, required: false, max_length: null, min_length: null,
+      target: null, default: null, hint: null, component: r.component, single: false, entity: r.entity,
+      column: r.column, main_field: r.target_column,
+    };
+  }
+
+  keys(lk: string) { return this.draft.keys(lk); }
+  isLoaded(lk: string) { return this.draft.isLoaded(lk); }
+  isUnsaved(_lk: string, key: string) { return this.draft.isUnsaved(key); }
+  move(lk: string, from: number, to: number) { this.draft.move(lk, from, to); }
+  remove(_lk: string, key: string) { this.draft.remove(key); }
+  error(lk: string) { return this.draft.listError(lk); }
+  rowError(_lk: string, key: string) {
+    const e = this.draft.errorsOf(this.draft.currentKey(key));
+    return e[""] ?? Object.values(e)[0] ?? null;
+  }
+
+  item(_lk: string, key: string): LinkItem | null {
+    const doc = this.draft.value(key, this.rule.target_column);
+    if (doc === null || doc === undefined) return null;
+    const mine = this.titles.get(key) ?? this.titles.get(this.adoptedFrom(key) ?? "");
+    const dotted = this.rule.title_column ? this.draft.value(key, this.rule.title_column) : null;
+    const title = mine?.title ?? (dotted === null || dotted === undefined || String(dotted) === "" ? "Untitled" : String(dotted));
+    const pos = this.draft.value(key, "position");
+    return { key, documentId: String(doc), title, status: mine?.status, position: typeof pos === "number" ? pos : null, model: { id: key } };
+  }
+
+  private adoptedFrom(key: string): string | null {
+    for (const k of this.titles.keys()) if (this.draft.currentKey(k) === key) return k;
+    return null;
+  }
+
+  /** The document ids on screen (the picker leaves them out). */
+  documentIds(lk: string): string[] {
+    return this.keys(lk).map((k) => this.draft.value(k, this.rule.target_column)).filter((d): d is string => typeof d === "string" && d !== "");
+  }
+
+  /** Adds a link to the picked entry at the end of the list. */
+  add(o: { documentId: string; title: string; status?: unknown }): string {
+    // A link removed on screen and picked again comes back (one link per pair).
+    const back = this.draft.removedIn(this.lk).find((k) => this.draft.value(k, this.rule.target_column) === o.documentId);
+    if (back) { this.draft.restore(back); return back; }
+    const key = this.draft.add(ROOT, this.componentRule());
+    this.titles.set(key, { title: o.title, status: o.status });
+    this.draft.set(key, this.rule.target_column, o.documentId);
+    return key;
   }
 }

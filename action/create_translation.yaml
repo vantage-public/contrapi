@@ -87,7 +87,10 @@ body: |
   let changed = false;
   let snapshot = ();
   if source != () {
-    components = content::copy_tree(h, t, source.id, id, false);
+    // Chunk 03 (Addition 4): links whose target has no version in this locale are left out, counted.
+    let copied = content::copy_tree_with(h, t, source.id, id, false, #{ drop_missing_targets: true });
+    components = copied.rows;
+    dropped += copied.dropped_links;
     // One walk of the source: its latest change (did it move since the fill?) and its values.
     let walk = content::translation_walk(h, t, source);
     if args.filled_at != () {

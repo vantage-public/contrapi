@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  RelationDraft, entryErrors, isInverseListRule, isToOneRule, toOneColumns, writtenColumn, type LinkItem, type RelationRule,
+  LinkListSource, RelationDraft, entryErrors, isInverseLinkRule, isInverseListRule, isStoringListRule, isToOneRule, toOneColumns,
+  writtenColumn, type LinkItem, type RelationRule,
 } from "../src/components/edit/relations/relationDraft";
 import type { FieldRule } from "../src/components/edit/fields";
-import type { RowModel, Writer } from "../src/components/edit/componentDraft";
+import { ComponentDraft, ROOT, listKey, type RowModel, type Writer } from "../src/components/edit/componentDraft";
 
 /* The relation field's staging and Save (agents/chunks/03-relations/notes/relation-field.md). */
 
@@ -27,12 +28,14 @@ const plan = (id: string, position: number | null): LinkItem => ({
 /** A stand-in API recording each patch; `refuse` names the row ids it refuses. */
 function recorder(refuse: string[] = []) {
   const log: string[] = [];
-  const w: Pick<Writer, "patch"> = {
+  const w: Pick<Writer, "patch" | "create" | "remove"> = {
     patch: async (m, fields) => {
       const no = refuse.includes(m.id);
       log.push(`patch ${m.id} ${JSON.stringify(fields)}${no ? " REFUSED" : ""}`);
       return no ? { ok: false, error: { message: "write failed: You may only change your own entries (hook_refused)" } } : { ok: true };
     },
+    create: async (entity, values) => { log.push(`create ${entity} ${JSON.stringify(values)}`); return { ok: true }; },
+    remove: async (m) => { log.push(`remove ${m.id}`); return { ok: true }; },
   };
   return { w, log };
 }
@@ -142,5 +145,153 @@ describe("inverse relation draft", () => {
     d.revert();
     expect(d.keys("plans")).toEqual(["1", "2"]);
     expect(d.isDirty).toBe(false);
+  });
+});
+
+/* Chunk 03: article.categories (link rows of the form's ComponentDraft) and category.articles
+ * (an inverse list whose Save creates and deletes link rows under the article drafts). */
+const CATEGORIES = {
+  ...base, name: "categories", kind: "relation", label: "Categories", target: "category", target_entity: "categories",
+  target_title: "name", target_dp: false, to_many: true, single: false, inverse: false, entity: "article_categories",
+  column: "article_id", target_column: "category_document_id", position_column: "position", link: true,
+  component: "article_category", title_column: "category.name", document_column: "category_document_id",
+} as RelationRule & { component: string; column: string; position_column: string };
+const ARTICLES = {
+  ...base, name: "articles", kind: "relation", label: "Articles", target: "article", target_entity: "articles",
+  target_title: "title", target_dp: true, to_many: true, single: false, inverse: true, entity: "article_categories",
+  column: null, target_column: "category_document_id", position_column: "article_position", link: true,
+  component: "article_category", link_column: "article_id", title_column: "article.title", document_column: "article.document_id",
+} as RelationRule & { position_column: string; link_column: string };
+
+const link = (id: string, cat: string, position: number): RowModel => ({ id, category_document_id: cat, "category.name": `Cat ${cat}`, position });
+
+/** A stand-in API for the component draft's Save, recording every write. */
+function api(refuse: (op: string, values: Record<string, unknown>) => string | null = () => null) {
+  const log: string[] = [];
+  let n = 0;
+  const w: Writer = {
+    create: async (entity, values) => {
+      const no = refuse("create", values);
+      log.push(`create ${entity} ${JSON.stringify(values)}${no ? " REFUSED" : ""}`);
+      return no ? { ok: false, error: { message: `write failed: ${no} (hook_refused)` } } : { ok: true, value: { id: `new-${++n}` } };
+    },
+    patch: async (m, fields) => { log.push(`patch ${m.id} ${JSON.stringify(fields)}`); return { ok: true }; },
+    remove: async (m) => {
+      const no = refuse("remove", { id: m.id });
+      log.push(`remove ${m.id}${no ? " REFUSED" : ""}`);
+      return no ? { ok: false, error: { message: `write failed: ${no} (hook_refused)` } } : { ok: true };
+    },
+    children: async () => [],
+  };
+  return { w, log };
+}
+
+describe("link relation rules", () => {
+  it("tells a stored list from an inverse link list", () => {
+    expect(isStoringListRule(CATEGORIES)).toBe(true);
+    expect(isInverseListRule(CATEGORIES)).toBe(false);
+    expect(isInverseLinkRule(ARTICLES)).toBe(true);
+    expect(isStoringListRule(ARTICLES)).toBe(false);
+    expect(isStoringListRule(PLANS)).toBe(false);
+  });
+});
+
+describe("a stored link list (article.categories)", () => {
+  const lk = listKey(ROOT, "categories");
+  const setup = () => {
+    const d = new ComponentDraft(() => []);
+    d.setLive(lk, "article_category", "article_categories", [link("l1", "c1", 1), link("l2", "c2", 2)]);
+    return { d, src: new LinkListSource(d, CATEGORIES) };
+  };
+
+  it("shows the links in order with their category names, and leaves them out of the picker", () => {
+    const { src } = setup();
+    expect(src.keys(lk)).toEqual(["l1", "l2"]);
+    expect(src.item(lk, "l2")?.title).toBe("Cat c2");
+    expect(src.documentIds(lk)).toEqual(["c1", "c2"]);
+  });
+
+  it("adds, reorders and removes as rows of the form, saved with the entry", async () => {
+    const { d, src } = setup();
+    const k = src.add({ documentId: "c3", title: "Moon" });
+    expect(src.item(lk, k)?.title).toBe("Moon");
+    expect(src.isUnsaved(lk, k)).toBe(true);
+    src.move(lk, 2, 0);
+    src.remove(lk, "l1");
+    expect(src.keys(lk)).toEqual([k, "l2"]);
+    expect(d.isDirty).toBe(true);
+    const { w, log } = api();
+    const out = await d.save("5", w);
+    expect(out.ok).toBe(true);
+    expect(log).toEqual([
+      // l2 stays second: only the new row and the removed one are written
+      `create article_categories {"category_document_id":"c3","article_id":5,"position":1}`,
+      "remove l1",
+    ]);
+  });
+
+  it("brings back a link removed and picked again, instead of a second one", async () => {
+    const { d, src } = setup();
+    src.remove(lk, "l1");
+    src.add({ documentId: "c1", title: "Cat c1" });
+    expect(src.keys(lk)).toEqual(["l2", "l1"]);
+    const { w, log } = api();
+    await d.save("5", w);
+    expect(log.sort()).toEqual([`patch l1 {"position":2}`, `patch l2 {"position":1}`]);
+  });
+
+  it("shows a refused removal under the field and keeps it staged", async () => {
+    const { d, src } = setup();
+    src.remove(lk, "l2");
+    const { w } = api((op) => (op === "remove" ? "Translators don't delete entries" : null));
+    const out = await d.save("5", w);
+    expect(out.ok).toBe(false);
+    expect(src.error(lk)).toBe("Translators don't delete entries");
+    expect(d.isDirty).toBe(true);
+  });
+});
+
+describe("an inverse link list (category.articles)", () => {
+  const art = (linkId: string, doc: string, pos: number): LinkItem => ({
+    key: linkId, documentId: doc, title: `Article ${doc}`, status: "draft", position: pos, model: { id: linkId } as RowModel,
+  });
+
+  it("adds an article as a link under its draft, removes by deleting the link, reorders article_position", async () => {
+    const d = new RelationDraft();
+    d.setLive("articles", [art("l1", "a1", 1), art("l2", "a2", 2)]);
+    d.add("articles", { key: "7", documentId: "a7", title: "Article a7", status: "draft", position: null, model: { id: "7" } as RowModel });
+    const { w, log } = api();
+    await d.save("articles", ARTICLES, "cat-doc", w);
+    expect(log).toEqual([`create article_categories {"article_id":7,"category_document_id":"cat-doc"}`]);
+
+    const d2 = new RelationDraft();
+    d2.setLive("articles", [art("l1", "a1", 1), art("l2", "a2", 2), art("l3", "a3", 3)]);
+    d2.remove("articles", "l3");
+    d2.move("articles", 1, 0);
+    const r2 = api();
+    await d2.save("articles", ARTICLES, "cat-doc", r2.w);
+    expect(r2.log[0]).toBe("remove l3");
+    expect(r2.log.slice(1).sort()).toEqual([`patch l1 {"article_position":2}`, `patch l2 {"article_position":1}`]);
+  });
+
+  it("keeps a refused link staged with its message (judged on the article, Q1)", async () => {
+    const d = new RelationDraft();
+    d.setLive("articles", [art("l1", "a1", 1)]);
+    d.add("articles", { key: "9", documentId: "a9", title: "Theirs", status: "draft", position: null, model: { id: "9" } as RowModel });
+    const { w } = api((op) => (op === "create" ? "You may only change your own entries" : null));
+    const out = await d.save("articles", ARTICLES, "cat-doc", w);
+    expect(out.ok).toBe(false);
+    expect(d.error("articles")).toBe("You may only change your own entries");
+    expect(d.rowError("articles", "9")).toBe("You may only change your own entries");
+    expect(d.isUnsaved("articles", "9")).toBe(true);
+  });
+
+  it("brings back a removed article picked again", () => {
+    const d = new RelationDraft();
+    d.setLive("articles", [art("l1", "a1", 1), art("l2", "a2", 2)]);
+    d.remove("articles", "l1");
+    d.add("articles", { key: "1", documentId: "a1", title: "Article a1", status: "draft", position: null, model: { id: "1" } as RowModel });
+    expect(d.keys("articles")).toEqual(["l2", "l1"]);
+    expect(d.isUnsaved("articles", "l1")).toBe(false);
   });
 });

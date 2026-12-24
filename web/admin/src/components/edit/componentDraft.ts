@@ -289,6 +289,21 @@ export class ComponentDraft {
     this.bump();
   }
 
+  /** The rows of a list removed on screen and not deleted yet (chunk 03: a link added back). */
+  removedIn(lk: string): string[] {
+    return [...this.removed].filter(([, r]) => r.lk === lk).map(([k]) => k);
+  }
+
+  /** Brings a removed row back, at the end of its list. */
+  restore(key: string) {
+    const r = this.removed.get(key);
+    if (!r) return;
+    this.removed.delete(key);
+    this.order.set(r.lk, [...this.keys(r.lk).filter((k) => k !== key), key]);
+    this.touched.add(r.lk);
+    this.bump();
+  }
+
   /** Moves the item at `from` to `to` (screen positions). */
   move(lk: string, from: number, to: number) {
     const keys = this.keys(lk);

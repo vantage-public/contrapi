@@ -31,9 +31,9 @@ import {
 import { DiscardDialog, EditTabs, UnpublishDialog } from "../components/edit/publish";
 import type { FieldRule } from "../components/edit/fields";
 import { ReviewPanel, useReviewFilterInfo, useReviewOptions, useReviewTypes, useStages } from "../review";
-import { RelationField, useRelations } from "../components/edit/relations/RelationField";
+import { RelationField, StoringRelationField, useRelations } from "../components/edit/relations/RelationField";
 import {
-  RelationDraft, entryErrors, isInverseListRule, isRelationRule, isToOneRule, toOneColumns, type RelationRule,
+  RelationDraft, entryErrors, isInverseListRule, isRelationRule, isStoringListRule, isToOneRule, toOneColumns, type RelationRule,
 } from "../components/edit/relations/relationDraft";
 import { historyPath, recordVersion } from "../history";
 
@@ -493,6 +493,14 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
   const publishedAt = (row(t.draftAndPublish ? "published_version_at" : "published_at") as string | null) ?? null;
 
   const renderField = (rule: FieldRule) => {
+    // Chunk 03: a list stored here (article.categories) is copied with the trees on a fill.
+    if (fill && isStoringListRule(rule)) {
+      return (
+        <PendingCopy from={name(fill.from)} onUndo={undoFill}>
+          <StoringRelationField rule={rule} entry={{ locale: t.localized ? fill.from : null, model: null }} draft={sourceDraft} parentId={fill.sourceId} readOnly />
+        </PendingCopy>
+      );
+    }
     if (fill && (isComponentRule(rule) || isZoneRule(rule) || isMediaListRule(rule))) {
       return (
         <PendingCopy from={name(fill.from)} onUndo={undoFill}>
@@ -515,6 +523,8 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
           rule={rule}
           entry={{ locale: t.localized ? locale : null, model: deleted ? null : model }}
           relations={relations}
+          draft={draft}
+          parentId={String(model.id)}
           readOnly={deleted || !canEdit}
           value={column ? val(column) : undefined}
           onChange={column ? (v) => setRelation(rule, column, v) : undefined}
@@ -872,6 +882,7 @@ const PublishedVersion = observer(({ t, documentId, locale, rules }: {
     if (isRelationRule(rule)) {
       return (
         <RelationField rule={rule} entry={{ locale: t.localized ? locale : null, model: pub }} relations={relations} readOnly
+          draft={draft} parentId={String(pub.id)}
           value={isToOneRule(rule) ? pub[rule.column] ?? null : undefined} />
       );
     }
@@ -1085,7 +1096,11 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
     if (errors[name]) setErrors((e) => { const { [name]: _, ...rest } = e; return rest; });
   };
 
-  const renderField = (rule: FieldRule) => fill && (isComponentRule(rule) || isZoneRule(rule) || isMediaListRule(rule)) ? (
+  const renderField = (rule: FieldRule) => fill && isStoringListRule(rule) ? (
+    <PendingCopy from={name(fill.from)} onUndo={undoFill}>
+      <StoringRelationField rule={rule} entry={{ locale: t.localized ? fill.from : null, model: null }} draft={sourceDraft} parentId={fill.sourceId} readOnly />
+    </PendingCopy>
+  ) : fill && (isComponentRule(rule) || isZoneRule(rule) || isMediaListRule(rule)) ? (
     <PendingCopy from={name(fill.from)} onUndo={undoFill}>
       <ComponentsProvider draft={sourceDraft} readOnly>
         {isComponentRule(rule)
@@ -1105,6 +1120,8 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
       rule={rule}
       entry={{ locale: t.localized ? locale : null, model: null }}
       relations={relations}
+      draft={draft}
+      parentId={null}
       readOnly={false}
       value={isToOneRule(rule) ? values[rule.column] ?? null : undefined}
       onChange={isToOneRule(rule) ? (v) => { set(rule.column, v); if (errors[rule.name]) setErrors((e) => { const { [rule.name]: _, ...rest } = e; return rest; }); } : undefined}

@@ -1126,9 +1126,106 @@ fn unpublish_version(h, t, document_id, locale, history) {
 // only inside dynamic zones (the 12 block components and the 12 nested under them).
 fn component_types() {
     ["seo", "navbar", "footer", "link", "button", "perk", "person", "block"]
-        + block_components() + zone_nested_components() + ["product_image"]
+        + block_components() + zone_nested_components() + ["product_image"] + link_types()
 }
 fn is_component(k) { component_types().contains(k) }
+
+// Chunk 03: link components. A link table is a component type with one field, the target's
+// document id; it hangs under its storing row by a parent column and a `position` like `perk`,
+// so every tree helper (component_tree, copy_tree, delete_tree, snapshots, the status) carries
+// it. On insert it is also stamped with its entry row's `is_list_row` (the version key the
+// other side reads it by). The seven component links (component-relations.md) join this list
+// when their tables are built. Spec: agents/chunks/03-relations/notes/storage.md
+fn link_types() { ["article_category"] }
+fn is_link(k) { link_types().contains(k) }
+
+// The type a link points at and the column holding the target's document id.
+fn link_target(k) {
+    if k == "article_category" { #{ type: "category", column: "category_document_id" } } else { () }
+}
+
+// A content row's version key as Postgres computes it (tests/schema.sql): true on a draft and on
+// the only row of a type without draft & publish, false on a published row. Read from the row
+// when it has been computed; a row inserted earlier in the same transaction of a scenario test
+// (where nothing computes it until commit) gets the same rule.
+fn list_row_of(t, row) {
+    if row.is_list_row != () { return row.is_list_row; }
+    !has_draft_and_publish(t) || row.published_at == ()
+}
+
+// The `before_insert` part of a link: its version key from its entry row, and (article_category)
+// its place in the category's list, last of the same category, locale and version unless given.
+fn link_before_insert(k, h, record) {
+    let e = entry_of(h, k, record);
+    record.is_list_row = if e == () { () } else { list_row_of(e.type, e.row) };
+    if k == "article_category" && record.article_position == () && record.category_document_id != () {
+        let q = h.article_category.where("category_document_id", record.category_document_id);
+        q = if record.locale == () { q.where("locale", "is", null()) } else { q.where("locale", record.locale) };
+        if record.is_list_row != () { q = q.where("is_list_row", record.is_list_row); }
+        let last = 0;
+        for r in q.list() { if r.article_position != () && r.article_position > last { last = r.article_position; } }
+        record.article_position = last + 1;
+    }
+    record
+}
+
+// A patch that points a link at another target, as the refusal, or ().
+fn link_moved(k, changes, stored) {
+    let lt = link_target(k);
+    if stored != () && lt.column in changes && changes[lt.column] != stored[lt.column] {
+        return "A connection's entries can't change; remove it and add another";
+    }
+    // Its version key is its entry row's, stamped on insert like its locale.
+    if stored != () && "is_list_row" in changes && changes.is_list_row != stored.is_list_row {
+        return "A component can't move; remove it and add a new one";
+    }
+    ()
+}
+
+// The link rules after component_validate (storage.md, "Hooks"): the target is set, is an entry
+// of the target type with a row in the link's locale, and isn't already under the same parent.
+// `h` holds walk_tables(). The refusal, or ().
+fn link_validate(k, h, record, stored, op) {
+    let lt = link_target(k);
+    if op != "insert" {
+        let m = link_moved(k, record, stored);
+        if m != () { return m; }
+    }
+    let v = record[lt.column];
+    if v == () || v.to_string() == "" { return "Pick the related entry"; }
+    let rows = h[lt.type].where("document_id", v.to_string());
+    if rows.count() == 0 { return `The chosen entry isn't ${type_article(lt.type)}`; }
+    if is_localized(lt.type) && record.locale != () && rows.where("locale", record.locale).count() == 0 {
+        return `The chosen ${type_name(lt.type).to_lower()} has no ${locale_name(h, record.locale)} version`;
+    }
+    if op == "insert" {
+        let set = set_places(k, record);
+        if set.len() == 1 {
+            let p = set[0];
+            let same = h[k].where(p.column, as_parent_id(p.parent, record[p.column])).where(lt.column, v.to_string());
+            if record.id != () { same = same.where("id", "ne", record.id); }
+            if same.count() > 0 { return `This ${type_name(lt.type).to_lower()} is already connected`; }
+        }
+    }
+    ()
+}
+
+// Does the link's target still have a row in the link's locale (any row when the target type
+// isn't localized)? A link whose target is gone may always be deleted (cleanup).
+fn link_target_exists(h, k, row) {
+    let lt = link_target(k);
+    let v = row[lt.column];
+    if v == () { return false; }
+    let rows = h[lt.type].where("document_id", v.to_string());
+    if is_localized(lt.type) && row.locale != () { rows = rows.where("locale", row.locale); }
+    rows.count() > 0
+}
+
+// The `before_delete` refusal of a link: none when its target is gone, else the component rules.
+fn link_delete_refusal(k, h, id, row, session) {
+    if row != () && !link_target_exists(h, k, row) { return (); }
+    component_delete_refusal(k, h, id, row, session)
+}
 
 // Every table a walk from a component row to its entry may read.
 // Chunk 07: also `locale` and `locale_settings`, which the locale helpers read.
@@ -1193,7 +1290,8 @@ fn component_label(k) {
                globe_card: "Globe card", ray_card: "Ray card", graph_card: "Graph card",
                social_media_card: "Social media card", step: "Step", launch: "Launch", form: "Form",
                section: "Section", social_icon_link: "Social icon link", form_input: "Input",
-               graph_top_item: "Top item", ray_items: "Ray items", product_image: "Image" };
+               graph_top_item: "Top item", ray_items: "Ray items", product_image: "Image",
+               article_category: "Category" };
     let l = m[k];
     if l == () { k } else { l }
 }
@@ -1206,7 +1304,7 @@ fn component_entity(k) {
                social_media_card: "social_media_cards", step: "steps", launch: "launches",
                form: "forms", section: "sections", social_icon_link: "social_icon_links",
                form_input: "form_inputs", graph_top_item: "graph_top_items", ray_items: "ray_items",
-               product_image: "product_images" };
+               product_image: "product_images", article_category: "article_categories" };
     let e = m[k];
     if e == () && is_block_component(k) { k + "s" } else { e }
 }
@@ -1298,6 +1396,11 @@ fn component_fields(k) {
         list.push(field("item_1", "string", "Item 1"));
         list.push(field("item_2", "string", "Item 2"));
         list.push(field("item_3", "string", "Item 3"));
+    } else if k == "article_category" {
+        // Chunk 03: a link to a category (its document id), and its place in the category's list
+        // of articles (not a change of the article: component_normalise leaves updated_at).
+        list.push(relation_field("category_document_id", "Category", "category"));
+        list.push(field("article_position", "int", "Order in category"));
     }
     list
 }
@@ -1309,7 +1412,8 @@ fn main_field(k) {
                perk: "text", person: "firstname", globe_card: "title", ray_card: "title",
                graph_card: "title", social_media_card: "title", step: "title",
                launch: "mission_number", form_input: "name", graph_top_item: "number",
-               ray_items: "item_1", section: "heading" };
+               ray_items: "item_1", section: "heading",
+               article_category: "category_document_id" };
     m[k]
 }
 
@@ -1335,6 +1439,8 @@ fn all_places() {
     let list = [
         zone_place("article"),
         place("seo", "article_id", "article", "seo", "SEO", true),
+        // Chunk 03: article.categories, a link component per category (storage.md).
+        place("article_category", "article_id", "article", "categories", "Categories", false),
         zone_place("blog_page"),
         place("seo", "blog_page_id", "blog_page", "seo", "SEO", true),
         place("navbar", "global_id", "global", "navbar", "Navbar", true),
@@ -1450,6 +1556,19 @@ fn form_relations(t, list) {
         out.push(relation_rule("plans", "Plans", t, "plan", "product_document_id", true, true, "product_position"));
         out.push(relation_rule("categories", "Categories", t, "category", "product_document_id", true, true, "product_position"));
     }
+    // A category's articles: the article drafts' link rows (article_category) that name it, in
+    // the category's order (`article_position`). Written as link rows under each article's
+    // draft (`link_column` = the article draft's id), judged on the article (Q1).
+    if t == "category" {
+        let r = relation_rule("articles", "Articles", t, "article", "category_document_id", true, true, "article_position");
+        r.entity = component_entity("article_category");
+        r.component = "article_category";
+        r.link = true;
+        r.link_column = "article_id";
+        r.title_column = "article.title";
+        r.document_column = "article.document_id";
+        out.push(r);
+    }
     out
 }
 
@@ -1474,6 +1593,21 @@ fn form_fields(t) {
             }
             z.components = comps;
             nested.push(z);
+            continue;
+        }
+        // Chunk 03: a link place is a to-many relation stored here: its rows are the entry's
+        // link components (the form's ComponentDraft list `listKey(root, field)`), each naming
+        // a target document; `position` is the order in this entry's list.
+        if is_link(p.table) {
+            let lt = link_target(p.table);
+            let r = relation_rule(p.field, p.label, t, lt.type, lt.column, true, false, "position");
+            r.entity = component_entity(p.table);
+            r.column = p.column;
+            r.component = p.table;
+            r.link = true;
+            r.title_column = lt.type + "." + title_field(lt.type);
+            r.document_column = lt.column;
+            nested.push(r);
             continue;
         }
         // Chunk 08: a multiple media field is a place of file rows; the form shows it as one
@@ -1514,6 +1648,9 @@ fn component_normalise(k, record, stored, op, now) {
     }
     let changed = record.position != stored.position;
     for f in component_fields(k) {
+        // Chunk 03: a link's place in its target's list (reordering a category's articles)
+        // isn't a change of the entry that stores the link.
+        if f.name == "article_position" { continue; }
         if record[f.name] != stored[f.name] { changed = true; }
     }
     if changed && record.updated_at == stored.updated_at { record.updated_at = now; }
@@ -1575,6 +1712,7 @@ fn component_before_insert(k, h, record) {
     record.entry_id = root.entry_id;
     record.created_by_id = root.created_by_id;
     record.locale = root.locale;
+    if is_link(k) { record = link_before_insert(k, h, record); }
     record
 }
 
@@ -1712,19 +1850,43 @@ fn copy_components(h, parent_type, from_id, to_id) { copy_tree(h, parent_type, f
 // copy_components; with `keep_stamps` each copy also carries its source's updated_at (publish
 // and discard: the two trees then compare equal for the status).
 fn copy_tree(h, parent_type, from_id, to_id, keep_stamps) {
+    copy_tree_with(h, parent_type, from_id, to_id, keep_stamps, #{}).rows
+}
+
+// copy_tree with options, returning #{ rows, dropped_links }. Chunk 03:
+// - without `keep_stamps` (duplicate, the translation fill) a link's place in its target's list
+//   (`article_position`) isn't copied: the copy goes last there (link_before_insert);
+// - `drop_missing_targets: true` (the translation fill, consistency.md Addition 4): a link whose
+//   target has no row in the destination row's locale is left out and counted in
+//   `dropped_links` (the link hook would refuse it).
+fn copy_tree_with(h, parent_type, from_id, to_id, keep_stamps, opts) {
     let ids = #{};
     let n = 0;
+    let dropped = 0;
+    let dest_locale = ();
+    if opts.drop_missing_targets == true {
+        let dest = h[parent_type].get(as_parent_id(parent_type, to_id));
+        if dest != () { dest_locale = dest.locale; }
+    }
     for c in component_tree(h, parent_type, from_id) {
+        let parent = if c.root { to_id } else { ids[c.parent.to_string()] };
+        if parent == () { continue; }   // under a row left out
+        if is_link(c.table) && opts.drop_missing_targets == true {
+            let probe = c.row;
+            probe.locale = dest_locale;
+            if !link_target_exists(h, c.table, probe) { dropped += 1; continue; }
+        }
         let rec = #{};
         for col in copy_columns(c.table) { rec[col] = c.row[col]; }
+        if !keep_stamps && c.table == "article_category" { rec.remove("article_position"); }
         rec.position = c.row.position;
         if keep_stamps && c.row.updated_at != () { rec.updated_at = c.row.updated_at; }
-        rec[c.column] = if c.root { to_id } else { ids[c.parent.to_string()] };
+        rec[c.column] = parent;
         let nid = h[c.table].insert(rec);
         ids[c.id.to_string()] = nid;
         n += 1;
     }
-    n
+    #{ rows: n, dropped_links: dropped }
 }
 
 // ---------------------------------------------------------------- translations (chunk 07)
@@ -1803,6 +1965,9 @@ fn tree_items(h, kind, id, row, path, label) {
     let rows = 0;
     let latest = ();
     for cp in child_places_of(kind, row) {
+        // Chunk 03: a link isn't text to translate, and a link change doesn't make a translation
+        // outdated (consistency.md, "Translations"); the status and history still count links.
+        if is_link(cp.table) { continue; }
         let i = 0;
         for r in h[cp.table].where(cp.column, as_parent_id(cp.parent, id)).sort("position").list() {
             let p = path;
@@ -2518,6 +2683,13 @@ fn restore_snapshot(h, t, draft, data, user_id, now) {
             }
         }
         if gone { continue; }
+        // Chunk 03: a link whose target has no row in the draft's locale any more is left out
+        // (the link hook would refuse it; counting them is a later task, consistency.md).
+        if is_link(it.table) {
+            let probe = r;
+            probe.locale = draft.locale;
+            if !link_target_exists(h, it.table, probe) { continue; }
+        }
         r.position = it.position;
         r[it.column] = parent;
         ids[i.to_string()] = h[it.table].insert(r);

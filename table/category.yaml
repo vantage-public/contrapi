@@ -38,6 +38,8 @@ columns:
   product.name: { type: string, label: Product name }
   # Its place in the product's list of categories (not a field: reordering isn't a change).
   product_position: { type: int, label: Order in product }
+  # Chunk 03: how many article drafts of this locale list this category.
+  articles_count: { type: int, label: Articles, rollup: { relation: articles, op: count } }
   # Strapi-style search: one `like` over every text column and the document id.
   search_text:
     type: string
@@ -74,11 +76,15 @@ columns:
     expr: 'sql::expr("(SELECT v.assignee_name FROM entry_review_state v WHERE v.type = ''category'' AND v.document_id = \"category\".\"document_id\" AND v.locale IS NOT DISTINCT FROM \"category\".\"locale\")")'
 references:
   translations: { table: category, kind: has_many, keys: { document_id: document_id } }
+  # Chunk 03: the article drafts of this locale that list this category (Strapi's admin read):
+  # their link rows, in the category's order (`article_position`). Read-only from here: a link is
+  # the article's (storage.md). The published side is read with a `where` (populate.md).
+  articles: { table: article_category, kind: has_many, keys: { category_document_id: document_id, locale: locale, is_list_row: is_list_row } }
 # Every writer (web saves, actions, the desktop, scripts): ids, stamps and the field rules,
 # in lib/content.rhai (agents/chunks/02-edit-view/notes/save-and-create.md, validation.md).
 # Chunk 12: the review columns read entry_review_state.
 postgres:
-  listen: [category, entry_review, review_stage, review_workflow_type, product]
+  listen: [category, entry_review, review_stage, review_workflow_type, product, article_category]
 hook:
   normalise: |
     import "content" as content;

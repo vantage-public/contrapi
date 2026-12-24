@@ -6,6 +6,8 @@ items:
     children:
       - { page: articles, label: Articles, icon: Newspaper }
       - { page: categories, label: Categories, icon: Tags }
+      # Chunk 03: the article <-> category links (break-glass; the web links entries).
+      - { page: article_category, label: Article categories, icon: Link }
       - { page: faqs, label: FAQ, icon: CircleQuestionMark }
       - { page: logos, label: Logos, icon: Image }
       - { page: pages, label: Pages, icon: File }

@@ -14,7 +14,7 @@ entities:
     deny: { actions: [insert, delete] }
     writable: [title, description, slug, content, image_id]
     params:
-      columns: [title, description, slug, content, image_id, image.url, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      columns: [title, description, slug, content, image_id, image.url, categories_count, document_id, locale, published_at, published_version_at, published_by_name, created_at, updated_at, content_updated_at, status, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
       filter: [title, description, slug, document_id, locale, created_at, updated_at, is_list_row, search_text, status, review_stage_id, assignee_id]
       default_sort: title
       row_actions: [save_entry, publish_entries, unpublish_entries, discard_draft, create_translation, clone_entry, delete_entries]
@@ -24,7 +24,7 @@ entities:
     # Chunk 03: a category names its product by document id; it reads the product's draft.
     writable: [name, product_document_id, product_position]
     params:
-      columns: [name, product_document_id, product_position, product.name, is_list_row, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
+      columns: [name, product_document_id, product_position, product.name, articles_count, is_list_row, document_id, locale, published_at, created_at, updated_at, locales, created_by_id, updated_by_id, created_by.name, updated_by.name, review_stage_id, review_stage_name, review_stage_color, review_stage_position, assignee_id, assignee_name]
       filter: [name, product_document_id, document_id, locale, created_at, updated_at, is_list_row, search_text, review_stage_id, assignee_id]
       default_sort: name
       row_actions: [save_entry, create_translation, clone_entry, delete_entries]
@@ -175,6 +175,18 @@ entities:
     params:
       columns: [file_id, product_id, position, updated_at, file.name, file.url]
       filter: [product_id, file_id]
+      default_sort: position
+  # Chunk 03: article.categories, a link component under the article row (category.articles reads
+  # the same rows). Written by the article's edit form (rows of its list, `position`) and by the
+  # category's (`create` / `delete` under the article draft, `article_position`); the link hooks
+  # stamp the rest and refuse a target that isn't a category in the link's locale.
+  # Spec: agents/chunks/03-relations/notes/storage.md ("API")
+  - name: article_categories
+    observe: article_category
+    writable: [article_id, category_document_id, position, article_position]
+    params:
+      columns: [id, article_id, category_document_id, position, article_position, locale, is_list_row, category.name, article.title, article.document_id]
+      filter: [article_id, category_document_id, locale, is_list_row]
       default_sort: position
   - name: people
     observe: person

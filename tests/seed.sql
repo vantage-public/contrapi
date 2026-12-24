@@ -20,6 +20,7 @@ UPDATE social_icon_link SET image_id = NULL;
 DELETE FROM file_format;
 DELETE FROM file;
 DELETE FROM folder;
+DELETE FROM article_category;
 DELETE FROM person;
 DELETE FROM perk;
 DELETE FROM button;
@@ -1060,6 +1061,52 @@ UPDATE graph_top_item c SET created_by_id = e.created_by_id, locale = e.locale F
   WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
 UPDATE ray_items c SET created_by_id = e.created_by_id, locale = e.locale FROM content_entry e
   WHERE e.type = c.entry_type AND e.id = c.entry_id AND (c.created_by_id IS DISTINCT FROM e.created_by_id OR c.locale IS DISTINCT FROM e.locale);
+-- article_category: 36 rows (chunk 03, agents/chunks/03-relations/seed/article_category.json)
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000001', a.id, 'f0hsc82gdj5yax2ukpvx394s', 1, 1, a.is_list_row FROM article a WHERE a.id = 1;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000013', a.id, 'z4u6wlz57c4oehmjenqmrl01', 2, 1, a.is_list_row FROM article a WHERE a.id = 1;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000003', a.id, 'f0hsc82gdj5yax2ukpvx394s', 1, 2, a.is_list_row FROM article a WHERE a.id = 2;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000004', a.id, 'fi5rtzu2jzqnmzvjg27w45pl', 2, 1, a.is_list_row FROM article a WHERE a.id = 2;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000016', a.id, 'c2kr9hc89hd4rzfunvih66ct', 3, 1, a.is_list_row FROM article a WHERE a.id = 2;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000005', a.id, 'q7b27x3sjh78ax8j0kpd165s', 1, 1, a.is_list_row FROM article a WHERE a.id = 3;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000006', a.id, 'f0hsc82gdj5yax2ukpvx394s', 2, 3, a.is_list_row FROM article a WHERE a.id = 3;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000014', a.id, 'z4u6wlz57c4oehmjenqmrl01', 3, 2, a.is_list_row FROM article a WHERE a.id = 3;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000022', a.id, 'f0hsc82gdj5yax2ukpvx394s', 1, 1, a.is_list_row FROM article a WHERE a.id = 4;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000028', a.id, 'uz0mtwi6x41374llbsdpf5x9', 2, 1, a.is_list_row FROM article a WHERE a.id = 4;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000034', a.id, 'z4u6wlz57c4oehmjenqmrl01', 3, 1, a.is_list_row FROM article a WHERE a.id = 4;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000026', a.id, 'f0hsc82gdj5yax2ukpvx394s', 1, 3, a.is_list_row FROM article a WHERE a.id = 5;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000032', a.id, 'c2kr9hc89hd4rzfunvih66ct', 2, 1, a.is_list_row FROM article a WHERE a.id = 5;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000038', a.id, 'z4u6wlz57c4oehmjenqmrl01', 3, 3, a.is_list_row FROM article a WHERE a.id = 5;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000040', a.id, 'fi5rtzu2jzqnmzvjg27w45pl', 4, 1, a.is_list_row FROM article a WHERE a.id = 5;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000020', a.id, 'q7b27x3sjh78ax8j0kpd165s', 1, 1, a.is_list_row FROM article a WHERE a.id = 6;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000024', a.id, 'f0hsc82gdj5yax2ukpvx394s', 2, 2, a.is_list_row FROM article a WHERE a.id = 6;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000030', a.id, 'uz0mtwi6x41374llbsdpf5x9', 3, 2, a.is_list_row FROM article a WHERE a.id = 6;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000036', a.id, 'z4u6wlz57c4oehmjenqmrl01', 4, 2, a.is_list_row FROM article a WHERE a.id = 6;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000021', a.id, 'q7b27x3sjh78ax8j0kpd165s', 1, 1, a.is_list_row FROM article a WHERE a.id = 7;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000025', a.id, 'f0hsc82gdj5yax2ukpvx394s', 2, 2, a.is_list_row FROM article a WHERE a.id = 7;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000031', a.id, 'uz0mtwi6x41374llbsdpf5x9', 3, 2, a.is_list_row FROM article a WHERE a.id = 7;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000037', a.id, 'z4u6wlz57c4oehmjenqmrl01', 4, 2, a.is_list_row FROM article a WHERE a.id = 7;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000023', a.id, 'f0hsc82gdj5yax2ukpvx394s', 1, 1, a.is_list_row FROM article a WHERE a.id = 8;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000029', a.id, 'uz0mtwi6x41374llbsdpf5x9', 2, 1, a.is_list_row FROM article a WHERE a.id = 8;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000035', a.id, 'z4u6wlz57c4oehmjenqmrl01', 3, 1, a.is_list_row FROM article a WHERE a.id = 8;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000017', a.id, 'q7b27x3sjh78ax8j0kpd165s', 1, 1, a.is_list_row FROM article a WHERE a.id = 9;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000018', a.id, 'f0hsc82gdj5yax2ukpvx394s', 2, 2, a.is_list_row FROM article a WHERE a.id = 9;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000019', a.id, 'z4u6wlz57c4oehmjenqmrl01', 3, 1, a.is_list_row FROM article a WHERE a.id = 9;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000027', a.id, 'f0hsc82gdj5yax2ukpvx394s', 1, 3, a.is_list_row FROM article a WHERE a.id = 10;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000033', a.id, 'c2kr9hc89hd4rzfunvih66ct', 2, 1, a.is_list_row FROM article a WHERE a.id = 10;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000039', a.id, 'z4u6wlz57c4oehmjenqmrl01', 3, 3, a.is_list_row FROM article a WHERE a.id = 10;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000041', a.id, 'fi5rtzu2jzqnmzvjg27w45pl', 4, 1, a.is_list_row FROM article a WHERE a.id = 10;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000042', a.id, 'f0hsc82gdj5yax2ukpvx394s', 1, 1, a.is_list_row FROM article a WHERE a.id = 11;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000043', a.id, 'fi5rtzu2jzqnmzvjg27w45pl', 2, 1, a.is_list_row FROM article a WHERE a.id = 11;
+INSERT INTO article_category (id, article_id, category_document_id, position, article_position, is_list_row) SELECT 'article_category:0000000000000044', a.id, 'c2kr9hc89hd4rzfunvih66ct', 3, 1, a.is_list_row FROM article a WHERE a.id = 11;
+-- LINK STAMPS BEGIN (tests/make_seed.py appends this section to tests/seed.sql, after the links)
+-- Links written without their stamps (the seed's) take their article row's. Links only ever hang
+-- under the row they were inserted under, so this changes nothing on rows the hooks stamped.
+UPDATE article_category l SET entry_type = 'article', entry_id = a.id, created_by_id = a.created_by_id,
+    locale = a.locale, is_list_row = a.is_list_row, updated_at = coalesce(l.updated_at, a.updated_at)
+  FROM article a
+  WHERE a.id = l.article_id AND (l.entry_type IS DISTINCT FROM 'article' OR l.entry_id IS DISTINCT FROM a.id
+    OR l.created_by_id IS DISTINCT FROM a.created_by_id OR l.locale IS DISTINCT FROM a.locale
+    OR l.is_list_row IS DISTINCT FROM a.is_list_row OR l.updated_at IS NULL);
 -- media library (chunk 08, agents/chunks/08-media-library/seed/)
 INSERT INTO folder (id, document_id, name, path_id, path, parent_id, created_at, updated_at, created_by_id, updated_by_id) VALUES (1, 'xbd0ec1lkgfcx3z3vcuaebd7', 'logos', 1, '/1', NULL, '2024-08-07T18:11:43.945Z', '2024-08-07T18:11:43.945Z', 'usr_tester', 'usr_tester');
 INSERT INTO folder (id, document_id, name, path_id, path, parent_id, created_at, updated_at, created_by_id, updated_by_id) VALUES (2, 'ngo3iqty47bbidgcyl17rusy', 'users', 2, '/2', NULL, '2024-08-07T18:12:41.472Z', '2024-08-07T18:12:41.472Z', 'usr_tester', 'usr_tester');
@@ -1329,8 +1376,8 @@ SELECT t.type || ':' || t.document_id || ':' || t.locale, t.type, t.document_id,
        CASE WHEN t.updated_at >= s.stamp THEN s.stamp ELSE t.updated_at END, s.rows, t.updated_at, NULL
 FROM localized_entry t
 JOIN (SELECT e.type, e.document_id,
-             GREATEST(e.updated_at, (SELECT max(r.updated_at) FROM entry_tree_row r WHERE r.entry_type = e.type AND r.entry_id = e.id)) AS stamp,
-             (SELECT count(*) FROM entry_tree_row r WHERE r.entry_type = e.type AND r.entry_id = e.id)::int AS rows
+             GREATEST(e.updated_at, (SELECT max(r.updated_at) FROM entry_tree_row r WHERE r.entry_type = e.type AND r.entry_id = e.id AND left(r.id, 17) <> 'article_category:')) AS stamp,
+             (SELECT count(*) FROM entry_tree_row r WHERE r.entry_type = e.type AND r.entry_id = e.id AND left(r.id, 17) <> 'article_category:')::int AS rows
       FROM localized_entry e WHERE e.locale = 'en' AND (e.published_at IS NULL OR e.type IN ('blog_page', 'category', 'faq', 'product_page'))) s
   ON s.type = t.type AND s.document_id = t.document_id
 WHERE t.locale <> 'en' AND (t.published_at IS NULL OR t.type IN ('blog_page', 'category', 'faq', 'product_page'));

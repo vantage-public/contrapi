@@ -1625,3 +1625,83 @@ CREATE UNIQUE INDEX IF NOT EXISTS testimonial_doc_locale_version ON testimonial 
 ALTER TABLE category ADD COLUMN IF NOT EXISTS product_document_id text,
                      ADD COLUMN IF NOT EXISTS product_position integer;
 CREATE INDEX IF NOT EXISTS category_product ON category (product_document_id, locale, product_position);
+
+-- ---------------------------------------------------------------- relations: article <-> category (chunk 03)
+-- A many-to-many relation is a link component under the article row (lib/content.rhai
+-- link_types(); agents/chunks/03-relations/notes/storage.md "Link components"): one row per article
+-- row and category document. `position` is the order in the article's list, `article_position` the
+-- order in the category's. The entry stamps (entry_type, entry_id, created_by_id, locale) and the
+-- version key `is_list_row` are copied from the article row on insert by the hooks
+-- (component_before_insert) and never change: a link has no published_at of its own, so its key
+-- is a stamp. Ids are text in the component format. No foreign key on the document id (not
+-- unique); the article id cascades as a safety net (the actions delete links themselves).
+CREATE TABLE IF NOT EXISTS article_category (
+  id text PRIMARY KEY DEFAULT 'article_category:' || substr(md5(random()::text), 1, 16),
+  article_id integer NOT NULL REFERENCES article(id) ON DELETE CASCADE,
+  category_document_id text NOT NULL,
+  position integer,
+  article_position integer,
+  updated_at timestamptz,
+  entry_type text, entry_id integer, created_by_id text, locale text,
+  is_list_row boolean NOT NULL,
+  UNIQUE (article_id, category_document_id)
+);
+CREATE INDEX IF NOT EXISTS article_category_list ON article_category (article_id, position);
+CREATE INDEX IF NOT EXISTS article_category_target
+  ON article_category (category_document_id, locale, is_list_row, article_position);
+CREATE INDEX IF NOT EXISTS article_category_entry ON article_category (entry_type, entry_id);
+DROP TRIGGER IF EXISTS app_notify ON article_category;
+CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON article_category
+  FOR EACH STATEMENT EXECUTE FUNCTION app_notify_change();
+-- One category row per document and locale, for the link's dotted category.name.
+CREATE UNIQUE INDEX IF NOT EXISTS category_doc_locale ON category (document_id, locale);
+
+-- entry_tree_row again, with article_category: a link change makes a published article Modified
+-- (Q3). The translation worklist leaves link rows out (table/translation_todo.yaml: a relation
+-- isn't text to translate).
+CREATE OR REPLACE VIEW entry_tree_row AS
+  SELECT id, entry_type, entry_id, updated_at FROM seo
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM navbar
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM footer
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM link
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM button
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM perk
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM person
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM hero_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM cta_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM features_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM faq_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM brands_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM pricing_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM launches_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM how_it_works_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM testimonials_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM related_articles_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM related_products_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM form_section_block
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM globe_card
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM ray_card
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM graph_card
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM social_media_card
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM step
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM launch
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM form
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM section
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM social_icon_link
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM form_input
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM graph_top_item
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM ray_items
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM product_image
+  UNION ALL SELECT id, entry_type, entry_id, updated_at FROM article_category;
+
+-- LINK STAMPS BEGIN (tests/make_seed.py appends this section to tests/seed.sql, after the links)
+-- Links written without their stamps (the seed's) take their article row's. Links only ever hang
+-- under the row they were inserted under, so this changes nothing on rows the hooks stamped.
+UPDATE article_category l SET entry_type = 'article', entry_id = a.id, created_by_id = a.created_by_id,
+    locale = a.locale, is_list_row = a.is_list_row, updated_at = coalesce(l.updated_at, a.updated_at)
+  FROM article a
+  WHERE a.id = l.article_id AND (l.entry_type IS DISTINCT FROM 'article' OR l.entry_id IS DISTINCT FROM a.id
+    OR l.created_by_id IS DISTINCT FROM a.created_by_id OR l.locale IS DISTINCT FROM a.locale
+    OR l.is_list_row IS DISTINCT FROM a.is_list_row OR l.updated_at IS NULL);
+-- LINK STAMPS END
