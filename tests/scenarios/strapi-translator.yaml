@@ -185,20 +185,110 @@ scenarios:
         assert:
           - result == ["and", [["comp", "perk", "plan_perks_id", ["and", [["cmp", "text", "containsi", "support"]]]]]]
 
+  # A relation filter reaches only the request's version of a draft & publish target (security
+  # review 2026-12-24: matching any version let a published request test draft-only values).
   filter-relation:
     steps:
-      - step: A relation filter is an EXISTS over the target, matched on document and locale (core-categories-relation-filter)
+      - step: A published request's relation filter is an EXISTS over the target's published rows, matched on document and locale (core-categories-relation-filter)
         do: |
           import "strapi" as s;
           s::plan("category", #{ filters: #{ product: #{ slug: #{ "$eq": "content-rocket-booster" } } } }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } }).where
         assert:
-          - 'result == ["and", [["rel", "product", [["document_id", "product_document_id"], ["locale", "locale"]], ["and", [["cmp", "slug", "eq", "content-rocket-booster"]]]]]]'
-      - step: Through a link table, the link rows under the entry, then their targets
+          - 'result == ["and", [["rel", "product", [["document_id", "product_document_id"], ["locale", "locale"]], ["and", [["and", [["cmp", "slug", "eq", "content-rocket-booster"]]], ["cmp", "published_at", "null", false]]]]]]'
+      - step: A draft request's relation filter reaches the target's drafts
+        do: |
+          import "strapi" as s;
+          s::plan("category", #{ status: "draft", filters: #{ product: #{ slug: "content-rocket-booster" } } }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } }).where
+        assert:
+          - 'result == ["and", [["rel", "product", [["document_id", "product_document_id"], ["locale", "locale"]], ["and", [["and", [["cmp", "slug", "eq", "content-rocket-booster"]]], ["cmp", "published_at", "null", true]]]]]]'
+      - step: The inverse of a stored column (product.plans) and a component link (a page's pricing plans) carry the version on the plans
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          #{ inv: s::plan("product", #{ filters: #{ plans: #{ name: "Pro" } } }, c).where,
+             link: s::populate_tree("page", #{ dynamic_zone: #{ on: #{ "dynamic-zone.pricing": #{ filters: #{ plans: #{ name: "Pro" } } } } } }) }
+        assert:
+          - 'result.inv == ["and", [["rel", "plan", [["product_document_id", "document_id"], ["locale", "locale"]], ["and", [["and", [["cmp", "name", "eq", "Pro"]]], ["cmp", "published_at", "null", false]]]]]]'
+          - 'result.link.dynamic_zone.on.pricing_block.where == ["and", [["rel", "pricing_plan", [["pricing_block_id", "id"]], ["rel", "plan", [["document_id", "plan_document_id"], ["locale", "locale"]], ["and", [["and", [["cmp", "name", "eq", "Pro"]]], ["cmp", "published_at", "null", false]]]]]]]'
+      - step: Through a link table, the link rows under the entry, then their targets (a category has one row, no version)
         do: |
           import "strapi" as s;
           s::plan("article", #{ filters: #{ categories: #{ name: "rocket" } } }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } }).where
         assert:
           - 'result == ["and", [["rel", "article_category", [["article_id", "id"]], ["rel", "category", [["document_id", "category_document_id"], ["locale", "locale"]], ["and", [["cmp", "name", "eq", "rocket"]]]]]]]'
+      - step: A category's articles (inverse link) narrow the links and the articles to the request's version
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          #{ p: s::plan("category", #{ filters: #{ articles: #{ title: "x" } } }, c).where,
+             d: s::plan("category", #{ status: "draft", filters: #{ articles: #{ title: "x" } } }, c).where }
+        assert:
+          - 'result.p == ["and", [["rel", "article_category", [["category_document_id", "document_id"], ["locale", "locale"]], ["and", [["cmp", "is_list_row", "eq", "false"], ["rel", "article", [["id", "article_id"]], ["and", [["and", [["cmp", "title", "eq", "x"]]], ["cmp", "published_at", "null", false]]]]]]]]]'
+          - 'result.d[1][0][3][1][0] == ["cmp", "is_list_row", "eq", "true"]'
+          - 'result.d[1][0][3][1][1][3][1][1] == ["cmp", "published_at", "null", true]'
+      - step: Inside populate filters and nested relation filters the version holds at every draft & publish target
+        do: |
+          import "strapi" as s;
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          // category → articles (populated) filtered on article → categories → product
+          let p = s::plan("category", #{ status: "draft", populate: #{ articles: #{ filters: #{ categories: #{ product: #{ slug: "x" } } } } } }, c);
+          p.populate.articles.where
+        assert:
+          # article.categories: link then category (no version), then category.product: drafts
+          - 'result == ["and", [["rel", "article_category", [["article_id", "id"]], ["rel", "category", [["document_id", "category_document_id"], ["locale", "locale"]], ["and", [["rel", "product", [["document_id", "product_document_id"], ["locale", "locale"]], ["and", [["and", [["cmp", "slug", "eq", "x"]]], ["cmp", "published_at", "null", true]]]]]]]]]]'
+      - step: A value only a target's draft has matches under status=draft and not under status=published
+        do: |
+          import "strapi" as s;
+          // A small evaluator of the condition tree over in-memory rows, as strapi_rows' SQL reads it
+          // (and, or, cmp eq / null, rel), to check the plan's meaning on data.
+          fn holds(n, row, db) {
+            let k = n[0];
+            if k == "and" { for x in n[1] { if !holds(x, row, db) { return false; } } return true; }
+            if k == "or" { for x in n[1] { if holds(x, row, db) { return true; } } return false; }
+            if k == "cmp" {
+              let v = row[n[1]];
+              if n[2] == "eq" { return v != () && v.to_string() == n[3].to_string(); }
+              if n[2] == "null" { return (v == ()) == n[3]; }
+              throw `evaluator: ${n[2]}`;
+            }
+            if k == "rel" {
+              for r in db[n[1]] {
+                let ok = true;
+                for pr in n[2] { if r[pr[0]] == () || row[pr[1]] == () || r[pr[0]].to_string() != row[pr[1]].to_string() { ok = false; } }
+                if ok && holds(n[3], r, db) { return true; }
+              }
+              return false;
+            }
+            throw `evaluator: ${k}`;
+          }
+          let db = #{
+            article: [#{ id: 1, document_id: "art5", locale: "en", title: "(Draft) 5 Reasons", published_at: () },
+                      #{ id: 2, document_id: "art9", locale: "en", title: "Case Study", published_at: () },
+                      #{ id: 9, document_id: "art9", locale: "en", title: "Case Study", published_at: "2026-01-02T00:00:00.000Z" }],
+            article_category: [#{ article_id: 1, category_document_id: "catcontent", locale: "en", is_list_row: true },
+                               #{ article_id: 2, category_document_id: "catcontent", locale: "en", is_list_row: true },
+                               #{ article_id: 9, category_document_id: "catcontent", locale: "en", is_list_row: false }],
+            product: [#{ id: 4, document_id: "prodbooster", locale: "en", name: "Booster v2 (draft)", published_at: () },
+                      #{ id: 14, document_id: "prodbooster", locale: "en", name: "Booster", published_at: "2026-01-02T00:00:00.000Z" }]
+          };
+          let cat = #{ id: 8, document_id: "catcontent", locale: "en", name: "content", product_document_id: "prodbooster" };
+          let c = #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } };
+          let w = |st, f| s::plan("category", #{ status: st, filters: f }, c).where;
+          #{
+            link_pub: holds(w.call("published", #{ articles: #{ title: "(Draft) 5 Reasons" } }), cat, db),
+            link_draft: holds(w.call("draft", #{ articles: #{ title: "(Draft) 5 Reasons" } }), cat, db),
+            link_both: holds(w.call("published", #{ articles: #{ title: "Case Study" } }), cat, db),
+            col_pub: holds(w.call("published", #{ product: #{ name: "Booster v2 (draft)" } }), cat, db),
+            col_draft: holds(w.call("draft", #{ product: #{ name: "Booster v2 (draft)" } }), cat, db),
+            col_live: holds(w.call("published", #{ product: #{ name: "Booster" } }), cat, db),
+          }
+        assert:
+          - "!result.link_pub"        # the draft-only article title isn't seen by a published request
+          - result.link_draft
+          - result.link_both          # a published value still matches
+          - "!result.col_pub"         # the product's draft-only name isn't seen either
+          - result.col_draft
+          - result.col_live
 
   filter-dz-dropped:
     steps:
@@ -556,10 +646,15 @@ scenarios:
           import "strapi" as s;
           #{ on: s::plan("article", #{ status: "draft" }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } }),
              off: s::plan("article", #{ status: "draft" }, #{ default_locale: "en", public_drafts: false, caller: #{ kind: "public" } }),
-             token: s::plan("article", #{ status: "draft" }, #{ default_locale: "en", public_drafts: false, caller: #{ kind: "read-only" } }) }
+             token: s::plan("article", #{ status: "draft" }, #{ default_locale: "en", public_drafts: false, caller: #{ kind: "read-only" } }),
+             cat_off: s::plan("category", #{ status: "draft" }, #{ default_locale: "en", public_drafts: false, caller: #{ kind: "public" } }),
+             cat_on: s::plan("category", #{ status: "draft" }, #{ default_locale: "en", public_drafts: true, caller: #{ kind: "public" } }) }
         assert:
           - result.on.status == "draft"
           - result.off.error.status == 403
+          # a type without draft & publish too: its relations and relation filters would reach drafts
+          - result.cat_off.error.status == 403
+          - result.cat_on.rel_status == "draft"
           - result.token.status == "draft"
 
   # ----------------------------------------------------------------- media (chunk 08 built)

@@ -145,17 +145,29 @@ fn with_locale(target, pairs) {
 }
 
 // A filter through a relation (`filters[product][slug][$eq]=…`): the source row has a target row
-// matching `cond` (an EXISTS in strapi_rows, node "rel"). Every version of the target counts.
-fn relation_filter(a, cond) {
+// matching `cond` (an EXISTS in strapi_rows, node "rel"). Only the request's version of a draft &
+// publish target counts (`status`: the plan's rel_status), as Strapi's relations reach it and so a
+// published request can't test values that exist only in drafts; a target without draft &
+// publish has one row. category.articles' link rows carry their article row's version
+// (is_list_row), so the link is narrowed to that version as well.
+fn relation_filter(a, cond, status) {
+    let target_cond = version_cond(a.target, cond, status);
     switch a.via {
-        "column" => ["rel", a.target, with_locale(a.target, [["document_id", a.column]]), cond],
-        "inverse" => ["rel", a.target, with_locale(a.target, [[a.target_column, "document_id"]]), cond],
+        "column" => ["rel", a.target, with_locale(a.target, [["document_id", a.column]]), target_cond],
+        "inverse" => ["rel", a.target, with_locale(a.target, [[a.target_column, "document_id"]]), target_cond],
         "link" => ["rel", a.link, [[a.parent_column, "id"]],
-                   ["rel", a.target, with_locale(a.target, [["document_id", a.target_column]]), cond]],
+                   ["rel", a.target, with_locale(a.target, [["document_id", a.target_column]]), target_cond]],
         "inverse_link" => ["rel", a.link, [[a.target_column, "document_id"], ["locale", "locale"]],
-                           ["rel", a.target, [["id", a.link_column]], cond]],
+                           ["and", [["cmp", "is_list_row", "eq", if status == "draft" { "true" } else { "false" }],
+                                    ["rel", a.target, [["id", a.link_column]], target_cond]]]],
         _ => ["false"]
     }
+}
+
+// `cond` on rows of `t`, narrowed to the request's version when `t` has draft & publish.
+fn version_cond(t, cond, status) {
+    if !content::has_draft_and_publish(t) { return cond; }
+    ["and", [cond, ["cmp", "published_at", "null", status == "draft"]]]
 }
 
 // Every attribute of a content type or component table, by Strapi name:
@@ -348,10 +360,11 @@ fn operators() {
 }
 
 // One object of a filter: ["and", [node…]], every key a node (dynamic zones and media dropped).
-fn filter_object(t, obj, path) {
+// `status`: the version ("draft" / "published") relation filters reach (relation_filter).
+fn filter_object(t, obj, path, status) {
     if type_of(obj) == "array" {
         let parts = [];
-        for o in obj { parts.push(filter_object(t, o, path)); }
+        for o in obj { parts.push(filter_object(t, o, path, status)); }
         return ["and", parts];
     }
     if type_of(obj) != "map" { fail_with(invalid_key(obj.to_string(), path, "filters")); }
@@ -362,10 +375,10 @@ fn filter_object(t, obj, path) {
         let v = obj[k];
         if k == "$and" || k == "$or" {
             let parts = [];
-            for o in list_of(v) { parts.push(filter_object(t, o, path)); }
+            for o in list_of(v) { parts.push(filter_object(t, o, path, status)); }
             items.push([if k == "$and" { "and" } else { "or" }, parts]);
         } else if k == "$not" {
-            items.push(["not", filter_object(t, v, path)]);
+            items.push(["not", filter_object(t, v, path, status)]);
         } else if k in cols {
             items.push(filter_attribute(cols[k], k, v, path));
         } else if k in a {
@@ -373,9 +386,9 @@ fn filter_object(t, obj, path) {
             if x.kind == "dynamiczone" || x.kind == "media" { continue; }
             if x.kind == "localizations" { items.push(["false"]); continue; }
             let p = if path == () { k } else { path + "." + k };
-            if x.kind == "relation" { items.push(relation_filter(x, filter_object(x.target, v, p))); continue; }
+            if x.kind == "relation" { items.push(relation_filter(x, filter_object(x.target, v, p, status), status)); continue; }
             // A component: EXISTS over its rows.
-            items.push(["comp", x.table, x.column, filter_object(x.table, v, p)]);
+            items.push(["comp", x.table, x.column, filter_object(x.table, v, p, status)]);
         } else {
             fail_with(invalid_key(k, path, "filters"));
         }
@@ -506,7 +519,7 @@ fn parse_paging(p) {
 // The normalised populate tree of table `t`: #{ <attribute>: subtree }, a subtree being
 // #{ attr, fields, where, order, populate: <tree of the target>, on: #{ <block key>: subtree } }.
 fn populate_tree(t, p) {
-    try { return norm_populate(t, p, ()); } catch (e) { return #{ error: caught(e) }; }
+    try { return norm_populate(t, p, (), "published"); } catch (e) { return #{ error: caught(e) }; }
 }
 
 fn target_of(t, a) {
@@ -551,7 +564,8 @@ fn falsy(v) {
 // The populate tree, worked through a queue rather than by recursion (scripts may nest only ~16
 // calls deep, and LaunchPad's presets go six levels down). Items: P = a populate value for a
 // table (→ a tree), S = one attribute's value (→ its subtree).
-fn norm_populate(t, p, path) {
+// `status`: the version relation filters inside `populate[x][filters]` reach (filter_object).
+fn norm_populate(t, p, path, status) {
     if falsy(p) { return #{}; }
     let done = [];
     let idx = attrs_index();
@@ -661,7 +675,7 @@ fn norm_populate(t, p, path) {
         } else {
             let target = if a.kind == "zone" { a.table } else { target_of(tbl, a) };
             if "fields" in v { sub.fields = parse_fields(target, v.fields, "fields"); }
-            if "filters" in v { sub.where = filter_object(target, v.filters, ()); }
+            if "filters" in v { sub.where = filter_object(target, v.filters, (), status); }
             if "sort" in v { sub.order = parse_sort(target, v.sort); }
             if "populate" in v {
                 queue.push(#{ k: "P", path: it.path + ["populate"], table: target, raw: v.populate, at: k });
@@ -766,10 +780,11 @@ fn preset_object(t) {
     }
 }
 
-fn populate_preset(t) {
+fn populate_preset(t) { populate_preset_as(t, "published") }
+fn populate_preset_as(t, status) {
     let o = preset_object(t);
     if o == () { return (); }
-    norm_populate(t, o, ())
+    norm_populate(t, o, (), status)
 }
 
 // ---------------------------------------------------------------- the plan
@@ -793,18 +808,16 @@ fn make_plan(t, args, ctx) {
     // Q6: Strapi's rarely used parameters are refused until someone needs them.
     if args._q != () { fail_with(invalid_key("_q", (), "query")); }
     // status: published by default, draft on request; ignored on types without draft & publish.
-    if content::has_draft_and_publish(t) {
-        p.status = if args.status == "draft" { "draft" } else { "published" };
-        if p.status == "draft" {
-            let c = ctx.caller;
-            if (c == () || c.kind == "public") && ctx.public_drafts != true { fail_with(forbidden()); }
-        }
-    } else {
-        p.status = ();
-    }
-    // The version populated relations read on draft & publish targets: the request's status,
-    // also from a type without draft & publish (a category's articles; populate.md).
+    p.status = if !content::has_draft_and_publish(t) { () } else if args.status == "draft" { "draft" } else { "published" };
+    // The version populated relations and relation filters reach on draft & publish targets: the
+    // request's status, also from a type without draft & publish (a category's articles;
+    // populate.md). Drafts are refused to the Public role when its drafts switch is off, on every
+    // type, since a category's relations reach drafts too.
     p.rel_status = if args.status == "draft" { "draft" } else { "published" };
+    if p.rel_status == "draft" {
+        let c = ctx.caller;
+        if (c == () || c.kind == "public") && ctx.public_drafts != true { fail_with(forbidden()); }
+    }
     // locale: the parameter, else the default; a top-level `filters[locale]` decides instead.
     let f = args.filters;
     if !content::is_localized(t) {
@@ -816,17 +829,17 @@ fn make_plan(t, args, ctx) {
     } else {
         p.locale = ctx.default_locale;
     }
-    p.where = if f == () || f == "" { () } else { filter_object(t, f, ()) };
+    p.where = if f == () || f == "" { () } else { filter_object(t, f, (), p.rel_status) };
     p.order = parse_sort(t, args.sort);
     p.select = parse_fields(t, args.fields, "fields");
     let pg = parse_paging(args.pagination);
     p.paging = pg[0];
     p.count = pg[1];
     if preset_types().contains(t) {
-        p.populate = populate_preset(t);
+        p.populate = populate_preset_as(t, p.rel_status);
         p.preset = true;
     } else {
-        p.populate = norm_populate(t, args.populate, ());
+        p.populate = norm_populate(t, args.populate, (), p.rel_status);
         p.preset = false;
     }
     p
