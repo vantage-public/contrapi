@@ -10,12 +10,14 @@ import { ROOT, listKey, type ComponentDraft, type RowModel } from "../componentD
 import {
   LinkListSource, isInverseListRule, isStoringListRule, type LinkItem, type RelationDraft, type RelationListSource, type RelationRule,
 } from "./relationDraft";
+import { useOpenRelated } from "./related";
 
 /*
  * The relation field (agents/chunks/03-relations/notes/relation-field.md, "Components"):
  * "<Label> (<count>)", the picker, then the ordered list (to-many) or the one item (to-one).
  * Read-only (the Published tab, people without save_entry): no picker, no drag, no Remove.
- * Titles are plain text until the related-entry dialog arrives (`onOpen` is its hook).
+ * A title opens the related entry in the "Edit a relation" dialog (`onOpen`, from the form's
+ * `RelatedEntryContext`); it stays plain text outside a form and for an entry that is gone.
  */
 
 const PAGE = 20;
@@ -137,15 +139,23 @@ const OptionsLoader = observer(({ rule, locale, term, exclude, size, onChange }:
 /* ---------------------------------------------------------------- one item */
 
 /** A related entry: drag handle (to-many), title, status badge (D&P targets), Remove. */
-export function RelationItem({ title, status, showStatus, unsaved, error, readOnly, onRemove, handle }: {
+export function RelationItem({ title, status, showStatus, unsaved, error, readOnly, onRemove, handle, onOpen }: {
   title: string; status?: unknown; showStatus: boolean; unsaved?: boolean; error?: string | null;
   readOnly: boolean; onRemove?: () => void; handle?: React.ReactNode;
+  /** opens the related entry's dialog (relation-field.md "RelatedEntryDialog") */
+  onOpen?: () => void;
 }) {
+  const text = `min-w-0 flex-1 truncate text-sm ${error ? "text-red-700" : "text-neutral-800"}`;
   return (
     <div className={`flex flex-col gap-1 px-3 py-2 ${error ? "bg-red-50" : "bg-neutral-0"}`}>
       <div className="flex min-h-7 items-center gap-2">
         {handle}
-        <span className={`min-w-0 flex-1 truncate text-sm ${error ? "text-red-700" : "text-neutral-800"}`} title={title}>{title}</span>
+        {onOpen ? (
+          <span className="min-w-0 flex-1 truncate">
+            <button type="button" onClick={onOpen} title={`Edit ${title}`} aria-label={`Edit ${title}`}
+              className={`${text} max-w-full text-left hover:text-primary-600 hover:underline`}>{title}</button>
+          </span>
+        ) : <span className={text} title={title}>{title}</span>}
         {unsaved && <span className="shrink-0 rounded bg-neutral-100 px-1.5 text-[10px] font-semibold uppercase text-neutral-600">New</span>}
         {showStatus && <span className="shrink-0"><StatusBadge status={status} /></span>}
         {!readOnly && onRemove && (
@@ -166,7 +176,10 @@ export function RelationItem({ title, status, showStatus, unsaved, error, readOn
  * The related entries in order: 5 rows, then the list scrolls (Q6). Drag on the handle, or the
  * keyboard on it (Space or Enter grabs and drops, arrows move, Escape cancels), announced.
  */
-export function RelationList({ rule, source, lk, readOnly }: { rule: RelationRule; source: RelationListSource; lk: string; readOnly: boolean }) {
+export function RelationList({ rule, source, lk, readOnly, locale }: {
+  rule: RelationRule; source: RelationListSource; lk: string; readOnly: boolean; locale: string | null;
+}) {
+  const related = useOpenRelated();
   const keys = source.keys(lk);
   const name = (k: string) => source.item(lk, k)?.title ?? "Item";
   const { dragFrom, setDragFrom, over, setOver, grab, setGrab, announce, handles, onHandleKey } =
@@ -201,6 +214,7 @@ export function RelationList({ rule, source, lk, readOnly }: { rule: RelationRul
                 error={source.rowError(lk, key)}
                 readOnly={readOnly}
                 onRemove={() => source.remove(lk, key)}
+                onOpen={related && it.documentId ? () => related.open({ type: rule.target, documentId: it.documentId, locale }) : undefined}
                 handle={readOnly ? undefined : (
                   <button
                     type="button"
@@ -256,7 +270,7 @@ export function InverseRelationField({ rule, entry, relations, readOnly }: {
           onPick={(o) => relations.add(lk, { key: o.id, documentId: o.documentId, title: o.title, status: o.status, position: null, model: o.model })} />
       )}
       {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
-      <RelationList rule={rule} source={relations} lk={lk} readOnly={readOnly} />
+      <RelationList rule={rule} source={relations} lk={lk} readOnly={readOnly} locale={entry.locale} />
       {readOnly && relations.isLoaded(lk) && keys.length === 0 && <p className="text-sm text-neutral-500">No relations</p>}
     </section>
   );
@@ -348,13 +362,15 @@ const ToOneItem = observer(({ rule, documentId, locale, readOnly, onRemove }: {
   rule: RelationRule; documentId: string; locale: string | null; readOnly: boolean; onRemove: () => void;
 }) => {
   const db = useDb();
+  const related = useOpenRelated();
   const where: Record<string, unknown> = { document_id: documentId, is_list_row: true };
   if (locale && rule.target_localized !== false) where.locale = locale;
   const { items, loadState, error } = useCollection<ContentRow>(entityOf(db, rule.target_entity).where(where));
   const row = items[0];
   const settled = loadState === "complete" || loadState === "partial" || Boolean(error);
   const title = row ? untitled(row[rule.target_title]) : !settled ? "…" : error ?? "This entry no longer exists";
-  return <RelationItem title={title} status={row?.status} showStatus={rule.target_dp && Boolean(row)} readOnly={readOnly} onRemove={onRemove} />;
+  const onOpen = related && row ? () => related.open({ type: rule.target, documentId, locale }) : undefined;
+  return <RelationItem title={title} status={row?.status} showStatus={rule.target_dp && Boolean(row)} readOnly={readOnly} onRemove={onRemove} onOpen={onOpen} />;
 });
 
 /* ---------------------------------------------------------------- to-many stored here: link rows */
@@ -389,7 +405,7 @@ export const StoringRelationField = observer(({ rule, entry, draft, parentId, re
           onPick={(o) => source.add({ documentId: o.documentId, title: o.title, status: o.status })} />
       )}
       {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
-      <RelationList rule={rule} source={source} lk={lk} readOnly={readOnly} />
+      <RelationList rule={rule} source={source} lk={lk} readOnly={readOnly} locale={entry.locale} />
       {readOnly && source.isLoaded(lk) && keys.length === 0 && <p className="text-sm text-neutral-500">No relations</p>}
     </section>
   );

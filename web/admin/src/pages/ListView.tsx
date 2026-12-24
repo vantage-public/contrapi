@@ -1,3 +1,5 @@
+import { Popover } from "@ark-ui/react/popover";
+import { Portal } from "@ark-ui/react/portal";
 import { observer, useCollection, useCount, useWindow } from "@vantage-ui/client/react";
 import { ArrowDown, ArrowUp, EyeOff, FileX, PackageCheck, Plus, Search, Send, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -18,12 +20,12 @@ import { BulkPublishDialog, BulkUnpublishDialog } from "../components/BulkPublis
 import { showToast } from "../components/Toaster";
 import { StageLabel, useReviewFilterInfo } from "../review";
 
-type Col = ListColumn & { sortable: boolean; kind: "title" | "plain" | "locales" | "status" | "updated" | "stage" | "assignee" | "releases" };
+type Col = ListColumn & { sortable: boolean; kind: "title" | "plain" | "count" | "locales" | "status" | "updated" | "stage" | "assignee" | "releases" };
 
 function listColumns(t: ContentType, review: boolean): Col[] {
   const cols: Col[] = [
     { name: t.titleColumn, label: t.fields.find((f) => f.name === t.titleColumn)?.label ?? t.titleColumn, sortable: true, kind: "title" },
-    ...t.columns.map((c) => ({ ...c, sortable: true, kind: "plain" as const })),
+    ...t.columns.map((c) => ({ ...c, sortable: c.sortable ?? true, kind: c.count ? "count" as const : "plain" as const })),
   ];
   const locales: Col = { name: "locales", label: "Available in", sortable: false, kind: "locales" };
   if (t.localized && !review) cols.push(locales);
@@ -56,6 +58,7 @@ function colRem(c: Col): number {
   if (c.kind === "stage") return 10.5;
   if (c.kind === "assignee") return 9.5;
   if (c.kind === "releases") return 9.5;
+  if (c.kind === "count") return 9.5;
   if (c.kind === "updated" || c.format === "relative") return 8.5;
   if (c.format === "money") return 6.5;
   if (c.format === "bool") return 5.5;
@@ -68,7 +71,7 @@ const tableMinRem = (cols: Col[]) =>
 /** The full value on hover, for text a narrow cell cuts off. */
 function cellTitle(c: Col, row: ContentRow): string | undefined {
   if (c.kind === "stage") return String(row.review_stage_name ?? "") || undefined;
-  if (c.kind === "locales" || c.kind === "status" || c.kind === "updated" || c.kind === "releases" || c.format === "relative") return undefined;
+  if (c.kind === "locales" || c.kind === "status" || c.kind === "updated" || c.kind === "releases" || c.kind === "count" || c.format === "relative") return undefined;
   const v = row[c.name];
   return v === null || v === undefined || v === "" ? undefined : formatValue(v, c.format);
 }
@@ -485,6 +488,8 @@ const Cell = observer(({ col, row }: { col: Col; row: ContentRow }) => {
   switch (col.kind) {
     case "title":
       return <span className="font-semibold text-neutral-800">{formatValue(v)}</span>;
+    case "count":
+      return <RelationCount col={col} row={row} />;
     case "locales":
       return <LocaleChips locales={v} />;
     case "status":
@@ -508,6 +513,66 @@ const Cell = observer(({ col, row }: { col: Col; row: ContentRow }) => {
         );
       return <>{formatValue(v, col.format)}</>;
   }
+});
+
+/**
+ * Chunk 03 (relation-field.md "Lists"): "3 categories", a button whose popover lists the related
+ * entries' names, each opening its entry. The count comes with the row (a rollup); the names are
+ * read only once the popover opens, so the list itself stays one query.
+ */
+function RelationCount({ col, row }: { col: Col; row: ContentRow }) {
+  const [open, setOpen] = useState(false);
+  const c = col.count!;
+  const n = Number(row[col.name] ?? 0);
+  if (!n) return <span className="text-neutral-500">-</span>;
+  return (
+    // The row opens the entry on click; nothing in here should (the popover is portaled, but
+    // React still bubbles its clicks through this span).
+    <span onClick={(e) => e.stopPropagation()}>
+      <Popover.Root open={open} onOpenChange={(d) => setOpen(d.open)} positioning={{ placement: "bottom-start" }}>
+        <Popover.Trigger className="rounded px-1 -mx-1 text-neutral-800 underline decoration-neutral-300 underline-offset-2 hover:bg-neutral-150 hover:decoration-neutral-600">
+          {n} {n === 1 ? c.one : c.many}
+        </Popover.Trigger>
+        <Portal>
+          <Popover.Positioner>
+            <Popover.Content aria-label={col.label} className="z-50 max-h-72 w-64 overflow-y-auto rounded border border-neutral-150 bg-neutral-0 py-1 shadow-lg outline-none">
+              {open && <RelatedNames col={col} row={row} />}
+            </Popover.Content>
+          </Popover.Positioner>
+        </Portal>
+      </Popover.Root>
+    </span>
+  );
+}
+
+const RelatedNames = observer(({ col, row }: { col: Col; row: ContentRow }) => {
+  const navigate = useNavigate();
+  const c = col.count!;
+  const target = findType(c.target);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const many = (row as any)[c.relation];
+  const { items, loadState, error } = useCollection<ContentRow>(many.sort(c.sort, "asc"));
+  if (error) return <p role="alert" className="px-3 py-2 text-sm text-red-600">{error}</p>;
+  if (items.length === 0) {
+    return <p className="px-3 py-2 text-sm text-neutral-600">{loadState === "complete" ? "No relations" : "Relations are loading"}</p>;
+  }
+  return (
+    <ul>
+      {items.map((r) => {
+        const title = String(r[c.title] ?? "") || "Untitled";
+        const doc = String(r[c.document] ?? "");
+        return (
+          <li key={String(r.id)}>
+            <button type="button" disabled={!target || !doc}
+              onClick={() => target && navigate(editPath(target, doc, String(row.locale ?? "")))}
+              className="block w-full truncate px-3 py-1.5 text-left text-sm text-neutral-800 hover:bg-primary-100" title={title}>
+              {title}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
 });
 
 /** The planned releases of the entries on the page, by document id (entry_releases, live). */

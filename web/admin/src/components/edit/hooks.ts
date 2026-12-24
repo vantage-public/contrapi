@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useBlocker } from "react-router";
 import { useDb } from "../../db";
 import type { FieldRule } from "./fields";
@@ -54,13 +54,18 @@ export function useUnsavedGuard(dirty: boolean) {
     if (allow.current) { allow.current = false; return false; }
     return dirty && (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search);
   });
+  useLeaveWarning(dirty);
+  return { blocker, allowNext: () => { allow.current = true; } };
+}
+
+/** The browser's own prompt on reload or closing the tab while `dirty`. */
+export function useLeaveWarning(dirty: boolean) {
   useEffect(() => {
     if (!dirty) return;
     const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
     window.addEventListener("beforeunload", h);
     return () => window.removeEventListener("beforeunload", h);
   }, [dirty]);
-  return { blocker, allowNext: () => { allow.current = true; } };
 }
 
 const inField = (el: EventTarget | null) => {
@@ -73,15 +78,22 @@ const inField = (el: EventTarget | null) => {
  * The edit view's keys (keyboard-and-live.md, Q4): ⌘/Ctrl+S and ⌘/Ctrl+Enter save,
  * ⌘/Ctrl+Shift+Enter publish (06), ⌘/Ctrl+Alt+↓/↑ next/previous anywhere, J/K outside fields,
  * `?` the shortcuts sheet.
+ *
+ * Chunk 03: a form inside the related-entry dialog passes `scope` (its element, marked
+ * `data-embedded-editor`) and takes only the keys pressed inside it; the page's form ignores
+ * those, so ⌘S in the dialog saves the dialog's entry and nothing else.
  */
 export function useEditShortcuts(handlers: {
   save?: () => void; publish?: () => void; next?: () => void; prev?: () => void; help?: () => void;
-}) {
+}, scope?: RefObject<HTMLElement | null>) {
   const ref = useRef(handlers);
   ref.current = handlers;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const h = ref.current;
+      const target = e.target instanceof Element ? e.target : null;
+      if (scope) { if (!target || !scope.current?.contains(target)) return; }
+      else if (target?.closest("[data-embedded-editor]")) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && !e.altKey && !e.shiftKey && (e.key.toLowerCase() === "s" || e.key === "Enter")) {
         e.preventDefault();
@@ -107,5 +119,6 @@ export function useEditShortcuts(handlers: {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }

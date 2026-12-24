@@ -1,9 +1,10 @@
+import { Dialog } from "@ark-ui/react/dialog";
 import { Menu } from "@ark-ui/react/menu";
 import { Portal } from "@ark-ui/react/portal";
 import { observer, useCollection, useCount, useServo, useWindow } from "@vantage-ui/client/react";
-import { ArrowLeft, CheckCheck, Columns2, Copy, Ellipsis, EyeOff, History, ListChecks, Lock, PackageCheck, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, CheckCheck, Columns2, Copy, Ellipsis, EyeOff, History, ListChecks, Lock, ExternalLink, PackageCheck, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams, type Blocker } from "react-router";
 import { editPath, findType, listPath, type ContentType } from "../contentTypes";
 import { entityOf, useDb, type ContentRow } from "../db";
 import { has, mayPublishIn, usePerson, useRecordActionsOf, type Person, type RecordAction } from "../person";
@@ -19,7 +20,7 @@ import { LocaleSwitcher } from "../components/LocaleSwitcher";
 import { FillButton, FillDialog, PendingCopy, type PendingFill } from "../components/FillFromLocale";
 import { BulkLocaleDialog } from "../components/BulkLocale";
 import { FieldFor, FormGrid, VALIDATION_TOAST, refusalText } from "../components/edit/form";
-import { cachedRules, loadRules, useEditShortcuts, useFieldRules, useUnsavedGuard } from "../components/edit/hooks";
+import { cachedRules, loadRules, useEditShortcuts, useFieldRules, useLeaveWarning, useUnsavedGuard } from "../components/edit/hooks";
 import { ComponentDraft, ROOT, isComponentRule, isZoneRule, type RowModel, type Writer } from "../components/edit/componentDraft";
 import { ComponentArea, ComponentsProvider, useDraftVersion } from "../components/edit/components";
 import { MediaListArea, isMediaListRule } from "../components/media/field";
@@ -35,6 +36,7 @@ import { RelationField, StoringRelationField, useRelations } from "../components
 import {
   RelationDraft, entryErrors, isInverseListRule, isRelationRule, isStoringListRule, isToOneRule, toOneColumns, type RelationRule,
 } from "../components/edit/relations/relationDraft";
+import { ReadOnlyRelated, RelatedEntryContext, type RelatedTarget } from "../components/edit/relations/related";
 import { historyPath, recordVersion } from "../history";
 
 /*
@@ -110,8 +112,20 @@ export function CreateView() {
 /** A locale version that doesn't exist yet, of a document that does (chunk 07). */
 type Translating = { documentId: string; versions: readonly ContentRow[] };
 
-const EditScreen = observer(({ t, documentId, locale }: { t: ContentType; documentId: string | null; locale: string }) => {
+/**
+ * Chunk 03: the edit form inside the related-entry dialog (relation-field.md "RelatedEntryDialog",
+ * Q4): the same form and Save, without the page's header, side panels and route guard. The
+ * dialog asks before closing over unsaved changes (`onDirtyChange`); `readOnly` when it was
+ * opened from a Published tab; `actions` sit beside its Save ("Open full page").
+ */
+export type Embedded = { readOnly?: boolean; onDirtyChange: (dirty: boolean) => void; actions?: ReactNode };
+
+/** The page's route guard isn't used inside the dialog: react-router keeps one blocker at a time. */
+const NO_GUARD = { blocker: { state: "unblocked", reset: undefined, proceed: undefined, location: undefined } as Blocker, allowNext: () => undefined };
+
+const EditScreen = observer(({ t, documentId, locale, embedded }: { t: ContentType; documentId: string | null; locale: string; embedded?: Embedded }) => {
   const db = useDb();
+  const { name } = useLocales();
   // Every locale version of the document (its draft or only row) in one live read: the open
   // locale's row, the locale switcher's statuses, and what "Create … locale" and "Fill in from"
   // offer (chunk 07). A single type's rows all share its one document.
@@ -123,9 +137,17 @@ const EditScreen = observer(({ t, documentId, locale }: { t: ContentType; docume
   const last = useRef<ContentRow | null>(null);
   if (model) last.current = model;
 
-  if (error) return <Frame><p role="alert" className="rounded border border-red-200 bg-red-50 px-4 py-2 text-red-700">{error}</p></Frame>;
+  const frame = (c: ReactNode) => (embedded ? c : <Frame>{c}</Frame>);
+  if (error) return frame(<p role="alert" className="rounded border border-red-200 bg-red-50 px-4 py-2 text-red-700">{error}</p>);
   if (!model && !last.current) {
-    if (loadState !== "complete" && loadState !== "partial") return <Frame><EditSkeleton /></Frame>;
+    if (loadState !== "complete" && loadState !== "partial") return frame(<EditSkeleton />);
+    if (embedded) {
+      return (
+        <p role="status" className="text-neutral-600">
+          {t.localized && items.length > 0 ? `This entry has no ${name(locale)} version yet.` : "This entry doesn't exist, or you may not see it."}
+        </p>
+      );
+    }
     // Another locale has it: this locale's create screen (create_translation).
     if (t.localized && items.length > 0) {
       return <CreateScreen t={t} locale={locale} translating={{ documentId: String(items[0]!.document_id), versions: items }} />;
@@ -133,7 +155,7 @@ const EditScreen = observer(({ t, documentId, locale }: { t: ContentType; docume
     if (t.kind === "single") return <CreateScreen t={t} locale={locale} />;
     return <Missing t={t} locale={locale} />;
   }
-  return <ExistingEditor t={t} model={(model ?? last.current)!} deleted={!model} locale={locale} versions={items} />;
+  return <ExistingEditor t={t} model={(model ?? last.current)!} deleted={!model} locale={locale} versions={items} embedded={embedded} />;
 });
 
 function Frame({ children }: { children: ReactNode }) {
@@ -185,8 +207,8 @@ function readOnlyReason(p: Person | null, localeName: (c: string) => string): st
 
 /* ---------------------------------------------------------------- editing an entry */
 
-const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
-  t: ContentType; model: ContentRow; deleted: boolean; locale: string; versions: readonly ContentRow[];
+const ExistingEditor = observer(({ t, model, deleted, locale, versions, embedded }: {
+  t: ContentType; model: ContentRow; deleted: boolean; locale: string; versions: readonly ContentRow[]; embedded?: Embedded;
 }) => {
   const db = useDb();
   const navigate = useNavigate();
@@ -251,7 +273,14 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
   const row = (n: string) => (deleted ? frozen.current[n] : model[n]);
 
   const dirty = (Boolean(servo.$isDirty) || draft.isDirty || relations.isDirty || fill !== null) && !deleted;
-  const { blocker, allowNext } = useUnsavedGuard(dirty);
+  // Inside the related-entry dialog the dialog asks before closing instead (`embedded`, fixed for
+  // the editor's lifetime, so the hook order never changes).
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  const { blocker, allowNext } = embedded ? NO_GUARD : useUnsavedGuard(dirty);
+  useLeaveWarning(dirty && Boolean(embedded));
+  const onDirtyChange = embedded?.onDirtyChange;
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+  const scope = useRef<HTMLDivElement>(null);
   const who = String(model["updated_by.name"] ?? "") || "Someone";
 
   // Someone else's save: the row's updated_at moved and it wasn't ours.
@@ -399,8 +428,11 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
   const acts = useRecordActionsOf(t.key, String(model.id));
   const may = (a: RecordAction) => acts === null || acts.includes(a);
   const canPublish = may("publish_entries");
-  const canEdit = may("save_entry");
-  const readOnlyWhy = !canEdit && !deleted ? readOnlyReason(person, name) : null;
+  // Chunk 03: the related-entry dialog opened from a Published tab is read-only too.
+  const canEdit = may("save_entry") && !embedded?.readOnly;
+  const readOnlyWhy = !canEdit && !deleted
+    ? embedded?.readOnly ? "Opened from the published version: read-only" : readOnlyReason(person, name)
+    : null;
   const localeArg = t.localized ? { locale } : {};
   // Publish: Draft tab, a role that may publish, and something to publish (a draft, changes, or
   // an unsaved form, which Save writes first).
@@ -411,7 +443,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
   // disabled until the required stage, with the reason (ours; the server refuses regardless).
   const reviewType = useReviewTypes()[t.key];
   const stagesByWorkflow = useStages();
-  const reviewEntry = reviewType && !deleted ? { type: t.key, document_id: documentId, ...(t.localized ? { locale } : {}) } : null;
+  const reviewEntry = reviewType && !deleted && !embedded ? { type: t.key, document_id: documentId, ...(t.localized ? { locale } : {}) } : null;
   const review = useReviewOptions(reviewEntry, `${String(model.review_stage_id ?? "")}|${String(model.assignee_id ?? "")}`);
   const needsStage = review.opts && review.opts.has_workflow && !review.opts.ready_to_publish ? review.opts.required_stage_name ?? null : null;
   const publishState: PublishState | undefined = t.draftAndPublish && canPublish ? {
@@ -488,7 +520,11 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
     showToast("Changes discarded");
   }
 
-  useEditShortcuts({ save: () => { void save(); }, publish: () => { void publish(); }, help: () => setHelp(true) });
+  useEditShortcuts(
+    embedded ? { save: () => { if (canEdit && tab === "draft") void save(); } }
+      : { save: () => { void save(); }, publish: () => { void publish(); }, help: () => setHelp(true) },
+    embedded ? scope : undefined,
+  );
 
   const set = (name: string, v: unknown) => {
     servo[name] = v;
@@ -584,7 +620,65 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
     );
   };
 
+  // The form with its Draft | Published tabs: the page's main card, or the dialog's body.
+  const formCard = (
+    <div className="min-w-0 rounded-md bg-neutral-0 shadow-sm">
+      {t.draftAndPublish && (
+        <div className="px-6 pt-2">
+          <EditTabs value={tab} onChange={setTab} published={hasPublished && !deleted} />
+        </div>
+      )}
+      <div className="p-6">
+        {!rules ? <EditSkeleton /> : tab === "published" && hasPublished ? (
+          <PublishedVersion t={t} documentId={documentId} locale={locale} rules={rules} />
+        ) : (
+          <ComponentsProvider draft={draft} readOnly={deleted || !canEdit} locale={t.localized ? locale : null}>
+            <FormGrid t={t} rules={rules} render={renderField} />
+          </ComponentsProvider>
+        )}
+      </div>
+    </div>
+  );
+
+  // Chunk 03: inside the related-entry dialog: the entry's title and status, its own Save (and
+  // the dialog's "Open full page"), then the same form. Publishing and the page's other tools
+  // stay on the full page.
+  if (embedded) {
+    return (
+      <RelatedEntries>
+        <div ref={scope} data-embedded-editor className="@container flex flex-col gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h3 className="truncate text-xl font-semibold text-neutral-800" title={title}>{title}</h3>
+              {t.draftAndPublish && <div className="mt-1"><StatusBadge status={row("status")} /></div>}
+            </div>
+            <div className="flex items-center gap-2">
+              {embedded.actions}
+              {canEdit && !deleted && (
+                <Tip label="Save this entry">
+                  <button type="button" onClick={() => { void save(); }} disabled={!dirty || tab !== "draft" || busy}
+                    className="rounded bg-primary-600 px-4 py-1.5 font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50">
+                    {busy ? "Saving…" : "Save"}
+                  </button>
+                </Tip>
+              )}
+            </div>
+          </div>
+          {banner && <ChangedElsewhereBanner state={banner} onDismiss={() => setBase(snap())} />}
+          {rulesError && <p role="alert" className="text-red-700">{rulesError}</p>}
+          {readOnlyWhy && (
+            <p role="status" className="flex items-center gap-2 rounded border border-neutral-200 bg-neutral-0 px-4 py-2 text-neutral-800">
+              <Lock size={14} className="shrink-0 text-neutral-500" /> {readOnlyWhy}
+            </p>
+          )}
+          {formCard}
+        </div>
+      </RelatedEntries>
+    );
+  }
+
   return (
+    <RelatedEntries>
     <div className="@container px-10 py-8">
       <button
         type="button"
@@ -715,22 +809,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
               watch={`${String(row(t.draftAndPublish ? "content_updated_at" : "updated_at") ?? "")}|${String(model.review_stage_id ?? "")}`} />
           )}
         </div>
-        <div className="min-w-0 rounded-md bg-neutral-0 shadow-sm">
-          {t.draftAndPublish && (
-            <div className="px-6 pt-2">
-              <EditTabs value={tab} onChange={setTab} published={hasPublished && !deleted} />
-            </div>
-          )}
-          <div className="p-6">
-            {!rules ? <EditSkeleton /> : tab === "published" && hasPublished ? (
-              <PublishedVersion t={t} documentId={documentId} locale={locale} rules={rules} />
-            ) : (
-              <ComponentsProvider draft={draft} readOnly={deleted || !canEdit} locale={t.localized ? locale : null}>
-                <FormGrid t={t} rules={rules} render={renderField} />
-              </ComponentsProvider>
-            )}
-          </div>
-        </div>
+        {formCard}
       </div>
 
       <UnsavedDialog
@@ -788,8 +867,85 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
         />
       )}
     </div>
+    </RelatedEntries>
   );
 });
+
+/* ---------------------------------------------------------------- the related-entry dialog */
+
+/**
+ * Chunk 03 (relation-field.md "RelatedEntryDialog", Q4): the relation fields below open their
+ * related entries here, one at a time, in the "Edit a relation" dialog.
+ */
+function RelatedEntries({ children }: { children: ReactNode }) {
+  const [target, setTarget] = useState<RelatedTarget | null>(null);
+  const value = useMemo(() => ({ open: (t: RelatedTarget) => setTarget(t) }), []);
+  return (
+    <RelatedEntryContext.Provider value={value}>
+      {children}
+      {target && (
+        <RelatedEntryDialog key={`${target.type}|${target.documentId}|${target.locale ?? ""}`} target={target} onClose={() => setTarget(null)} />
+      )}
+    </RelatedEntryContext.Provider>
+  );
+}
+
+/**
+ * The target's own edit form (type, document id, locale), with its own Save and status, and
+ * "Open full page" for its normal route. Its Save is independent of the form it was opened from;
+ * closing over unsaved changes asks as the page guard does.
+ */
+function RelatedEntryDialog({ target, onClose }: { target: RelatedTarget; onClose: () => void }) {
+  const navigate = useNavigate();
+  const { defaultCode } = useLocales();
+  const t = findType(target.type);
+  const locale = t?.localized ? target.locale ?? defaultCode : defaultCode;
+  const [dirty, setDirty] = useState(false);
+  const [asking, setAsking] = useState<(() => void) | null>(null);
+  const leave = (go: () => void) => (dirty ? setAsking(() => go) : go());
+  const openFull = t ? () => leave(() => { onClose(); navigate(editPath(t, target.documentId, locale)); }) : undefined;
+  return (
+    <>
+      <Dialog.Root open onOpenChange={(d) => { if (!d.open) leave(onClose); }}>
+        <Portal>
+          <Dialog.Backdrop className="fixed inset-0 z-40 bg-neutral-900/30" />
+          <Dialog.Positioner className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <Dialog.Content className="flex max-h-[calc(100vh-2rem)] w-[60rem] max-w-full flex-col rounded-md bg-neutral-100 shadow-xl">
+              <div className="flex items-center justify-between rounded-t-md border-b border-neutral-150 bg-neutral-0 px-6 py-4">
+                <Dialog.Title className="font-semibold text-neutral-800">Edit a relation</Dialog.Title>
+                <button type="button" aria-label="Close" onClick={() => leave(onClose)} className="rounded p-1 text-neutral-500 hover:bg-neutral-100"><X size={16} /></button>
+              </div>
+              <div className="min-h-0 overflow-y-auto px-6 py-5">
+                {t ? (
+                  <EditScreen
+                    t={t}
+                    documentId={t.kind === "single" ? null : target.documentId}
+                    locale={locale}
+                    embedded={{
+                      readOnly: target.readOnly,
+                      onDirtyChange: setDirty,
+                      actions: (
+                        <button type="button" onClick={openFull}
+                          className="flex items-center gap-1.5 rounded border border-neutral-200 bg-neutral-0 px-3 py-1.5 font-semibold text-neutral-800 hover:border-neutral-500">
+                          <ExternalLink size={14} /> Open full page
+                        </button>
+                      ),
+                    }}
+                  />
+                ) : <p role="alert" className="text-red-700">This content type isn't in the Content Manager.</p>}
+              </div>
+            </Dialog.Content>
+          </Dialog.Positioner>
+        </Portal>
+      </Dialog.Root>
+      <UnsavedDialog
+        open={asking !== null}
+        onCancel={() => setAsking(null)}
+        onConfirm={() => { const go = asking; setAsking(null); setDirty(false); go?.(); }}
+      />
+    </>
+  );
+}
 
 type MenuPublish = {
   canUnpublish: boolean; canDiscard: boolean; onUnpublish: () => void; onDiscard: () => void;
@@ -920,9 +1076,12 @@ const PublishedVersion = observer(({ t, documentId, locale, rules }: {
       <p className="mb-4 rounded bg-neutral-100 px-3 py-2 text-sm text-neutral-600">
         The published version, read-only. Edit the draft and publish it to change it.
       </p>
-      <ComponentsProvider draft={draft} readOnly locale={t.localized ? locale : null}>
-        <FormGrid t={t} rules={rules} render={render} />
-      </ComponentsProvider>
+      {/* Chunk 03: related entries opened from here open read-only. */}
+      <ReadOnlyRelated>
+        <ComponentsProvider draft={draft} readOnly locale={t.localized ? locale : null}>
+          <FormGrid t={t} rules={rules} render={render} />
+        </ComponentsProvider>
+      </ReadOnlyRelated>
     </div>
   );
 });
@@ -1173,6 +1332,7 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
   const title = t.kind === "single" ? t.displayName : translating ? `Create ${name(locale)} locale` : "Create an entry";
   const sourceTitle = translating ? String(translating.versions[0]?.[t.titleColumn] ?? "") : "";
   return (
+    <RelatedEntries>
     <div className="@container px-10 py-8">
       <button
         type="button"
@@ -1243,5 +1403,6 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
         <FillDialog options={others.map((v) => ({ value: String(v.locale), label: name(String(v.locale)) }))} onCancel={() => setFillOpen(false)} onFill={startFill} />
       )}
     </div>
+    </RelatedEntries>
   );
 });

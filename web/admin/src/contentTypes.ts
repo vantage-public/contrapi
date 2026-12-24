@@ -6,6 +6,14 @@ export type ListColumn = {
   name: string;
   label: string;
   format?: ColumnFormat;
+  /** false: the header doesn't sort (relation columns, as in Strapi) */
+  sortable?: boolean;
+  /**
+   * Chunk 03 (relation-field.md "Lists"): a count of related entries ("3 categories"), a button
+   * whose popover reads the row's `relation` (link rows, by `sort`) on open; each names its
+   * entry by `title` and `document` and opens it as `target`.
+   */
+  count?: { relation: string; sort: string; title: string; document: string; target: string; one: string; many: string };
 };
 
 /**
@@ -69,7 +77,9 @@ const BASE_TYPES: Omit<ContentType, "edit">[] = [
   {
     key: "article", entity: "articles", displayName: "Articles", kind: "collection",
     draftAndPublish: true, localized: true, titleColumn: "title",
-    columns: [],
+    columns: [{ name: "categories_count", label: "Categories", sortable: false, count: {
+      relation: "categories", sort: "position", title: "category.name", document: "category_document_id", target: "category", one: "category", many: "categories",
+    } }],
     defaultSort: { column: "title", direction: "asc" },
     fields: [
       { name: "title", label: "Title" }, { name: "description", label: "Description" }, { name: "slug", label: "Slug" },
@@ -78,7 +88,12 @@ const BASE_TYPES: Omit<ContentType, "edit">[] = [
   {
     key: "category", entity: "categories", displayName: "Categories", kind: "collection",
     draftAndPublish: false, localized: true, titleColumn: "name",
-    columns: [],
+    columns: [
+      { name: "product.name", label: "Product", sortable: false },
+      { name: "articles_count", label: "Articles", sortable: false, count: {
+        relation: "articles", sort: "article_position", title: "article.title", document: "article.document_id", target: "article", one: "article", many: "articles",
+      } },
+    ],
     defaultSort: { column: "name", direction: "asc" },
     fields: [{ name: "name", label: "Name" }],
   },
@@ -106,7 +121,7 @@ const BASE_TYPES: Omit<ContentType, "edit">[] = [
   {
     key: "plan", entity: "plans", displayName: "Plans", kind: "collection",
     draftAndPublish: true, localized: true, titleColumn: "name",
-    columns: [{ name: "price", label: "Price", format: "money" }],
+    columns: [{ name: "price", label: "Price", format: "money" }, { name: "product.name", label: "Product", sortable: false }],
     defaultSort: { column: "name", direction: "asc" },
     fields: [
       { name: "name", label: "Name" }, { name: "price", label: "Price", format: "money" },
