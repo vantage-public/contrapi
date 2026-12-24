@@ -320,7 +320,8 @@ fn media_field(name, label, kinds, multiple) {
 // Chunk 03 (trial): a to-one relation stored on this row, the target's document id in `name`
 // (`plan.product_document_id`). Publish, discard, clone, restore and the translation fill copy
 // it like any field; the target row a read picks (same locale, same version) is the relation's
-// keys in the table YAML. The REST translator still answers it null (lib/strapi.rhai).
+// keys in the table YAML. The REST translator populates it by the same keys (lib/strapi.rhai
+// relations_with).
 // Spec: agents/chunks/03-relations/notes/generated-key-trial.md
 fn relation_field(name, label, target) {
     let f = field(name, "relation", label);

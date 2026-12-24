@@ -1,0 +1,18 @@
+{
+ "_why": "Strapi leaves a link to a target with no published version out of the published copy of an entry (its dp sync); contrapi's publish copies every link and the read drops the unpublished target (03-relations/notes/consistency.md, 'Publish'). These are the links Strapi left out, under the published copy's component, so a seeded published entry has the same links as its draft and keeps its Published status. Found by comparing each draft's tree with its published row's on a fresh seed (2026-12-24): only 'Not a Guide to Integrating Strapi with Next.js' (en), whose related-articles block lists the never-published English '5 Reasons…' (p6khbwj0s2g1y8xgtl8rpsys).",
+ "add": {
+  "related_articles_article": [
+   {
+    "id": "related_articles_article:0000000000000020",
+    "related_articles_block_id": "related_articles_block:0000000000000011",
+    "article_document_id": "p6khbwj0s2g1y8xgtl8rpsys",
+    "position": 1
+   }
+  ]
+ },
+ "position": {
+  "related_articles_article": [
+   { "id": "related_articles_article:0000000000000019", "position": 2 }
+  ]
+ }
+}

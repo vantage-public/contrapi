@@ -56,16 +56,21 @@ const BLOCKS = ["hero_blocks", "cta_blocks", "features_blocks", "faq_blocks", "b
 const COMPONENTS = ["seos", "navbars", "footers", "links", "buttons", "perks", "people", "blocks", ...BLOCKS,
   "globe_cards", "ray_cards", "graph_cards", "social_media_cards", "steps", "launches", "forms", "sections",
   "social_icon_links", "form_inputs", "graph_top_items", "ray_items", "product_images"];
-equal("the schema lists the 12 content entities, the 32 component tables and the menu's waiting counts",
+// Chunk 03: the eight link tables (article.categories and the seven relations inside components),
+// one entity each, shaped like the component entities (03-relations/notes/storage.md "API").
+const LINKS = ["article_categories", "social_media_card_logos", "brands_logos", "faq_block_faqs", "pricing_plans",
+  "related_articles_articles", "related_products_products", "testimonials_testimonials"];
+equal("the schema lists the 12 content entities, the 32 component tables, the 8 link tables and the menu's waiting counts",
   tables.map((t) => t.name).sort(),
-  [...LISTS.map(([t]) => t).filter((t, i, a) => a.indexOf(t) === i), ...COMPONENTS, "waiting_by_type",
+  [...LISTS.map(([t]) => t).filter((t, i, a) => a.indexOf(t) === i), ...COMPONENTS, ...LINKS, "waiting_by_type",
     "locales", "translation_todo", "entry_queue", "review_stages", "review_workflow_types", "history_versions",
     "releases", "release_actions", "entry_releases", "files", "folders", "file_usages"].sort());
 const actionNames = (() => { try { return (JSON.parse(schema).actions ?? []).map((a) => a.name).sort(); } catch { return []; } })();
 // Chunk 09: me, record_actions (who may do what, per record) and check_delete. No action about
-// people (roles, languages, sessions) is served: they are managed on the desktop.
+// people (roles, languages, sessions) is served: they are managed on the desktop. Chunk 03:
+// count_draft_relations (the publish dialog's "related to N draft entries").
 equal("the schema's actions", actionNames,
-  ["add_to_release", "assign_entry", "assignee_options", "check_delete", "check_publish", "check_release", "check_uid", "clone_entry", "confirm_upload", "create_entry", "create_folder", "create_translation", "delete_entries",
+  ["add_to_release", "assign_entry", "assignee_options", "check_delete", "check_publish", "check_release", "check_uid", "clone_entry", "confirm_upload", "count_draft_relations", "create_entry", "create_folder", "create_translation", "delete_entries",
     "delete_media", "delete_release", "describe_fields", "discard_draft", "generate_uid", "mark_translated", "me", "media_settings", "move_media", "move_stage", "publish_entries", "record_actions", "release_from_skipped",
     "release_publish", "release_readiness", "release_rights", "remove_from_release", "restore_version", "review_options", "save_filled_translation", "save_release",
     "set_release_action_type", "sign_in", "sign_out", "snapshot_version", "start_upload", "translation_diff", "unpublish_entries", "version_preview"]);
@@ -201,7 +206,8 @@ if (signedOutOnly) {
   equal("article fields and which are required",
     (fieldsRun.result?.fields ?? []).map((f) => [f.name, f.kind, f.required]),
     [["title", "string", false], ["description", "text", true], ["slug", "uid", false], ["content", "blocks", false],
-      ["image_id", "media", false], ["dynamic_zone", "dynamic_zone", false], ["seo", "component", false]]);
+      ["image_id", "media", false], ["dynamic_zone", "dynamic_zone", false], ["seo", "component", false],
+      ["categories", "relation", false]]);  // chunk 03: article.categories, a link component list
   const gen = await s.invoke("generate_uid", { type: "article", field: "slug", locale: "en", values: { title: "Case Study: How AstroContent Launched" } });
   equal("generate_uid slugifies a title", gen.result?.value, "case-study-how-astro-content-launched");
   const taken = await s.invoke("check_uid", { type: "article", field: "slug", locale: "en", value: draft.slug });

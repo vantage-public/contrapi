@@ -94,24 +94,67 @@ fn doc_id(id) {
     n
 }
 
-// Relations (chunk 03 is paused): their names and targets, so filters and populate accept
-// them. They answer null (to-one) or [] (to-many) until 03 stores them.
-fn relations(t) {
-    let one = |target| #{ kind: "relation", target: target, multiple: false };
-    let many = |target| #{ kind: "relation", target: target, multiple: true };
-    switch t {
-        "article" => #{ categories: many.call("category") },
-        "category" => #{ product: one.call("product"), articles: many.call("article") },
-        "plan" => #{ product: one.call("product") },
-        "product" => #{ plans: many.call("plan"), categories: many.call("category") },
-        "navbar" | "footer" => #{ logo: one.call("logo") },
-        "social_media_card" | "brands_block" => #{ logos: many.call("logo") },
-        "faq_block" => #{ faqs: many.call("faq") },
-        "pricing_block" => #{ plans: many.call("plan") },
-        "related_articles_block" => #{ articles: many.call("article") },
-        "related_products_block" => #{ products: many.call("product") },
-        "testimonials_block" => #{ testimonials: many.call("testimonial") },
-        _ => #{}
+// The relations of a content type or component (chunk 03), by Strapi name, from the catalogue
+// of lib/content.rhai: #{ kind: "relation", target, multiple, via, … }. `via` says how a read
+// finds the target rows (agents/chunks/03-relations/notes/populate.md, storage.md):
+//   "column"        the target's document id on this row (plan.product, navbar.logo): `column`
+//   "link"          link component rows under this row (article.categories, brands_block.logos):
+//                   `link` table, `parent_column` (→ this row's id), `target_column`
+//   "inverse"       target rows whose column names this document (product.plans): `target_column`,
+//                   `position_column` (the order of this side's list)
+//   "inverse_link"  link rows naming this document (category.articles): `link`, `target_column`
+//                   (on the link), `link_column` (the link's source row id), `position_column`
+fn relations(t) { relations_with(t, content::child_places(t)) }
+
+fn relations_with(t, places) {
+    let out = #{};
+    if content::is_link(t) { return out; }
+    let list = if content::is_type(t) { content::fields(t) } else if content::is_component(t) { content::component_fields(t) } else { [] };
+    for f in list {
+        if f.kind != "relation" || f.single != true || !f.name.ends_with("_document_id") { continue; }
+        out[f.name.sub_string(0, f.name.len() - 12)] =
+            #{ kind: "relation", target: f.target, multiple: false, via: "column", column: f.name };
+    }
+    for p in places {
+        if !content::is_link(p.table) { continue; }
+        let lt = content::link_target(p.table);
+        out[p.field] = #{ kind: "relation", target: lt.type, multiple: true, via: "link", link: p.table,
+                          parent_column: p.column, target_column: lt.column };
+    }
+    if content::is_type(t) {
+        // The inverse sides, as the web form lists them (content::form_relations).
+        for r in content::form_relations(t, []) {
+            if r.inverse != true { continue; }
+            let x = #{ kind: "relation", target: r.target, multiple: true, target_column: r.target_column,
+                       position_column: r.position_column };
+            if r.link == true {
+                x.via = "inverse_link"; x.link = r.component; x.link_column = r.link_column;
+            } else {
+                x.via = "inverse";
+            }
+            out[r.name] = x;
+        }
+    }
+    out
+}
+
+// Pairs [target column, source column] a relation's target row is matched on: the document,
+// and the locale when the target has locales (a logo has none; its key is the document only).
+fn with_locale(target, pairs) {
+    if content::is_localized(target) { pairs + [["locale", "locale"]] } else { pairs }
+}
+
+// A filter through a relation (`filters[product][slug][$eq]=…`): the source row has a target row
+// matching `cond` (an EXISTS in strapi_rows, node "rel"). Every version of the target counts.
+fn relation_filter(a, cond) {
+    switch a.via {
+        "column" => ["rel", a.target, with_locale(a.target, [["document_id", a.column]]), cond],
+        "inverse" => ["rel", a.target, with_locale(a.target, [[a.target_column, "document_id"]]), cond],
+        "link" => ["rel", a.link, [[a.parent_column, "id"]],
+                   ["rel", a.target, with_locale(a.target, [["document_id", a.target_column]]), cond]],
+        "inverse_link" => ["rel", a.link, [[a.target_column, "document_id"], ["locale", "locale"]],
+                           ["rel", a.target, [["id", a.link_column]], cond]],
+        _ => ["false"]
     }
 }
 
@@ -140,8 +183,8 @@ fn attrs_with(t, places) {
     let list = if content::is_type(t) { content::fields(t) } else { content::component_fields(t) };
     let ren = renames()[t];
     for f in list {
-        // Chunk 03 trial: a stored relation (plan.product_document_id) isn't an attribute; the
-        // relation itself is relations(t)'s, still answered empty.
+        // A stored relation (plan.product_document_id) isn't an attribute: the relation itself is
+        // relations_with(t)'s (`product`).
         if f.kind == "relation" { continue; }
         let name = if ren != () && f.name in ren { ren[f.name] }
                    else if f.kind == "media" { f.name.sub_string(0, f.name.len() - 3) }
@@ -155,6 +198,7 @@ fn attrs_with(t, places) {
         }
     }
     for p in places {
+        if content::is_link(p.table) { continue; }   // a relation, below
         if p.field == "dynamic_zone" {
             out["dynamic_zone"] = #{ kind: "dynamiczone", column: p.column };
         } else if p.table == "product_image" {
@@ -164,7 +208,7 @@ fn attrs_with(t, places) {
                                       table: p.table, column: p.column };
         }
     }
-    let r = relations(t);
+    let r = relations_with(t, places);
     for k in r.keys() { out[k] = r[k]; }
     if content::is_localized(t) { out["localizations"] = #{ kind: "localizations" }; }
     out
@@ -327,9 +371,10 @@ fn filter_object(t, obj, path) {
         } else if k in a {
             let x = a[k];
             if x.kind == "dynamiczone" || x.kind == "media" { continue; }
-            if x.kind == "relation" || x.kind == "localizations" { items.push(["false"]); continue; }
-            // A component: EXISTS over its rows.
+            if x.kind == "localizations" { items.push(["false"]); continue; }
             let p = if path == () { k } else { path + "." + k };
+            if x.kind == "relation" { items.push(relation_filter(x, filter_object(x.target, v, p))); continue; }
+            // A component: EXISTS over its rows.
             items.push(["comp", x.table, x.column, filter_object(x.table, v, p)]);
         } else {
             fail_with(invalid_key(k, path, "filters"));
@@ -757,6 +802,9 @@ fn make_plan(t, args, ctx) {
     } else {
         p.status = ();
     }
+    // The version populated relations read on draft & publish targets: the request's status,
+    // also from a type without draft & publish (a category's articles; populate.md).
+    p.rel_status = if args.status == "draft" { "draft" } else { "published" };
     // locale: the parameter, else the default; a top-level `filters[locale]` decides instead.
     let f = args.filters;
     if !content::is_localized(t) {
@@ -787,10 +835,19 @@ fn make_plan(t, args, ctx) {
 // ---------------------------------------------------------------- reads
 
 // The child reads of one group of rows: one spec per populated attribute.
-// A spec: #{ name, table, kind, tree, sub, link: #{ child, parent }, single, status }.
-// kind ∈ doc (localizations) comp zone_comp block file media_link.
+// A spec: #{ name, table, kind, tree, sub, link: #{ child, parent }, single, status, order }.
+// kind ∈ doc (localizations, relation targets) comp zone_comp block file media_link rel_link.
+// `link.child` / `link.parent`: the column (or columns, matched together) a child row and its
+// parent row share. `order`: the read's order when the spec has its own (a relation's list).
 fn child_specs(g) {
     let out = [];
+    if g.kind == "rel_link" {
+        // A link row stands for its target entry, read as a document.
+        let x = g.target;
+        out.push(#{ name: g.name, table: x.table, kind: "doc", tree: x.tree, sub: x.sub, link: x.link,
+                    single: true });
+        return out;
+    }
     if g.kind == "block" {
         for k in g.on.keys() {
             let s = g.on[k];
@@ -824,11 +881,61 @@ fn child_specs(g) {
             "localizations" => out.push(#{ name: name, table: g.table, kind: "doc", tree: s.populate, sub: s,
                                            link: #{ child: "document_id", parent: "document_id" }, single: false,
                                            localizations: true }),
+            "relation" => out.push(relation_spec(name, s, a)),
             _ => ()
         }
     }
     out
 }
+
+// The read of one populated relation (`a` from relations_with, `s` its populate subtree). The
+// target rows are picked by document, locale (targets with locales) and version (the request's
+// status on draft & publish targets, next_level); a link table is read first, in its order, and
+// each link row then stands for its target (kind rel_link).
+fn relation_spec(name, s, a) {
+    let none = #{ fields: (), where: (), order: (), populate: #{} };
+    switch a.via {
+        "column" => #{ name: name, table: a.target, kind: "doc", tree: s.populate, sub: s, single: true,
+                       link: link_cols(with_locale(a.target, [["document_id", a.column]])) },
+        "inverse" => #{ name: name, table: a.target, kind: "doc", tree: s.populate, sub: s, single: false,
+                        link: link_cols(with_locale(a.target, [[a.target_column, "document_id"]])),
+                        order: [[a.position_column, "asc"], ["id", "asc"]] },
+        "link" => #{ name: name, table: a.link, kind: "rel_link", tree: #{}, sub: none, single: false,
+                     link: #{ child: a.parent_column, parent: "id" }, order: [["position", "asc"], ["id", "asc"]],
+                     target: #{ table: a.target, tree: s.populate, sub: s,
+                                link: link_cols(with_locale(a.target, [["document_id", a.target_column]])) } },
+        // category.articles: the links of the request's version (a link's is_list_row is its
+        // article row's), in the category's order.
+        "inverse_link" => #{ name: name, table: a.link, kind: "rel_link", tree: #{}, sub: none, single: false,
+                             link: #{ child: [a.target_column, "locale"], parent: ["document_id", "locale"] },
+                             version: true, order: [[a.position_column, "asc"], ["id", "asc"]],
+                             target: #{ table: a.target, tree: s.populate, sub: s,
+                                        link: #{ child: "id", parent: a.link_column } } },
+        _ => throw `populate: unknown relation kind ${a.via}`
+    }
+}
+
+// [[child column, parent column], …] → #{ child, parent }: one column each, or lists.
+fn link_cols(pairs) {
+    if pairs.len() == 1 { return #{ child: pairs[0][0], parent: pairs[0][1] }; }
+    #{ child: pairs.map(|p| p[0]), parent: pairs.map(|p| p[1]) }
+}
+
+// The key a row has on `cols` (one column or a list): text, or () when a part is missing.
+fn link_key(row, cols) {
+    if type_of(cols) != "array" {
+        let v = row[cols];
+        return if v == () { () } else { v.to_string() };
+    }
+    let s = "";
+    for c in cols {
+        let v = row[c];
+        if v == () { return (); }
+        s += v.to_string() + "|";
+    }
+    s
+}
+fn col_list(cols) { if type_of(cols) == "array" { cols } else { [cols] } }
 
 // The reads one request makes for a populate tree, as [[level, table], …]: one per table per
 // level, never per row (scenario read-plan-budget).
@@ -842,8 +949,9 @@ fn read_plan(t, tree) {
         let seen = [];
         for g in groups {
             for s in child_specs(g) {
-                if !seen.contains(s.table) { seen.push(s.table); out.push([level, s.table]); }
-                next.push(#{ table: s.table, kind: s.kind, tree: s.tree, on: s.on, sub: s.sub });
+                let key = if s.order != () && s.sub.order == () { s.table + "|" + json_text(s.order) } else { s.table };
+                if !seen.contains(key) { seen.push(key); out.push([level, s.table]); }
+                next.push(s);
             }
         }
         groups = next;
@@ -868,10 +976,31 @@ fn json_text(v) {
     s.sub_string(5, s.len() - 6)
 }
 
+// Whether a request's reads go to strapi_rows as one `batch` statement: a populate level's reads
+// (conditions in `where` only), when there are several. The root read (locale, status, paging,
+// count) goes alone.
+fn batchable(reads) {
+    if reads.len() < 2 || reads.len() > 50 { return false; }
+    for a in reads {
+        if a.locale != "" || a.status != "" || a.limit != "" || a.count != "" { return false; }
+    }
+    true
+}
+fn batch_args(reads) { #{ batch: json_text(reads.map(|a| #{ type: a.type, "where": a["where"], order: a.order })) } }
+// The one row of a batch read → per read, its records (as one read's, `doc` already parsed).
+fn unbatch(records) {
+    let lists = parse_json(`{"v":${records[0].doc}}`).v;
+    lists.map(|l| {
+        let out = [];
+        for i in 0..l.len() { out.push(#{ pos: i, total: (), doc: l[i] }); }
+        out
+    })
+}
+
 // Rows of one strapi_rows read, in order, parsed.
 fn parse_rows(records) {
     let rows = [];
-    for r in records { rows.push(#{ pos: r.pos, total: r.total, doc: parse_json(r.doc) }); }
+    for r in records { rows.push(#{ pos: r.pos, total: r.total, doc: if type_of(r.doc) == "string" { parse_json(r.doc) } else { r.doc } }); }
     rows.sort(|a, b| a.pos - b.pos);
     rows.map(|r| r.doc)
 }
@@ -941,8 +1070,12 @@ fn resume(run, results) {
         let rows = parse_rows(results[i]);
         for gi in run.pending[i] {
             let g = groups[gi];
-            let ids = g.ids;
-            g.rows = rows.filter(|r| r[g.link.child] != () && r[g.link.child].to_string() in ids);
+            let mine = [];
+            for r in rows {
+                let k = link_key(r, g.link.child);
+                if k != () && k in g.ids { mine.push(r); }
+            }
+            g.rows = mine;
             groups[gi] = g;
         }
     }
@@ -955,16 +1088,27 @@ fn next_level(run) {
     let lv = run.levels.len() - 1;
     let groups = run.levels[lv];
     let next = [];
+    // The version every draft & publish row below the root is read in (a write's answer has no
+    // rel_status: its status).
+    let status = if run.plan.rel_status != () { run.plan.rel_status } else { run.plan.status };
     for gi in 0..groups.len() {
         let g = groups[gi];
         if g.rows.len() == 0 { continue; }
         for s in child_specs(g) {
             let ids = #{};
-            for r in g.rows { let v = r[s.link.parent]; if v != () { ids[v.to_string()] = true; } }
+            let pcols = col_list(s.link.parent);
+            let parts = pcols.map(|c| #{});
+            for r in g.rows {
+                let k = link_key(r, s.link.parent);
+                if k == () { continue; }
+                ids[k] = true;
+                for i in 0..pcols.len() { parts[i][r[pcols[i]].to_string()] = true; }
+            }
             s.parent = gi;
             s.ids = ids;
+            s.parts = parts;
             s.rows = [];
-            s.status = if s.kind == "doc" && content::has_draft_and_publish(s.table) { run.plan.status } else { () };
+            s.status = if s.kind == "doc" && content::has_draft_and_publish(s.table) { status } else { () };
             next.push(s);
         }
     }
@@ -980,20 +1124,24 @@ fn next_level(run) {
     for i in 0..next.len() {
         let s = next[i];
         if s.ids.keys().len() == 0 { continue; }
-        let cond = ["cmp", s.link.child, "in", s.ids.keys()];
-        let parts = [cond];
+        // One `in` per key column (a superset when there are two; resume keeps the exact pairs).
+        let ccols = col_list(s.link.child);
+        let parts = [];
+        for ci in 0..ccols.len() { parts.push(["cmp", ccols[ci], "in", s.parts[ci].keys()]); }
         if s.sub.where != () { parts.push(s.sub.where); }
         if s.status != () { parts.push(["cmp", "published_at", "null", s.status == "draft"]); }
-        let node = if parts.len() == 1 { cond } else { ["and", parts] };
+        if s.version == true { parts.push(["cmp", "is_list_row", "eq", if status == "draft" { "true" } else { "false" }]); }
+        let node = if parts.len() == 1 { parts[0] } else { ["and", parts] };
         let own = s.sub.where != () || s.sub.order != ();
-        let key = if own { s.table + "#" + i } else { s.table };
+        let order = if s.sub.order != () { s.sub.order } else { s.order };
+        let key = if own { s.table + "#" + i } else if s.order != () { s.table + "|" + json_text(s.order) } else { s.table };
         if key in by_table {
             let j = by_table[key];
             reads[j].nodes.push(node);
             pending[j].push(i);
         } else {
             by_table[key] = reads.len();
-            reads.push(#{ table: s.table, nodes: [node], order: s.sub.order });
+            reads.push(#{ table: s.table, nodes: [node], order: order });
             pending.push([i]);
         }
     }
@@ -1042,12 +1190,12 @@ fn blocks_value(text) {
 }
 
 // How a group's rows are shaped, worked out once per group: the columns to send as
-// [column, Strapi name, parse as JSON], the relations to answer empty, the zone uid.
+// [column, Strapi name, parse as JSON], the populated relations' empty values, the zone uid.
 fn shape_plan(g) {
     let t = g.table;
     let fields = if g.sub == () { () } else { g.sub.fields };
     let p = #{ kind: g.kind, fields: fields, cols: [], empty: [], uid: () };
-    if g.kind == "file" || g.kind == "block" || g.kind == "media_link" { return p; }
+    if g.kind == "file" || g.kind == "block" || g.kind == "media_link" || g.kind == "rel_link" { return p; }
     let list = if content::is_type(t) { content::fields(t) } else { content::component_fields(t) };
     for f in list {
         if f.kind == "media" || f.kind == "relation" { continue; }
@@ -1061,7 +1209,7 @@ fn shape_plan(g) {
         if content::is_localized(t) && (fields == () || fields.contains("locale")) { p.cols.push(["locale", "locale", ""]); }
     }
     if g.kind == "zone_comp" { p.uid = component_uid(t); }
-    // Relations answer null / [] until chunk 03 stores them.
+    // A populated relation starts as null / []; its read (when the row has keys) fills it.
     if g.tree != () {
         for name in g.tree.keys() {
             let a = g.tree[name].attr;
@@ -1124,10 +1272,9 @@ fn assemble(run) {
                     let m = #{};
                     let cd = docs[lv + 1][ci];
                     for ri in 0..c.rows.len() {
-                        let key = c.rows[ri][c.link.child];
-                        if key == () { continue; }
-                        let ks = key.to_string();
-                        let item = #{ doc: cd[ri], locale: c.rows[ri].locale };
+                        let ks = link_key(c.rows[ri], c.link.child);
+                        if ks == () { continue; }
+                        let item = #{ doc: cd[ri], locale: c.rows[ri].locale, rank: ri };
                         if ks in m { m[ks].push(item); } else { m[ks] = [item]; }
                     }
                     by.push(#{ spec: c, map: m });
@@ -1135,27 +1282,38 @@ fn assemble(run) {
             }
             let out = [];
             let sp = shape_plan(g);
+            // A link row's target sorted by the populate's own `sort`: its rank in the target read.
+            let ranked = g.kind == "rel_link" && g.target.sub.order != ();
             for row in g.rows {
-                if g.kind == "block" || g.kind == "media_link" {
-                    // A zone item is its component's row; an image of a list is its file.
+                if g.kind == "block" || g.kind == "media_link" || g.kind == "rel_link" {
+                    // A zone item is its component's row; an image of a list is its file; a link
+                    // is its target entry (none when the target isn't read: not published, filtered).
                     let found = ();
                     for b in by {
-                        let hit = b.map[row[b.spec.link.parent].to_string()];
-                        if hit != () && hit.len() > 0 { found = hit[0].doc; }
+                        let pk = link_key(row, b.spec.link.parent);
+                        let hit = if pk == () { () } else { b.map[pk] };
+                        if hit != () && hit.len() > 0 {
+                            found = hit[0].doc;
+                            if ranked && found != () { found.__rank = hit[0].rank; }
+                        }
                     }
                     out.push(found);
                     continue;
                 }
                 let d = shape(sp, row);
                 for b in by {
-                    let pv = row[b.spec.link.parent];
-                    let hit = if pv == () { () } else { b.map[pv.to_string()] };
+                    let pk = link_key(row, b.spec.link.parent);
+                    let hit = if pk == () { () } else { b.map[pk] };
                     let items = [];
                     if hit != () {
                         for h in hit {
                             if b.spec.localizations == true && h.locale == row.locale { continue; }
                             if h.doc != () { items.push(h.doc); }
                         }
+                    }
+                    if b.spec.kind == "rel_link" && b.spec.target.sub.order != () {
+                        items.sort(|x, y| x.__rank - y.__rank);
+                        items = items.map(|x| { x.remove("__rank"); x });
                     }
                     d[b.spec.name] = if b.spec.single { if items.len() > 0 { items[0] } else { () } } else { items };
                 }

@@ -48,7 +48,12 @@ body: |
   let run = strapi::answer_start(t, w.document_id, w.locale, w.status, g.caller);
   while run.out == () {
     let rows = [];
-    for a in run.reads { rows.push(table("strapi_rows", a).list()); }
+    // A populate level's reads go as one statement (strapi::batchable), the root read alone.
+    if strapi::batchable(run.reads) {
+      rows = strapi::unbatch(table("strapi_rows", strapi::batch_args(run.reads)).list());
+    } else {
+      for a in run.reads { rows.push(table("strapi_rows", a).list()); }
+    }
     run = strapi::resume(run, rows);
   }
   log(`updated ${t} ${w.document_id} (${w.locale ?? "no locale"}, ${w.status}) with API token "${g.caller.name}"`);

@@ -180,6 +180,20 @@ def component_links_sql():
             target = next(c for c in cols if c.endswith("_document_id"))
             out.append(f"INSERT INTO {t} (id, {parent}, {target}, position, is_list_row) VALUES "
                        f"({lit(r['id'])}, {lit(r[parent])}, {lit(r[target])}, {lit(r['position'])}, true);")
+    # The links Strapi left out of published copies (targets never published), which contrapi's
+    # publish keeps: a seeded published entry has its draft's links (published_copy_links.json).
+    extra = json.loads((SEED_03 / "published_copy_links.json").read_text())
+    out.append("-- links Strapi left out of published copies (agents/chunks/03-relations/seed/published_copy_links.json)")
+    for t, rows in extra["add"].items():
+        for r in rows:
+            cols = [c for c in r if c != "id"]
+            parent = next(c for c in cols if c.endswith("_id") and not c.endswith("_document_id"))
+            target = next(c for c in cols if c.endswith("_document_id"))
+            out.append(f"INSERT INTO {t} (id, {parent}, {target}, position, is_list_row) VALUES "
+                       f"({lit(r['id'])}, {lit(r[parent])}, {lit(r[target])}, {lit(r['position'])}, true);")
+    for t, rows in extra["position"].items():
+        for r in rows:
+            out.append(f"UPDATE {t} SET position = {lit(r['position'])} WHERE id = {lit(r['id'])};")
     logos = json.loads((SEED_03 / "component_logo.json").read_text())
     out.append("-- navbar and footer logos (chunk 03, agents/chunks/03-relations/seed/component_logo.json)")
     for t in ["navbar", "footer"]:

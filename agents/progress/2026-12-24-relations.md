@@ -12,8 +12,8 @@
 - [x] Publish warning for unpublished related entries
 - [x] Delete cleans relations on both sides
 - [x] History versions hold links; restore skips and counts missing ones
-- [ ] Desktop: relation tabs and the article categories page
-- [ ] Seed: every relation imported
-- [ ] REST API: relations in populate
+- [x] Desktop: relation tabs and the article categories page
+- [x] Seed: every relation imported
+- [x] REST API: relations in populate
 - [ ] Pages that show relations measured
 - [ ] Report to the architect

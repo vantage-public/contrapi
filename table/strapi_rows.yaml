@@ -39,10 +39,6 @@ postgres:
         "section", "social_icon_link", "form_input", "graph_top_item", "ray_items", "product_image",
         "article_category", "social_media_card_logo", "brands_logo", "faq_block_faq", "pricing_plan",
         "related_articles_article", "related_products_product", "testimonials_testimonial"];
-    let t = args.get("type") ?? "";
-    let is_type = types.contains(t);
-    if !is_type && !components.contains(t) { throw `strapi_rows: unknown table ${t}`; }
-
     // A column name from the client's plan: letters, digits and _ only (then quoted anyway).
     fn col(name) {
       let s = name.to_string();
@@ -102,6 +98,21 @@ postgres:
             [sql::ident(child), sql::ident(b), sql::ident(b)[col(n[2])], sql::ident(a)["id"],
              cond(n[3], b, depth + 1, types, components, rt)]);
       }
+      if k == "rel" {
+        // A relation filter (chunk 03): a row of table n[1] whose columns equal this row's, in
+        // pairs n[2] = [[its column, our column], …], and that matches n[3].
+        let other = tbl(n[1], types, components);
+        let b = "r" + depth;
+        let text = "EXISTS (SELECT 1 FROM {} {} WHERE ";
+        let vals = [sql::ident(other), sql::ident(b)];
+        for pr in n[2] {
+          text += "{} = {} AND ";
+          vals.push(sql::ident(b)[col(pr[0])]);
+          vals.push(sql::ident(a)[col(pr[1])]);
+        }
+        vals.push(cond(n[3], b, depth + 1, types, components, rt));
+        return sql::expr(text + "{})", vals);
+      }
       if k != "cmp" { throw `strapi_rows: unknown node ${k}`; }
       let name = col(n[1]);
       let c = sql::ident(a)[name];
@@ -148,24 +159,61 @@ postgres:
       }
     }
 
-    let ts = "'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'";
-    let doc = if is_type {
-      "(to_jsonb(t) || jsonb_build_object("
-        + "'created_at', to_char(t.created_at AT TIME ZONE 'UTC', " + ts + "), "
-        + "'updated_at', to_char(t.updated_at AT TIME ZONE 'UTC', " + ts + "), "
-        + "'published_at', to_char(t.published_at AT TIME ZONE 'UTC', " + ts + ")))::text"
-    } else { "to_jsonb(t)::text" };
-
-    let order = [];
-    let o = args.get("order") ?? "";
-    // parse_json reads only objects, so lists arrive wrapped: {"v": …}.
-    if o != "" { order = parse_json(`{"v":${o}}`).v; }
-    let order_sql = "";
-    for p in order {
-      if order_sql != "" { order_sql += ", "; }
-      order_sql += "t." + col(p[0]) + if p[1] == "desc" { " DESC NULLS LAST" } else { " ASC NULLS FIRST" };
+    // A row of alias t as JSON (content types with Strapi's timestamp text).
+    fn doc_json(is_type) {
+      let ts = "'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'";
+      if is_type {
+        "(to_jsonb(t) || jsonb_build_object("
+          + "'created_at', to_char(t.created_at AT TIME ZONE 'UTC', " + ts + "), "
+          + "'updated_at', to_char(t.updated_at AT TIME ZONE 'UTC', " + ts + "), "
+          + "'published_at', to_char(t.published_at AT TIME ZONE 'UTC', " + ts + ")))"
+      } else { "to_jsonb(t)" }
     }
-    if order_sql == "" { order_sql = "t.id ASC"; }
+    // An order list (JSON text [[column, dir], …]) as SQL over alias t.
+    fn order_of(o) {
+      let order = [];
+      // parse_json reads only objects, so lists arrive wrapped: {"v": …}.
+      if o != "" { order = parse_json(`{"v":${o}}`).v; }
+      let out = "";
+      for p in order {
+        if out != "" { out += ", "; }
+        out += "t." + col(p[0]) + if p[1] == "desc" { " DESC NULLS LAST" } else { " ASC NULLS FIRST" };
+      }
+      if out == "" { "t.id ASC" } else { out }
+    }
+
+    // `batch`: several reads in one statement (chunk 03: a request's populate reads, one level at a
+    // time). JSON [{type, where, order}, …] (no locale, status, limit or count: the level reads
+    // carry their conditions in `where`). One row: `doc` = a JSON array, per read the array of
+    // its rows in its order.
+    let batch = args.get("batch") ?? "";
+    if batch != "" {
+      let items = parse_json(`{"v":${batch}}`).v;
+      if items.len() == 0 || items.len() > 50 { throw "strapi_rows: a batch holds 1 to 50 reads"; }
+      let text = "jsonb_build_array(";
+      let vals = [];
+      for i in 0..items.len() {
+        let it = items[i];
+        let bt = tbl(it.type, types, components);
+        let w = it["where"] ?? "";
+        if i > 0 { text += ", "; }
+        text += "(SELECT coalesce(jsonb_agg(x.d ORDER BY x.p), '[]'::jsonb) FROM (SELECT " + doc_json(types.contains(bt))
+          + " AS d, row_number() over (ORDER BY " + order_of(it.order ?? "") + ") AS p FROM {} t WHERE {}) x)";
+        vals.push(sql::ident(bt));
+        vals.push(if w == "" { sql::expr("TRUE") } else { cond(parse_json(`{"v":${w}}`).v, "t", 0, types, components, types.contains(bt)) });
+      }
+      return sql::select()
+        .expression(sql::expr("'batch'").alias("id"))
+        .expression(sql::expr(text + ")::text", vals).alias("doc"))
+        .expression(sql::expr("NULL::bigint").alias("total"))
+        .expression(sql::expr("1::bigint").alias("pos"));
+    }
+
+    let t = args.get("type") ?? "";
+    let is_type = types.contains(t);
+    if !is_type && !components.contains(t) { throw `strapi_rows: unknown table ${t}`; }
+    let doc = doc_json(is_type) + "::text";
+    let order_sql = order_of(args.get("order") ?? "");
 
     let count = (args.get("count") ?? "") == "1";
     let q = sql::select().from_as(t, "t")

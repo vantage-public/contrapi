@@ -1362,6 +1362,9 @@ INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_doc
 INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_document_id, position, is_list_row) VALUES ('testimonials_testimonial:0000000000000012', 'testimonials_block:0000000000000002', 'kr7r5q2iza2vzlajh2i938j7', 5, true);
 INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_document_id, position, is_list_row) VALUES ('testimonials_testimonial:0000000000000013', 'testimonials_block:0000000000000002', 'tbao7dw1fgbph9imuzmsooeg', 6, true);
 INSERT INTO testimonials_testimonial (id, testimonials_block_id, testimonial_document_id, position, is_list_row) VALUES ('testimonials_testimonial:0000000000000014', 'testimonials_block:0000000000000002', 'un76c4x9venhuczod59sp6sn', 7, true);
+-- links Strapi left out of published copies (agents/chunks/03-relations/seed/published_copy_links.json)
+INSERT INTO related_articles_article (id, related_articles_block_id, article_document_id, position, is_list_row) VALUES ('related_articles_article:0000000000000020', 'related_articles_block:0000000000000011', 'p6khbwj0s2g1y8xgtl8rpsys', 1, true);
+UPDATE related_articles_article SET position = 2 WHERE id = 'related_articles_article:0000000000000019';
 -- navbar and footer logos (chunk 03, agents/chunks/03-relations/seed/component_logo.json)
 UPDATE navbar SET logo_document_id = 'qb5sukjx6sdpaamsqe0p1ptm' WHERE id = 'navbar:0000000000000001';
 UPDATE navbar SET logo_document_id = 'qb5sukjx6sdpaamsqe0p1ptm' WHERE id = 'navbar:0000000000000002';
