@@ -1311,6 +1311,18 @@ UPDATE plan SET product_document_id = 'qa8nr6db29sixxeh0c9vwmyl', product_positi
 UPDATE plan SET product_document_id = 'gqw7wwpeuf4lisyaubf4dtxm', product_position = 2 WHERE id = 14;
 UPDATE plan SET product_document_id = 'gqw7wwpeuf4lisyaubf4dtxm', product_position = 1 WHERE id = 15;
 UPDATE plan SET product_document_id = 'qa8nr6db29sixxeh0c9vwmyl', product_position = 2 WHERE id = 16;
+UPDATE category SET product_document_id = 'ivpx8l7v0rxegp4qs74xatkx', product_position = 2 WHERE id = 1;
+UPDATE category SET product_document_id = 'ivpx8l7v0rxegp4qs74xatkx', product_position = 1 WHERE id = 2;
+UPDATE category SET product_document_id = 'qa8nr6db29sixxeh0c9vwmyl', product_position = 1 WHERE id = 3;
+UPDATE category SET product_document_id = 'okwmgmnt070hwh9t4496sxb5', product_position = 1 WHERE id = 4;
+UPDATE category SET product_document_id = 'okwmgmnt070hwh9t4496sxb5', product_position = 2 WHERE id = 5;
+UPDATE category SET product_document_id = 'hptfn0nu6p5tgrbprrd83x45', product_position = 1 WHERE id = 7;
+UPDATE category SET product_document_id = 'okwmgmnt070hwh9t4496sxb5', product_position = 1 WHERE id = 10;
+UPDATE category SET product_document_id = 'ivpx8l7v0rxegp4qs74xatkx', product_position = 1 WHERE id = 11;
+UPDATE category SET product_document_id = 'okwmgmnt070hwh9t4496sxb5', product_position = 2 WHERE id = 14;
+UPDATE category SET product_document_id = 'hptfn0nu6p5tgrbprrd83x45', product_position = 1 WHERE id = 15;
+UPDATE category SET product_document_id = 'ivpx8l7v0rxegp4qs74xatkx', product_position = 2 WHERE id = 17;
+UPDATE category SET product_document_id = 'qa8nr6db29sixxeh0c9vwmyl', product_position = 1 WHERE id = 18;
 -- translation: one row per seeded non-default locale version (chunk 07)
 INSERT INTO translation (id, type, document_id, locale, source_locale, source_updated_at, source_rows, translated_at, translated_by_id)
 SELECT t.type || ':' || t.document_id || ':' || t.locale, t.type, t.document_id, t.locale, 'en',

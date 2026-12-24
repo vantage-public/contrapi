@@ -277,9 +277,10 @@ lines += media_seed_sql()
 # Chunk 03 (trial, plan -> product only): each plan row's product document and its place in the
 # product's list. is_list_row is computed by Postgres.
 lines.append("-- plan -> product (chunk 03 trial, agents/chunks/03-relations/seed/plan.product.json)")
-for r in json.loads((SEED_03 / "plan.product.json").read_text()):
-    lines.append(f"UPDATE plan SET product_document_id = {lit(r['product_document_id'])}, "
-                 f"product_position = {lit(r['product_position'])} WHERE id = {r['id']};")
+for t in ["plan", "category"]:
+    for r in json.loads((SEED_03 / f"{t}.product.json").read_text()):
+        lines.append(f"UPDATE {t} SET product_document_id = {lit(r['product_document_id'])}, "
+                     f"product_position = {lit(r['product_position'])} WHERE id = {r['id']};")
 # Chunk 07: a translation record for every seeded non-default draft (or only) row, translated
 # from en. Its stamp is the en tree's when the target was edited after it, else the target's own
 # updated_at, so English changes made after the last edit of the translation read outdated

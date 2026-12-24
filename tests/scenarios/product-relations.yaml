@@ -1,0 +1,261 @@
+# Chunk 03: the relations stored on plans and categories, plan.product and category.product, and
+# their other sides, product.plans and product.categories. A plan or category stores its
+# product's document id; the product row a read picks is the source's locale and version (keys
+# document_id, locale, is_list_row). is_list_row is computed by Postgres (tests/schema.sql):
+# published_at IS NULL on draft & publish types, always true on the others (a category reads its
+# product's draft). Spec: agents/chunks/03-relations/notes/storage.md, consistency.md
+#
+# Scenario tests don't compute it: the fixture carries it, and every step that inserts content
+# rows runs the same stand-in for Postgres (`db: *postgres_computes`, below). Remove it when
+# Vantage computes generated columns in scenario tests.
+#
+# Fixtures: locales (en, fr, es), two-articles (only for Ed and Ann), admin-users,
+# editorial-people (their roles), product-relations:
+# - products: Booster en draft 1 / published 2 / fr draft 3 (Ann's); Lander en draft 4 (Ed's);
+# - plans: Starter en draft 1 / published 2 (Booster), Pro en draft 3 (Booster), Ed's;
+#   Solo en 4 / fr 5 (Ann's, no product);
+# - categories: Rockets en 1 / fr 2 (Booster), Tools en 3 / fr 4 (Ann's, no product), Moon en 5
+#   only (Lander).
+fixtures: [locales, two-articles, admin-users, editorial-people, product-relations]
+vars:
+  starter_draft: { record: plan, id: 1 }
+  starter_pub:   { record: plan, id: 2 }
+  solo_en:       { record: plan, id: 4 }
+  tools_en:      { record: category, id: 3 }
+  booster_en_draft_plans: { vista: plan, where: { product_document_id: doc0prodbooster000000000, locale: en, is_list_row: true } }
+
+scenarios:
+  # ---------------------------------------------------------------- plan.product, product.plans
+  plan-product-reads:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: A draft plan reads the product's draft, the published plan its published row, each product version its own plans
+        do: |
+          #{
+            draft_product: table("plan").where("id", 1).ref("product").list()[0].id,
+            pub_product: table("plan").where("id", 2).ref("product").list()[0].id,
+            draft_plans: table("product").where("id", 1).ref("plans").count(),
+            pub_plans: table("product").where("id", 2).ref("plans").count(),
+            fr_plans: table("product").where("id", 3).ref("plans").count()
+          }
+        assert:
+          - result.draft_product == 1
+          - result.pub_product == 2
+          - result.draft_plans == 2
+          - result.pub_plans == 1
+          - result.fr_plans == 0
+
+  plan-product-link:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor links Solo to Booster by setting the plan's product; Booster's draft lists it
+        do: |
+          table("plan").patch(4, #{ product_document_id: "doc0prodbooster000000000" })
+        assert:
+          - solo_en.product_document_id == "doc0prodbooster000000000"
+          # it goes last in Booster's draft list (Starter 1, Pro 2)
+          - solo_en.product_position == 3
+          - booster_en_draft_plans.count() == 3
+          - table("plan").where("id", 4).ref("product").list()[0].id == 1
+        what_if: [plan-product-not-a-product, plan-product-no-locale-version]
+      - step: Clearing it unlinks Solo
+        do: |
+          table("plan").patch(4, #{ product_document_id: () })
+        assert:
+          - booster_en_draft_plans.count() == 2
+          - solo_en.product_position == ()
+
+  plan-product-not-a-product:
+    steps:
+      - step: A plan's document id is refused where a product is expected
+        do: |
+          table("plan").patch(4, #{ product_document_id: "doc0planpro0000000000000" })
+        fails: "The chosen entry isn't a product"
+
+  plan-product-no-locale-version:
+    steps:
+      - step: The French Solo can't take Lander, which has no French version (chosen by hand)
+        do: |
+          table("plan").patch(5, #{ product_document_id: "doc0prodlander0000000000" })
+        fails: "The chosen product has no French (fr) version"
+
+  plan-product-publish:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Starter's draft moves to Lander; the published Starter keeps Booster until it is published
+        do: |
+          table("plan").patch(1, #{ product_document_id: "doc0prodlander0000000000" })
+        assert:
+          - starter_draft.product_document_id == "doc0prodlander0000000000"
+          - starter_pub.product_document_id == "doc0prodbooster000000000"
+      - step: Publishing copies the link to the published Starter
+        do:
+          action: publish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: en }
+        assert:
+          - starter_pub.product_document_id == "doc0prodlander0000000000"
+          # the draft's place is copied as it is
+          - starter_pub.product_position == starter_draft.product_position
+          # Lander has no published row: the published Starter shows no product until it has
+          - table("plan").where("id", 2).ref("product").count() == 0
+      - step: Discarding a later change brings the published link back to the draft
+        do: |
+          table("plan").patch(1, #{ product_document_id: "doc0prodbooster000000000" });
+          actions.discard_draft(#{ type: "plan", document_id: "doc0planstarter000000000", locale: "en" })
+        assert:
+          - starter_draft.product_document_id == "doc0prodlander0000000000"
+
+  plan-product-unpublish:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Unpublishing Starter takes it out of Booster's published plans; the draft keeps its link
+        do:
+          action: unpublish_entries
+          args: { type: plan, document_ids: [doc0planstarter000000000], locale: en }
+        assert:
+          - table("product").where("id", 2).ref("plans").count() == 0
+          - starter_draft.product_document_id == "doc0prodbooster000000000"
+
+  plan-product-first-publish:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Publishing Pro for the first time inserts its published row with the link; Booster's published row lists it
+        do:
+          action: publish_entries
+          args: { type: plan, document_ids: [doc0planpro0000000000000], locale: en }
+        # Stand-in for Postgres, identical on every inserting step of every scenario file:
+        # is_list_row is a computed column there (tests/schema.sql), not in the in-memory copy.
+        db: &postgres_computes |
+          let key = |t, dp| |row, id| { if row != () && row.is_list_row != (!dp || row.published_at == ()) { set(t, id, #{ is_list_row: !dp || row.published_at == () }); } };
+          for t in ["article", "global", "page", "plan", "product", "redirection", "testimonial"] { db.ensures(t, key.call(t, true)); }
+          for t in ["blog_page", "category", "faq", "logo", "product_page"] { db.ensures(t, key.call(t, false)); }
+        assert:
+          - table("plan").where("document_id", "doc0planpro0000000000000").where("published_at", "is_not", null()).first().product_document_id == "doc0prodbooster000000000"
+          - table("product").where("id", 2).ref("plans").count() == 2
+
+  plan-product-duplicate:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Duplicating Pro keeps its product; Booster's draft lists the copy
+        do:
+          action: clone_entry
+          args: { type: plan, document_id: doc0planpro0000000000000, locale: en }
+        db: *postgres_computes
+        assert:
+          - table("plan").get(result.id).product_document_id == "doc0prodbooster000000000"
+          - table("plan").get(result.id).product_position == 3
+          - booster_en_draft_plans.count() == 3
+
+  plan-product-translate:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Pro's French version, filled in from English, names Booster and reads its French draft
+        do:
+          action: create_translation
+          args: { type: plan, document_id: doc0planpro0000000000000, locale: fr, from_locale: en }
+        db: *postgres_computes
+        assert:
+          - result.dropped_links == 0
+          - table("plan").get(result.id).product_document_id == "doc0prodbooster000000000"
+          - table("plan").where("id", result.id).ref("product").list()[0].id == 3
+        what_if: [plan-product-translate-drops]
+
+  plan-product-translate-drops:
+    steps:
+      - step: Filled in from English, Pro's French version leaves out Lander (no French version) and counts it
+        do: |
+          table("plan").patch(3, #{ product_document_id: "doc0prodlander0000000000" });
+          actions.create_translation(#{ type: "plan", document_id: "doc0planpro0000000000000", locale: "fr", from_locale: "en" })
+        db: *postgres_computes
+        assert:
+          - result.dropped_links == 1
+          - table("plan").get(result.id).product_document_id == ()
+          - table("plan").get(3).product_document_id == "doc0prodlander0000000000"
+
+  plan-product-fill-existing-drops:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The French Solo filled in from English leaves out Lander and counts it
+        do: |
+          table("plan").patch(4, #{ product_document_id: "doc0prodlander0000000000" });
+          actions.save_filled_translation(#{ type: "plan", document_id: "doc0plansolo000000000000", locale: "fr", from_locale: "en" })
+        assert:
+          - result.dropped_links == 1
+          - table("plan").get(5).product_document_id == ()
+
+  # ---------------------------------------------------------------- category.product, product.categories
+  category-product-reads:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: A category reads its product's draft in its locale; both product versions list the same categories
+        do: |
+          #{
+            en: table("category").where("id", 1).ref("product").list()[0].id,
+            fr: table("category").where("id", 2).ref("product").list()[0].id,
+            draft_cats: table("product").where("id", 1).ref("categories").count(),
+            pub_cats: table("product").where("id", 2).ref("categories").count(),
+            fr_cats: table("product").where("id", 3).ref("categories").count()
+          }
+        assert:
+          - result.en == 1
+          - result.fr == 3
+          - result.draft_cats == 1
+          - result.pub_cats == 1
+          - result.fr_cats == 1
+
+  category-product-link:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: The editor gives Tools the product Booster; both Booster versions list it
+        do: |
+          table("category").patch(3, #{ product_document_id: "doc0prodbooster000000000" })
+        assert:
+          - tools_en.product_document_id == "doc0prodbooster000000000"
+          - table("product").where("id", 1).ref("categories").count() == 2
+          - table("product").where("id", 2).ref("categories").count() == 2
+          # relations are per locale: the French Tools keeps no product
+          - table("category").get(4).product_document_id == ()
+        what_if: [category-product-no-locale-version]
+
+  category-product-no-locale-version:
+    steps:
+      - step: The French Tools can't take Lander, which has no French version
+        do: |
+          table("category").patch(4, #{ product_document_id: "doc0prodlander0000000000" })
+        fails: "The chosen product has no French (fr) version"
+
+  category-product-translate-drops:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Moon's French version, filled in from English, leaves out Lander and counts it
+        do:
+          action: create_translation
+          args: { type: category, document_id: doc0catmoon0000000000000, locale: fr, from_locale: en }
+        db: *postgres_computes
+        assert:
+          - result.dropped_links == 1
+          - table("category").get(result.id).product_document_id == ()
+
+  category-product-duplicate:
+    session: { app: admin, user_id: usr_editor0001, user_name: Ed Editor, roles: [editor], locales: [] }
+    clock: 2026-02-01T10:00:00Z
+    steps:
+      - step: Duplicating Rockets keeps its product; Booster lists the copy too
+        do:
+          action: clone_entry
+          args: { type: category, document_id: doc0catrockets0000000000, locale: en }
+        db: *postgres_computes
+        assert:
+          - table("category").get(result.id).product_document_id == "doc0prodbooster000000000"
+          - table("product").where("id", 1).ref("categories").count() == 2

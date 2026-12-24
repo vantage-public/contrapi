@@ -20,8 +20,24 @@ columns:
     type: string
     label: Available in
     expr: 'table.ref("translations").order_by("locale").join_concat("locale", ",")'
-  # The row a list shows: the draft row on draft & publish types, every row otherwise.
-  is_list_row: { type: bool, label: List row, expr: 'sql::expr("1 = 1")' }
+  # The row a list shows: every row of a type without draft & publish. Chunk 03: a constant
+  # column Postgres computes (GENERATED ALWAYS AS (true) STORED, tests/schema.sql), the version
+  # key of its relations: a category reads its product's draft. Nothing writes it.
+  is_list_row: { type: bool, label: List row, flags: [calculated] }
+  # Chunk 03: the product (document id) this category belongs to, read in the category's locale;
+  # the version is the product's draft (is_list_row is always true here).
+  # Spec: agents/chunks/03-relations/notes/storage.md
+  product_document_id:
+    type: string
+    label: Product
+    references:
+      table: product
+      kind: has_one
+      name: product
+      keys: { document_id: product_document_id, locale: locale, is_list_row: is_list_row }
+  product.name: { type: string, label: Product name }
+  # Its place in the product's list of categories (not a field: reordering isn't a change).
+  product_position: { type: int, label: Order in product }
   # Strapi-style search: one `like` over every text column and the document id.
   search_text:
     type: string
@@ -62,12 +78,19 @@ references:
 # in lib/content.rhai (agents/chunks/02-edit-view/notes/save-and-create.md, validation.md).
 # Chunk 12: the review columns read entry_review_state.
 postgres:
-  listen: [category, entry_review, review_stage, review_workflow_type]
+  listen: [category, entry_review, review_stage, review_workflow_type, product]
 hook:
   normalise: |
     import "content" as content;
     content::normalise("category", record, stored, op, session, now())
+  # Chunk 03: a category linked to a product without a place goes last in its list.
+  before_insert: |
+    import "content" as content;
+    content::product_position(#{ category: table("category") }, "category", record, record)
+  before_patch: |
+    import "content" as content;
+    content::product_position(#{ category: table("category") }, "category", patch, stored)
   validate: |
     import "content" as content;
-    let refusal = content::validate("category", #{ category: table("category"), locale: table("locale") }, record, stored, op, session);
+    let refusal = content::validate("category", #{ category: table("category"), locale: table("locale"), product: table("product") }, record, stored, op, session);
     if refusal != () { throw refusal; }

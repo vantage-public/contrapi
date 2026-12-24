@@ -136,6 +136,13 @@ hook:
   normalise: |
     import "content" as content;
     content::normalise("plan", record, stored, op, session, now())
+  # Chunk 03: a plan linked to a product without a place goes last in its list.
+  before_insert: |
+    import "content" as content;
+    content::product_position(#{ plan: table("plan") }, "plan", record, record)
+  before_patch: |
+    import "content" as content;
+    content::product_position(#{ plan: table("plan") }, "plan", patch, stored)
   validate: |
     import "content" as content;
     let refusal = content::validate("plan", #{ plan: table("plan"), locale: table("locale"), product: table("product") }, record, stored, op, session);

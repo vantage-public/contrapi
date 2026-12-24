@@ -390,6 +390,7 @@ fn fields(t) {
         list.push(field("sub_heading", "string", "Sub heading"));
     } else if t == "category" {
         list.push(field("name", "string", "Name"));
+        list.push(relation_field("product_document_id", "Product", "product"));
     } else if t == "faq" {
         list.push(field("question", "string", "Question"));
         list.push(field("answer", "text", "Answer"));
@@ -829,6 +830,50 @@ fn relation_problem(h, list, record, stored) {
     ()
 }
 
+// Chunk 03: the columns that hold a row's place in the list on the other side of its to-one
+// relations (plan and category in their product's list). Not fields: reordering a product's
+// plans isn't a change of the plans. Publish and discard copy them with the fields.
+fn position_columns(t) {
+    if t == "plan" || t == "category" { ["product_position"] } else { [] }
+}
+
+// Chunk 03, `before_insert` / `before_patch` of plan and category: `changes` is the inserted
+// record or the patch, `row` the whole row it lands on (the record, or the stored row). No
+// product, no place; a product set without a place of its own goes last in that product's list
+// (same locale, same version). A write that names the place keeps it (publish, discard, the
+// web's reorder). `h` holds the type's table under its key.
+fn product_position(h, t, changes, row) {
+    if !("product_document_id" in changes) { return changes; }
+    if changes.product_document_id == () { changes.product_position = (); return changes; }
+    if "product_position" in changes && changes.product_position != () { return changes; }
+    let q = h[t].where("product_document_id", changes.product_document_id);
+    if row.locale != () { q = q.where("locale", row.locale); }
+    if has_draft_and_publish(t) {
+        q = if row.published_at == () { q.where("published_at", "is", null()) } else { q.where("published_at", "is_not", null()) };
+    }
+    let last = 0;
+    for r in q.list() { if r.product_position != () && r.product_position > last { last = r.product_position; } }
+    changes.product_position = last + 1;
+    changes
+}
+
+// Chunk 03, fill in from another locale: the to-one relation fields of `rec` that still hold the
+// source's value but whose target has no row in `locale`. The caller empties them and reports how
+// many were left out (Strapi drops them too). A value that differs from the source's was chosen
+// by hand and is left for relation_problem to refuse. Spec: consistency.md ("Translations").
+fn missing_relation_fields(h, t, rec, source, locale) {
+    let out = [];
+    for f in fields(t) {
+        if f.kind != "relation" || !(f.target in h) { continue; }
+        let v = rec[f.name];
+        if v == () || v != source[f.name] { continue; }
+        let rows = h[f.target].where("document_id", v.to_string());
+        if is_localized(f.target) { rows = rows.where("locale", locale); }
+        if rows.count() == 0 { out.push(f.name); }
+    }
+    out
+}
+
 fn type_article(t) {
     let n = type_name(t).to_lower();
     if ["a", "e", "i", "o", "u"].contains(n.sub_string(0, 1)) { "an " + n } else { "a " + n }
@@ -1007,6 +1052,7 @@ fn delete_rows(h, t, doomed, now, days) {
 fn restore_draft(h, t, draft, published, user_id) {
     let rec = #{};
     for f in fields(t) { rec[f.name] = published[f.name]; }
+    for c in position_columns(t) { rec[c] = published[c]; }
     rec.updated_at = published.updated_at;
     if user_id != () { rec.updated_by_id = user_id; }
     h[t].patch(draft.id, rec);
@@ -1027,6 +1073,7 @@ fn restore_draft(h, t, draft, published, user_id) {
 fn publish_draft(h, t, draft, user_id, history) {
     let rec = #{};
     for f in fields(t) { rec[f.name] = draft[f.name]; }
+    for c in position_columns(t) { rec[c] = draft[c]; }
     rec.updated_at = draft.updated_at;
     rec.published_at = history.now;
     rec.publishing = true;
@@ -1690,6 +1737,8 @@ fn translation_items(h, t, row) { translation_walk(h, t, row).items }
 fn translation_walk(h, t, row) {
     let out = [];
     for f in fields(t) {
+        // Chunk 03: a relation isn't text to translate (consistency.md, "Translations").
+        if f.kind == "relation" { continue; }
         out.push(#{ path: f.name, label: f.label, kind: f.kind, values: f.values, table: t,
                     id: as_parent_id(t, row.id), field: f.name, value: row[f.name] });
     }
@@ -1723,6 +1772,7 @@ fn tree_items(h, kind, id, row, path, label) {
             }
             let own = [];
             for f in component_fields(cp.table) {
+                if f.kind == "relation" { continue; }  // chunk 03: nothing to translate
                 own.push(#{ path: p + "." + f.name, label: l + " › " + f.label, kind: f.kind, values: f.values,
                             table: cp.table, id: r.id, field: f.name, value: r[f.name] });
             }

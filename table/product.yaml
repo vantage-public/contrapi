@@ -55,6 +55,7 @@ columns:
   is_list_row: { type: bool, label: List row, flags: [calculated] }
   # Chunk 03 trial: how many plans name this product, in its locale and version.
   plans_count: { type: int, label: Plans, rollup: { relation: plans, op: count } }
+  categories_count: { type: int, label: Categories, rollup: { relation: categories, op: count } }
   # Strapi-style search: one `like` over every text column and the document id.
   search_text:
     type: string
@@ -103,6 +104,9 @@ references:
   # draft plans, the published row published plans). Read-only from here: a plan is linked by
   # setting its product_document_id. Spec: agents/chunks/03-relations/notes/generated-key-trial.md
   plans: { table: plan, kind: has_many, keys: { product_document_id: document_id, locale: locale, is_list_row: is_list_row } }
+  # The categories that name this product, in its locale. No version key: a category has one
+  # row, so both product versions list the same categories (Strapi links both).
+  categories: { table: category, kind: has_many, keys: { product_document_id: document_id, locale: locale } }
 # Only publish_entries opens the published version: it sets `publishing` first and clears it
 # last inside one transaction. Any other write that changes the flag is refused; the desktop's
 # full access skips this rule (06 Q4). Spec: agents/chunks/06-draft-publish/notes/publish.md
@@ -124,7 +128,7 @@ invariants:
       - { type: action, name: strapi_update }
 # The status reads the tree tables: their changes re-read open lists and records (status.md).
 postgres:
-  listen: [product, perk, product_image, block, related_products_block, cta_block, button, entry_review, review_stage, review_workflow_type, plan]
+  listen: [product, perk, product_image, block, related_products_block, cta_block, button, entry_review, review_stage, review_workflow_type, plan, category]
 # Every writer (web saves, actions, the desktop, scripts): ids, stamps and the field rules,
 # in lib/content.rhai (agents/chunks/02-edit-view/notes/save-and-create.md, validation.md).
 hook:

@@ -25,7 +25,7 @@ release, no merge. Stops after plan -> product, before the other relations.
   (writable), `product.name`, `is_list_row`; products gain `plans_count`, `is_list_row`.
   `web/admin/src/vantage.gen.ts` regenerated: `Plans.product` (LazyReference), `Products.plans`
   (LazyCollection).
-- `tests/scenarios/plan-product.yaml` + `tests/fixtures/plan-product.json`.
+- `tests/scenarios/product-relations.yaml` + `tests/fixtures/product-relations.json`.
 
 Not built (out of the trial): the web relation field (the edit form keeps its "Product"
 placeholder), `product_position` defaults (last in the list), clean-up when a product is

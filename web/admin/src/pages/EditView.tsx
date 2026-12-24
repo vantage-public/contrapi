@@ -139,6 +139,15 @@ function Missing({ t, locale }: { t: ContentType; locale: string }) {
 }
 
 /**
+ * Chunk 03: the tail of a fill's toast when related entries were left out because they have no
+ * version in the new locale ("; 2 related entries have no French (fr) version and were left out").
+ */
+function droppedText(n: number | undefined, localeName: string): string {
+  if (!n) return "";
+  return `; ${n} related ${n === 1 ? "entry has" : "entries have"} no ${localeName} version and ${n === 1 ? "was" : "were"} left out`;
+}
+
+/**
  * Why this person's form is read-only (chunk 09): plain words from their roles, the same
  * reasons the server gives. Spec: notes/hiding-actions-and-403.md ("Edit").
  */
@@ -325,8 +334,8 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
       draft.revert();
       setFill(null);
       setErrors({});
-      const r = o.value as { source_changed: boolean };
-      showToast(r.source_changed ? `${name(f.from)} changed after you filled in; the latest version was copied` : "Saved document");
+      const r = o.value as { source_changed: boolean; dropped_links?: number };
+      showToast((r.source_changed ? `${name(f.from)} changed after you filled in; the latest version was copied` : "Saved document") + droppedText(r.dropped_links, name(locale)));
       return true;
     } finally {
       saving.current = false;
@@ -982,7 +991,7 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
       showToast(Object.keys(fe).length ? VALIDATION_TOAST : refusalText(outcome.error.message), "error");
       return;
     }
-    const r = outcome.value as { document_id?: string; id: number; source_changed?: boolean };
+    const r = outcome.value as { document_id?: string; id: number; source_changed?: boolean; dropped_links?: number };
     const comps = !fill && draft.isDirty ? await draft.save(String(r.id), apiWriter(db)) : null;
     // Chunk 13: the create action recorded the first version of the row alone; components saved
     // after it are recorded now (the same person within 10 s: merged into that first version).
@@ -992,7 +1001,8 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
     done.current = true;
     allowNext();
     if (comps && !comps.ok) showToast(`Created document; a component wasn't saved: ${componentToast(comps)}`, "error");
-    else if (fill && r.source_changed) showToast(`Created document; ${name(fill.from)} changed after you filled in, so the latest version was copied`);
+    else if (fill && r.source_changed) showToast(`Created document; ${name(fill.from)} changed after you filled in, so the latest version was copied${droppedText(r.dropped_links, name(locale))}`);
+    else if (fill && r.dropped_links) showToast(`Created document${droppedText(r.dropped_links, name(locale))}`);
     else showToast("Created document");
     // A single type's screen, and a new locale version, turn into the edit form by themselves
     // once the row arrives.

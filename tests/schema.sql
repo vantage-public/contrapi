@@ -1605,3 +1605,23 @@ CREATE UNIQUE INDEX IF NOT EXISTS product_doc_locale_version ON product (documen
 ALTER TABLE plan ADD COLUMN IF NOT EXISTS product_document_id text,
                  ADD COLUMN IF NOT EXISTS product_position integer;
 CREATE INDEX IF NOT EXISTS plan_product ON plan (product_document_id, locale, is_list_row, product_position);
+-- Types without draft & publish have one row per document and locale: their key is always true
+-- (a constant computed column), so a category reads its product's draft, as Strapi does.
+ALTER TABLE category ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (true) STORED;
+-- The same key on every other content table, so every relation joins the same way.
+ALTER TABLE article ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (published_at IS NULL) STORED;
+ALTER TABLE global ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (published_at IS NULL) STORED;
+ALTER TABLE page ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (published_at IS NULL) STORED;
+ALTER TABLE redirection ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (published_at IS NULL) STORED;
+ALTER TABLE testimonial ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (published_at IS NULL) STORED;
+ALTER TABLE blog_page ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (true) STORED;
+ALTER TABLE faq ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (true) STORED;
+ALTER TABLE logo ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (true) STORED;
+ALTER TABLE product_page ADD COLUMN IF NOT EXISTS is_list_row boolean GENERATED ALWAYS AS (true) STORED;
+-- One target row per key set, for the dotted columns over each target type's relations.
+CREATE UNIQUE INDEX IF NOT EXISTS article_doc_locale_version ON article (document_id, locale, is_list_row);
+CREATE UNIQUE INDEX IF NOT EXISTS plan_doc_locale_version ON plan (document_id, locale, is_list_row);
+CREATE UNIQUE INDEX IF NOT EXISTS testimonial_doc_locale_version ON testimonial (document_id, locale, is_list_row);
+ALTER TABLE category ADD COLUMN IF NOT EXISTS product_document_id text,
+                     ADD COLUMN IF NOT EXISTS product_position integer;
+CREATE INDEX IF NOT EXISTS category_product ON category (product_document_id, locale, product_position);
