@@ -4,8 +4,8 @@
 - [x] storage.md describes the computed and copied keys
 - [x] plan -> product: fill-in drops and counts missing links
 - [x] category -> product and product -> categories
-- [ ] Web relation field: to-one picker with search (plan.product, category.product)
-- [ ] Web relation field: to-many lists with order (product.plans, product.categories)
+- [x] Web relation field: to-one picker with search (plan.product, category.product)
+- [x] Web relation field: to-many lists with order (product.plans, product.categories)
 - [ ] article <-> category through the link table, both lists ordered
 - [ ] Links inside components and blocks (7 link components)
 - [ ] Related entries: status badges, open in a dialog, relation columns in lists

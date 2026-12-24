@@ -1404,12 +1404,61 @@ fn child_places_of(k, row) {
 // The places a row fills (exactly one when it is valid).
 fn set_places(k, record) { places(k).filter(|p| record[p.column] != ()) }
 
+// The API entity a content type is served as (api/admin.yaml).
+fn type_entity(t) {
+    let m = #{ article: "articles", blog_page: "blog_page", category: "categories", faq: "faqs",
+               global: "global", logo: "logos", page: "pages", plan: "plans",
+               product_page: "product_page", product: "products", redirection: "redirections",
+               testimonial: "testimonials" };
+    m[t]
+}
+
+// Chunk 03: a relation field as the web form gets it (relation-field.md, "What describe_fields
+// sends"). `name` is the layout cell's name (`product`); `column` is what a write of the entry
+// sets for a to-one (`product_document_id`); an inverse field writes `target_column` and
+// `position_column` on the other entries' rows (`entity`), never on this entry.
+fn relation_rule(name, label, t, target, column, to_many, inverse, position_column) {
+    let r = field(name, "relation", label);
+    r.max_length = ();
+    r.target = target;
+    r.target_entity = type_entity(target);
+    r.target_title = title_field(target);
+    r.target_dp = has_draft_and_publish(target);
+    r.to_many = to_many;
+    r.single = !to_many;
+    r.inverse = inverse;
+    r.entity = if inverse { type_entity(target) } else { type_entity(t) };
+    r.column = if inverse { () } else { column };
+    r.target_column = column;
+    r.position_column = position_column;
+    r
+}
+
+// The fields of `list` with each to-one relation renamed after its layout cell (the column less
+// `_document_id`), then the inverse relations of `t` (a product's plans and categories). Only the
+// form sees these; `fields(t)` stays as the hooks and actions copy it.
+fn form_relations(t, list) {
+    let out = [];
+    for f in list {
+        if f.kind != "relation" { out.push(f); continue; }
+        let name = if f.name.ends_with("_document_id") { f.name.sub_string(0, f.name.len() - 12) } else { f.name };
+        let r = relation_rule(name, f.label, t, f.target, f.name, false, false, ());
+        r.required = f.required;
+        out.push(r);
+    }
+    if t == "product" {
+        out.push(relation_rule("plans", "Plans", t, "plan", "product_document_id", true, true, "product_position"));
+        out.push(relation_rule("categories", "Categories", t, "category", "product_document_id", true, true, "product_position"));
+    }
+    out
+}
+
 // The editable fields a form shows: the scalar fields, then one entry per component field
 // (for describe_fields; `fields(t)` itself stays the scalar fields the hooks and actions copy).
 // Chunk 05: a zone gives one field of kind `dynamic_zone` with its allowed components; a block
 // component whose layout starts with its nested components (children_first) lists them first.
 fn form_fields(t) {
-    let list = if is_component(t) { component_fields(t) } else { fields(t) };
+    let list = if is_component(t) { component_fields(t) } else { form_relations(t, fields(t)) };
     let nested = [];
     for p in child_places(t) {
         if p.table == "block" {

@@ -176,9 +176,10 @@ const headerOf = (draft: ComponentDraft, rule: ComponentRule, key: string) => {
 /**
  * Reordering a list: pointer drag (the handle starts it, a row takes the drop) and the keyboard
  * on the handle (Space or Enter grabs and drops, arrows move, Escape cancels), announced to
- * screen readers. Shared by repeatable components and dynamic zones.
+ * screen readers. Shared by repeatable components, dynamic zones and relation lists (chunk 03,
+ * which hand in their own `move`).
  */
-export function useReorder(draft: ComponentDraft, lk: string, keys: string[], name: (key: string) => string,
+export function useReorder(draft: Pick<ComponentDraft, "move">, lk: string, keys: string[], name: (key: string) => string,
   readOnly: boolean, onGrab: () => void) {
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);

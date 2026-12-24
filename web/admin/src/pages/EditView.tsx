@@ -18,7 +18,7 @@ import { LocalePicker, StatusBadge, Tip } from "../components/ui";
 import { LocaleSwitcher } from "../components/LocaleSwitcher";
 import { FillButton, FillDialog, PendingCopy, type PendingFill } from "../components/FillFromLocale";
 import { BulkLocaleDialog } from "../components/BulkLocale";
-import { FieldFor, FormGrid, VALIDATION_TOAST, fieldErrorsOf, refusalText } from "../components/edit/form";
+import { FieldFor, FormGrid, VALIDATION_TOAST, refusalText } from "../components/edit/form";
 import { cachedRules, loadRules, useEditShortcuts, useFieldRules, useUnsavedGuard } from "../components/edit/hooks";
 import { ComponentDraft, ROOT, isComponentRule, isZoneRule, type RowModel, type Writer } from "../components/edit/componentDraft";
 import { ComponentArea, ComponentsProvider, useDraftVersion } from "../components/edit/components";
@@ -31,6 +31,10 @@ import {
 import { DiscardDialog, EditTabs, UnpublishDialog } from "../components/edit/publish";
 import type { FieldRule } from "../components/edit/fields";
 import { ReviewPanel, useReviewFilterInfo, useReviewOptions, useReviewTypes, useStages } from "../review";
+import { RelationField, useRelations } from "../components/edit/relations/RelationField";
+import {
+  RelationDraft, entryErrors, isInverseListRule, isRelationRule, isToOneRule, toOneColumns, type RelationRule,
+} from "../components/edit/relations/relationDraft";
 import { historyPath, recordVersion } from "../history";
 
 /*
@@ -58,6 +62,20 @@ function apiWriter(db: ReturnType<typeof useDb>): Writer {
     },
     rules: (table) => loadRules(db, table),
   };
+}
+
+/**
+ * Chunk 03: the inverse relation lists of the entry (product.plans, product.categories), saved
+ * after the entry and its components: each write is judged on the entry it changes. True when
+ * all of them were written; a refusal stays staged with its message under the field.
+ */
+async function saveRelations(relations: RelationDraft, rules: FieldRule[] | null, documentId: string, w: Writer) {
+  let message: string | null = null;
+  for (const r of (rules ?? []).filter(isInverseListRule)) {
+    const out = await relations.save(r.name, r, documentId, w);
+    if (!out.ok) message ??= out.message;
+  }
+  return message;
 }
 
 /** The toast for a save whose component writes were partly refused. */
@@ -178,8 +196,12 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const servo = useServo(model as any) as any;
   const { rules, error: rulesError } = useFieldRules(t.key);
-  const names = editableNames(t);
+  // The entry's own columns the form writes: its fields, and its to-one relations' columns.
+  const names = [...editableNames(t), ...toOneColumns(rules)];
   const documentId = String(model.document_id ?? "");
+  // Chunk 03: the staged changes of the relations stored on other entries (product.plans).
+  const relations = useMemo(() => new RelationDraft(), []);
+  useRelations(relations);
   // The component rows' form state (chunk 04): edited beside the entry's draft, saved after it.
   const draft = useMemo(() => new ComponentDraft(cachedRules), []);
   useDraftVersion(draft);
@@ -228,7 +250,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
   const val = (n: string) => (deleted ? frozen.current[n] : servo[n]);
   const row = (n: string) => (deleted ? frozen.current[n] : model[n]);
 
-  const dirty = (Boolean(servo.$isDirty) || draft.isDirty || fill !== null) && !deleted;
+  const dirty = (Boolean(servo.$isDirty) || draft.isDirty || relations.isDirty || fill !== null) && !deleted;
   const { blocker, allowNext } = useUnsavedGuard(dirty);
   const who = String(model["updated_by.name"] ?? "") || "Someone";
 
@@ -264,7 +286,8 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
     if (fill && !deleted && !saving.current) return saveFilled(fill);
     const entryDirty = Boolean(servo.$isDirty);
     const compDirty = draft.isDirty;
-    if (deleted || saving.current || (!entryDirty && !compDirty)) return !deleted && !saving.current;
+    const relDirty = relations.isDirty;
+    if (deleted || saving.current || (!entryDirty && !compDirty && !relDirty)) return !deleted && !saving.current;
     if (compDirty && draft.check(t.draftAndPublish) > 0) { showToast(VALIDATION_TOAST, "error"); return false; }
     saving.current = true;
     setBusy(true);
@@ -272,7 +295,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
       if (entryDirty) {
         const res = await servo.$flash();
         if (!res.ok) {
-          const fe = fieldErrorsOf(res.error, rules);
+          const fe = entryErrors(res.error, rules);
           setErrors(fe);
           showToast(Object.keys(fe).length ? VALIDATION_TOAST : refusalText(res.error.message), "error");
           return false;
@@ -283,6 +306,10 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
       if (compDirty) {
         const out = await draft.save(String(model.id), apiWriter(db));
         if (!out.ok) { showToast(componentToast(out), "error"); return false; }
+      }
+      if (relDirty) {
+        const refused = await saveRelations(relations, rules, documentId, apiWriter(db));
+        if (refused !== null) { showToast(refusalText(refused), "error"); return false; }
       }
       showToast("Saved document");
       // Chunk 13: a history version of what was saved, without waiting (best effort).
@@ -324,7 +351,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
         type: t.key, document_id: documentId, locale, from_locale: f.from, filled_at: f.filledAt, values,
       }).done;
       if (!o.ok) {
-        const fe = fieldErrorsOf(o.error, rules);
+        const fe = entryErrors(o.error, rules);
         setErrors(fe);
         showToast(Object.keys(fe).length ? VALIDATION_TOAST : refusalText(o.error.message), "error");
         return false;
@@ -403,7 +430,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
       const o = await db.run.publish_entries.start({ type: t.key, document_ids: [documentId], ...localeArg }).done;
       if (!o.ok) {
         // A field's refusal goes under the field; a component's under its component field.
-        const fe = fieldErrorsOf(o.error, rules);
+        const fe = entryErrors(o.error, rules);
         setErrors(fe);
         const inComponents = Object.keys(fe).length === 0 && draft.check(false) > 0;
         showToast(Object.keys(fe).length || inComponents ? VALIDATION_TOAST : refusalText(o.error.message), "error");
@@ -419,7 +446,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
   async function unpublish(replaceDraft: boolean) {
     setDialogPending(true);
     setDialogError(null);
-    if (replaceDraft) { servo.$revert(); draft.revert(); }
+    if (replaceDraft) { servo.$revert(); draft.revert(); relations.revert(); }
     const o = await db.run.unpublish_entries.start({ type: t.key, document_ids: [documentId], ...localeArg, ...(replaceDraft ? { replace_draft: true } : {}) }).done;
     setDialogPending(false);
     if (!o.ok) {
@@ -437,6 +464,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
     setDialogError(null);
     servo.$revert();
     draft.revert();
+    relations.revert();
     const o = await db.run.discard_draft.start({ type: t.key, document_id: documentId, ...localeArg }).done;
     setDialogPending(false);
     if (!o.ok) { setDialogError(refusalText(o.error.message)); return; }
@@ -450,6 +478,12 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
   const set = (name: string, v: unknown) => {
     servo[name] = v;
     if (errors[name]) setErrors((e) => { const { [name]: _, ...rest } = e; return rest; });
+  };
+
+  // A to-one relation writes its column; its refusal shows under the field (its name).
+  const setRelation = (rule: RelationRule, column: string, v: string | null) => {
+    servo[column] = v;
+    if (errors[rule.name]) setErrors((e) => { const { [rule.name]: _, ...rest } = e; return rest; });
   };
 
   const title = t.kind === "single" ? t.displayName : String(val(t.titleColumn) ?? "") || "Untitled";
@@ -474,6 +508,20 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
     if (isComponentRule(rule)) return <ComponentArea rule={rule} parentKey={ROOT} parentId={String(model.id)} />;
     if (isMediaListRule(rule)) return <MediaListArea rule={rule} parentKey={ROOT} parentId={String(model.id)} />;
     if (isZoneRule(rule)) return <DynamicZoneField rule={rule} parentKey={ROOT} parentId={String(model.id)} />;
+    if (isRelationRule(rule)) {
+      const column = isToOneRule(rule) ? rule.column : null;
+      return (
+        <RelationField
+          rule={rule}
+          entry={{ locale: t.localized ? locale : null, model: deleted ? null : model }}
+          relations={relations}
+          readOnly={deleted || !canEdit}
+          value={column ? val(column) : undefined}
+          onChange={column ? (v) => setRelation(rule, column, v) : undefined}
+          error={errors[rule.name]}
+        />
+      );
+    }
     const theirs = theirFields.includes(rule.name) && clashes.includes(rule.name);
     const renamedTo = nav?.renamed?.[rule.name];
     const notice = (
@@ -666,6 +714,7 @@ const ExistingEditor = observer(({ t, model, deleted, locale, versions }: {
         onConfirm={() => {
           servo.$revert();
           draft.revert();
+          relations.revert();
           setFill(null);
           if (blocker.state === "blocked") blocker.proceed();
           const go = confirmLeave;
@@ -814,9 +863,18 @@ const PublishedVersion = observer(({ t, documentId, locale, rules }: {
   const pub = items[0];
   const draft = useMemo(() => new ComponentDraft(cachedRules), []);
   useDraftVersion(draft);
+  const relations = useMemo(() => new RelationDraft(), []);
   if (error) return <p role="alert" className="text-red-700">{error}</p>;
   if (!pub) return loadState === "complete" ? <p className="text-neutral-600">Not published yet.</p> : <EditSkeleton />;
   const render = (rule: FieldRule) => {
+    // Chunk 03: the published version's relations, read-only (a plan's published product, the
+    // published plans of a published product).
+    if (isRelationRule(rule)) {
+      return (
+        <RelationField rule={rule} entry={{ locale: t.localized ? locale : null, model: pub }} relations={relations} readOnly
+          value={isToOneRule(rule) ? pub[rule.column] ?? null : undefined} />
+      );
+    }
     if (isComponentRule(rule)) return <ComponentArea rule={rule} parentKey={ROOT} parentId={String(pub.id)} />;
     if (isMediaListRule(rule)) return <MediaListArea rule={rule} parentKey={ROOT} parentId={String(pub.id)} />;
     if (isZoneRule(rule)) return <DynamicZoneField rule={rule} parentKey={ROOT} parentId={String(pub.id)} />;
@@ -897,6 +955,9 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
   // Components added before the first save are written once the entry exists (its id).
   const draft = useMemo(() => new ComponentDraft(cachedRules), []);
   useDraftVersion(draft);
+  // Chunk 03: plans or categories added to a new product are connected once it exists.
+  const relations = useMemo(() => new RelationDraft(), []);
+  useRelations(relations);
 
   const generate = async (rule: FieldRule, from: Record<string, unknown>) => {
     const o = await db.run.generate_uid.start({
@@ -948,7 +1009,7 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
   unlinkedRef.current = unlinked;
 
   const dirty = !done.current && initial !== null &&
-    (draft.isDirty || fill !== null || Object.keys({ ...initial, ...values }).some((k) => !same(values[k], initial[k])));
+    (draft.isDirty || relations.isDirty || fill !== null || Object.keys({ ...initial, ...values }).some((k) => !same(values[k], initial[k])));
   const { blocker, allowNext } = useUnsavedGuard(dirty);
 
   // The form takes the source's draft fields; its trees show as a pending copy until Save.
@@ -957,7 +1018,12 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
     setFillOpen(false);
     if (!src || !rules) return;
     const filled: Record<string, unknown> = {};
-    for (const r of rules) if (!isComponentRule(r) && !isZoneRule(r) && !isMediaListRule(r)) filled[r.name] = src[r.name] ?? null;
+    for (const r of rules) {
+      if (isComponentRule(r) || isZoneRule(r) || isMediaListRule(r)) continue;
+      // A to-one relation fills its column; an inverse one belongs to the other entries.
+      if (isRelationRule(r)) { if (isToOneRule(r)) filled[r.column] = src[r.column] ?? null; continue; }
+      filled[r.name] = src[r.name] ?? null;
+    }
     setValues(filled);
     // A copied slug stays as copied (it no longer follows the title).
     setUnlinked(Object.fromEntries(rules.filter((r) => r.kind === "uid").map((r) => [r.name, true])));
@@ -986,13 +1052,15 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
       : await db.run.create_entry.start({ type: t.key, values: send, ...(t.localized ? { locale } : {}) }).done;
     if (!outcome.ok) {
       setBusy(false);
-      const fe = fieldErrorsOf(outcome.error, rules);
+      const fe = entryErrors(outcome.error, rules);
       setErrors(fe);
       showToast(Object.keys(fe).length ? VALIDATION_TOAST : refusalText(outcome.error.message), "error");
       return;
     }
     const r = outcome.value as { document_id?: string; id: number; source_changed?: boolean; dropped_links?: number };
     const comps = !fill && draft.isDirty ? await draft.save(String(r.id), apiWriter(db)) : null;
+    const doc0 = translating ? translating.documentId : r.document_id;
+    const refusedLink = relations.isDirty && doc0 ? await saveRelations(relations, rules, doc0, apiWriter(db)) : null;
     // Chunk 13: the create action recorded the first version of the row alone; components saved
     // after it are recorded now (the same person within 10 s: merged into that first version).
     const doc = translating ? translating.documentId : r.document_id;
@@ -1001,6 +1069,7 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
     done.current = true;
     allowNext();
     if (comps && !comps.ok) showToast(`Created document; a component wasn't saved: ${componentToast(comps)}`, "error");
+    else if (refusedLink !== null) showToast(`Created document; a relation wasn't saved: ${refusalText(refusedLink)}`, "error");
     else if (fill && r.source_changed) showToast(`Created document; ${name(fill.from)} changed after you filled in, so the latest version was copied${droppedText(r.dropped_links, name(locale))}`);
     else if (fill && r.dropped_links) showToast(`Created document${droppedText(r.dropped_links, name(locale))}`);
     else showToast("Created document");
@@ -1031,6 +1100,16 @@ const CreateScreen = observer(({ t, locale, translating }: { t: ContentType; loc
     <MediaListArea rule={rule} parentKey={ROOT} parentId={null} />
   ) : isZoneRule(rule) ? (
     <DynamicZoneField rule={rule} parentKey={ROOT} parentId={null} />
+  ) : isRelationRule(rule) ? (
+    <RelationField
+      rule={rule}
+      entry={{ locale: t.localized ? locale : null, model: null }}
+      relations={relations}
+      readOnly={false}
+      value={isToOneRule(rule) ? values[rule.column] ?? null : undefined}
+      onChange={isToOneRule(rule) ? (v) => { set(rule.column, v); if (errors[rule.name]) setErrors((e) => { const { [rule.name]: _, ...rest } = e; return rest; }); } : undefined}
+      error={errors[rule.name]}
+    />
   ) : (
     <FieldFor
       rule={rule}

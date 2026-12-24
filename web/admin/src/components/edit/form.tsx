@@ -67,8 +67,9 @@ export function FormGrid({ t, rules, render }: { t: ContentType; rules: FieldRul
             const rule = rules.find((r) => r.name === cell.name);
             return (
               <div key={cell.name} style={style} className="col-span-12 min-w-0 @lg:[grid-column:var(--span)]">
-                {/* Component fields (chunk 04) and dynamic zones (05) render once the server describes them. */}
-                {"placeholder" in cell && !((cell.placeholder === "component" || cell.placeholder === "dynamic_zone" || cell.placeholder === "media") && rule)
+                {/* Component fields (chunk 04), dynamic zones (05), media (08) and relations (03)
+                    render once the server describes them. */}
+                {"placeholder" in cell && !rule
                   ? <FieldPlaceholder label={cell.label} kind={cell.placeholder} />
                   : rule ? render(rule) : null}
               </div>

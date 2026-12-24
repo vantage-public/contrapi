@@ -383,7 +383,8 @@ const Screen = observer(({ t, documentId, locale }: { t: ContentType; documentId
               })
             ) : diffError && rules ? (
               // The comparison failed: the target's own fields still edit and save.
-              rules.filter((r) => r.kind !== "component" && r.kind !== "dynamic_zone").map((r) => (
+              // Relations (chunk 03) aren't translated: the fill carries them, Save writes the entry's.
+              rules.filter((r) => r.kind !== "component" && r.kind !== "dynamic_zone" && r.kind !== "relation").map((r) => (
                 <tr key={r.name} className="border-b border-neutral-150 align-top">
                   <td className="hidden px-4 py-3 text-neutral-800 @[50rem]:table-cell">{r.label}</td>
                   <td className="px-4 py-3 text-neutral-500"><div className="mb-1 text-sm font-semibold text-neutral-800 @[50rem]:hidden">{r.label}</div>—</td>
