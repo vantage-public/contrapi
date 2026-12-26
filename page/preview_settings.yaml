@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Where the web edit view's "Open preview" goes (chunk 11): one row, one address.
+# Spec: agents/chunks/11-preview/notes/preview.md
+title: Preview settings
+body:
+  - kind: binder
+    name: preview_settings
+    observe: preview_settings
+    params:
+      columns:
+        site_url: { label: Site preview address }
+      allow_add: false
+      allow_delete: false

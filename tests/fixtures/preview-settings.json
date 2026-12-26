@@ -1,0 +1,5 @@
+{
+  "preview_settings": [
+    { "id": 1, "site_url": "https://site.test/api/preview?secret=s" }
+  ]
+}

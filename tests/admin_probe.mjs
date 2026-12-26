@@ -71,7 +71,7 @@ const actionNames = (() => { try { return (JSON.parse(schema).actions ?? []).map
 // count_draft_relations (the publish dialog's "related to N draft entries").
 equal("the schema's actions", actionNames,
   ["add_to_release", "assign_entry", "assignee_options", "check_delete", "check_publish", "check_release", "check_uid", "clone_entry", "confirm_upload", "count_draft_relations", "create_entry", "create_folder", "create_translation", "delete_entries",
-    "delete_media", "delete_release", "describe_fields", "discard_draft", "generate_uid", "mark_translated", "me", "media_settings", "move_media", "move_stage", "publish_entries", "record_actions", "release_from_skipped",
+    "delete_media", "delete_release", "describe_fields", "discard_draft", "generate_uid", "mark_translated", "me", "media_settings", "move_media", "move_stage", "preview_entry", "publish_entries", "record_actions", "release_from_skipped",
     "release_publish", "release_readiness", "release_rights", "remove_from_release", "restore_version", "review_options", "save_filled_translation", "save_release",
     "set_release_action_type", "sign_in", "sign_out", "snapshot_version", "start_upload", "translation_diff", "unpublish_entries", "version_preview"]);
 // Chunk 08: files are read and their details written; their addresses, uploads, deletes and
@@ -212,6 +212,9 @@ if (signedOutOnly) {
   equal("generate_uid slugifies a title", gen.result?.value, "case-study-how-astro-content-launched");
   const taken = await s.invoke("check_uid", { type: "article", field: "slug", locale: "en", value: draft.slug });
   equal("check_uid: a draft's slug is taken for other entries", taken.result?.available, false);
+  // Chunk 11: preview_entry reads the site's address on the server (off until one is set).
+  const preview = await s.invoke("preview_entry", { type: "article", document_id: draft.document_id, locale: "en" });
+  check("preview_entry answers on the server", ["off", "ready"].includes(preview.result?.state), JSON.stringify(preview.result ?? preview.error ?? preview));
 
   // A throwaway entry, created, saved, duplicated and deleted again.
   const stamp = `zz-probe-${Date.now().toString(36)}`;

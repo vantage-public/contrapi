@@ -593,7 +593,10 @@ actions: [sign_in, sign_out, me, record_actions, delete_entries, check_delete, c
           snapshot_version, restore_version, version_preview,
           save_release, delete_release, add_to_release, remove_from_release, set_release_action_type,
           release_publish, check_release, release_readiness, release_rights, release_from_skipped,
-          start_upload, confirm_upload, delete_media, move_media, create_folder, media_settings]
+          start_upload, confirm_upload, delete_media, move_media, create_folder, media_settings,
+          # Chunk 11: where the site shows an entry (the address itself, table
+          # preview_settings, isn't served).
+          preview_entry]
 
 auth:
   local: session

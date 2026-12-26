@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Where the site shows an entry (chunk 11): the site's preview address and the entry's path on it.
+# The web puts them together (web/admin/src/preview.ts) and opens the result beside the form.
+# `state`: ready; off (no address in Preview settings); no_page (the type has no page of its own on the
+# site); no_slug (this version has no slug yet). `url` comes only with `ready`.
+# The entry is read as the caller, so nobody previews an entry they can't open. `status` picks the
+# version whose slug is used: a published slug can differ from its draft's.
+# The paths are LaunchPad's; a different site changes them here.
+# Spec: agents/chunks/11-preview/notes/preview.md
+kind: script
+label: Preview entry
+icon: Eye
+params:
+  type: { type: string, label: Content type }
+  document_id: { type: string, label: Entry }
+  locale: { type: string, required: false, label: Locale }
+  status: { type: string, required: false, label: Version }
+returns:
+  state: { type: string }
+  path: { type: string, required: false }
+  url: { type: string, required: false }
+body: |
+  import "content" as content;
+  let t = args.type;
+  if !content::is_type(t) { fail("Unknown content type"); }
+  let status = if args.status == () || args.status == "" { "draft" } else { args.status };
+  if status != "draft" && status != "published" { fail("Pick the draft or the published version"); }
+
+  let folder = #{ page: "/", article: "/blog/", product: "/products/", blog_page: "/blog", product_page: "/products" }[t];
+  if folder == () { return #{ state: "no_page", path: (), url: () }; }
+
+  let locale = ();
+  if content::is_localized(t) {
+    let lh = #{ locale: table("locale"), locale_settings: table("locale_settings") };
+    locale = if args.locale == () || args.locale == "" { content::default_locale(lh) } else { args.locale };
+  }
+  let row = if !content::has_draft_and_publish(t) {
+    content::version_query(table(t), t, args.document_id, locale).first()
+  } else if status == "published" {
+    content::published_row(table(t), t, args.document_id, locale)
+  } else {
+    content::draft_row(table(t), t, args.document_id, locale)
+  };
+  if row == () { fail(if status == "published" { "This entry isn't published" } else { "This entry doesn't exist, or you may not see it" }); }
+
+  let settings = table("preview_settings").first();
+  let address = if settings == () { () } else { settings.site_url };
+  if address == () || address == "" { return #{ state: "off", path: (), url: () }; }
+
+  let path = folder;
+  if !content::is_single(t) {
+    if row.slug == () || row.slug == "" { return #{ state: "no_slug", path: (), url: () }; }
+    if t != "page" || row.slug != "homepage" { path += row.slug; }
+  }
+  #{ state: "ready", path: "/" + locale + path, url: address }

@@ -20,6 +20,7 @@ import { HistoryPage } from "./pages/HistoryPage";
 import { PersonProvider } from "./person";
 import { ReleasesPage } from "./pages/ReleasesPage";
 import { ReleaseDetail } from "./pages/ReleaseDetail";
+import { PreviewPage } from "./pages/PreviewPage";
 import { MediaLibrary } from "./pages/MediaLibrary";
 // Built from src/tailwind.css by the Tailwind CLI (see README note in tailwind.css).
 import "./tailwind.gen.css";
@@ -53,6 +54,9 @@ const router = createBrowserRouter([
           { path: "single-types/:type/history", element: <HistoryPage /> },
         ],
       },
+      // Preview (chunk 11): the entry on the site beside its form, over the whole window.
+      { path: "/content-manager/collection-types/:type/:documentId/preview", element: <PreviewPage /> },
+      { path: "/content-manager/single-types/:type/preview", element: <PreviewPage /> },
       // Releases (chunk 14): the Planned / Done list and one release, Strapi's routes.
       { path: "/plugins/content-releases", element: <ReleasesPage /> },
       { path: "/plugins/content-releases/:releaseId", element: <ReleaseDetail /> },
